@@ -7,7 +7,7 @@ import javax.xml.bind.annotation.XmlType;
 import javax.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
 import java.time.LocalDate;
 
-@XmlType(name = "Periode") // Løser navnekonflikt med no.nav.melosys.domain.dokument.felles.Periode
+@XmlType(name = "Periode", namespace = "medlemskaps") // Løser navnekonflikt med no.nav.melosys.domain.dokument.felles.Periode
 public class Periode implements ErPeriode {
 
     @XmlJavaTypeAdapter(LocalDateXmlAdapter.class)
