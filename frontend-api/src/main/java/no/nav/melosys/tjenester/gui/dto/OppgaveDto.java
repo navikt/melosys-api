@@ -1,4 +1,3 @@
-
 package no.nav.melosys.tjenester.gui.dto;
 
 
@@ -53,10 +52,6 @@ public class OppgaveDto {
 
     public void setSaksnummer(String saksnummer) {
         this.saksnummer = saksnummer;
-    }
-
-    public String getDokumentID() {
-        return dokumentID;
     }
 
     public void setDokumentID(String dokumentID) {
