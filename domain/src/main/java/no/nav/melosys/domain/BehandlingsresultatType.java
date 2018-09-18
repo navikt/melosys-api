@@ -27,10 +27,10 @@ public enum BehandlingsresultatType implements InterntKodeverkTabell<Behandlings
     }
 
     @Converter
-    public static class DbKonverterer extends InterntKodeverkTabell.DbKonverterer<BehandlingStatus> {
+    public static class DbKonverterer extends InterntKodeverkTabell.DbKonverterer<Behandlingsstatus> {
         @Override
-        protected BehandlingStatus[] getLovligeVerdier() {
-            return BehandlingStatus.values();
+        protected Behandlingsstatus[] getLovligeVerdier() {
+            return Behandlingsstatus.values();
         }
     }
 }
