@@ -6,7 +6,6 @@ public enum Henleggelsesgrunner implements Kodeverk {
     OPPHOLD_UTL_AVLYST("OPPHOLD_UTL_AVLYST", "Utlandsopphold avlyst"),
     SØKNADEN_TRUKKET("SØKNADEN_TRUKKET", "Søknaden trukket");
 
-
     private String kode;
     private String beskrivelse;
 
