@@ -23,12 +23,11 @@ public class ForvaltningsmeldingMapper implements BrevDataMapper {
     public String mapTilBrevXML(FellesType fellesType, MelosysNAVFelles navFelles, Behandling behandling) throws JAXBException, SAXException, TekniskException {
         Fag fag = mapFag(behandling);
         JAXBElement<BrevdataType> brevdataTypeJAXBElement = mapintoBrevdataType(fellesType, navFelles, fag);
-        String brevXmlMedNamespace = JaxbHelper.marshalAndValidateJaxb(BrevdataType.class, brevdataTypeJAXBElement, XSD_LOCATION);
-        return brevXmlMedNamespace;
+        return JaxbHelper.marshalAndValidateJaxb(BrevdataType.class, brevdataTypeJAXBElement, XSD_LOCATION);
     }
 
     public Fag mapFag(Behandling behandling) throws TekniskException {
-        final Fag fag = new Fag();
+        Fag fag = new Fag();
         try {
             fag.setDatoMottatt(convertToXMLGregorianCalendarRemoveTimezone(behandling.getRegistrertDato()));
             // Saksbehandlingstid er 12 uker fra dato for utsendelse av brev, uavhengig av helg, helligdager, osv.
@@ -43,6 +42,7 @@ public class ForvaltningsmeldingMapper implements BrevDataMapper {
         return fag;
     }
 
+    @SuppressWarnings("Duplicates")
     private JAXBElement<BrevdataType> mapintoBrevdataType(FellesType fellesType, MelosysNAVFelles navFelles, Fag fag) {
         ObjectFactory factory = new ObjectFactory();
         BrevdataType brevdataType = factory.createBrevdataType();
