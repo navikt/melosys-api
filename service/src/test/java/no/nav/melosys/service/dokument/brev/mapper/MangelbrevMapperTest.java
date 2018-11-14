@@ -8,6 +8,7 @@ import no.nav.dok.melosysbrev._000074.Fag;
 import no.nav.dok.melosysbrev.felles.melosys_felles.FellesType;
 import no.nav.dok.melosysbrev.felles.melosys_felles.MelosysNAVFelles;
 import no.nav.melosys.domain.Behandling;
+import no.nav.melosys.domain.Behandlingsresultat;
 import no.nav.melosys.domain.RolleType;
 import no.nav.melosys.exception.IntegrasjonException;
 import no.nav.melosys.service.dokument.brev.BrevDataDto;
@@ -15,6 +16,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.ExpectedException;
+import org.mockito.Mock;
 
 import static no.nav.melosys.service.dokument.brev.BrevDataUtils.lagKontaktInformasjon;
 import static no.nav.melosys.service.dokument.brev.BrevDataUtils.lagNorskPostadresse;
@@ -23,6 +25,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 public class MangelbrevMapperTest {
 
     private MangelbrevMapper mapper;
+
+    @Mock
+    private Behandlingsresultat resultat;
 
     @Rule
     public ExpectedException expectedException = ExpectedException.none();
@@ -54,7 +59,7 @@ public class MangelbrevMapperTest {
         brevDataDto.mottaker = RolleType.BRUKER;
         brevDataDto.fritekst = "Test";
 
-        String xml = mapper.mapTilBrevXML(fellesType, navFelles, behandling, brevDataDto);
+        String xml = mapper.mapTilBrevXML(fellesType, navFelles, behandling, resultat, brevDataDto);
 
         assertThat(xml).isNotNull();
     }
