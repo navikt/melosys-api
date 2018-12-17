@@ -5,11 +5,16 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import javax.xml.bind.JAXBElement;
+import javax.xml.bind.JAXBException;
 
 import io.github.benas.randombeans.api.EnhancedRandom;
-
+import no.nav.dok.melosysbrev._000116.BrevdataType;
+import no.nav.dok.melosysbrev._000116.Fag;
+import no.nav.dok.melosysbrev._000116.ObjectFactory;
 import no.nav.dok.melosysbrev.felles.melosys_felles.FellesType;
 import no.nav.dok.melosysbrev.felles.melosys_felles.MelosysNAVFelles;
+import no.nav.dok.melosysbrev.felles.melosys_vedlegg.VedleggType;
 import no.nav.melosys.domain.*;
 import no.nav.melosys.domain.bestemmelse.LovvalgBestemmelse_883_2004;
 import no.nav.melosys.domain.dokument.felles.Land;
@@ -20,17 +25,18 @@ import no.nav.melosys.domain.dokument.person.KjoennsType;
 import no.nav.melosys.domain.dokument.person.PersonDokument;
 import no.nav.melosys.domain.dokument.soeknad.ArbeidUtland;
 import no.nav.melosys.domain.dokument.soeknad.SoeknadDokument;
+import no.nav.melosys.exception.TekniskException;
+import no.nav.melosys.service.dokument.brev.BrevData;
 import no.nav.melosys.service.dokument.brev.BrevDataA1;
 import no.nav.melosys.service.dokument.brev.mapper.felles.Virksomhet;
-
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.ExpectedException;
+import org.xml.sax.SAXException;
 
 import static no.nav.melosys.service.dokument.brev.BrevDataUtils.lagKontaktInformasjon;
 import static no.nav.melosys.service.dokument.brev.BrevDataUtils.lagNorskPostadresse;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -126,14 +132,43 @@ public class A1MapperTest {
     @Test
     public void mapTilBrevXML() throws Exception {
         FellesType fellesType = new FellesType();
-        fellesType.setFagsaksnummer("MELTEST-1");
+        fellesType.setFagsaksnummer("MELTEST-4");
 
         MelosysNAVFelles navFelles = enhancedRandom.nextObject(MelosysNAVFelles.class);
         navFelles.getMottaker().setMottakeradresse(lagNorskPostadresse());
         navFelles.setKontaktinformasjon(lagKontaktInformasjon());
 
-        String xml = mapper.mapTilBrevXML(fellesType, navFelles, behandling, behandlingsresultat, brevData);
+        String xml = mapTilBrevXML(fellesType, navFelles, behandling, behandlingsresultat, brevData);
 
         assertThat(xml).isNotNull();
     }
+
+
+    public String mapTilBrevXML(FellesType fellesType, MelosysNAVFelles navFelles, Behandling behandling, Behandlingsresultat resultat, BrevData brevData) throws JAXBException, SAXException, TekniskException {
+        final String XSD_LOCATION = "melosysbrev/melosys_000116.xsd";
+
+        Fag fag = mapFag();
+        VedleggType vedlegg = new VedleggType();
+        vedlegg.setA1(mapper.mapA1(behandling, resultat, (BrevDataA1) brevData));
+        JAXBElement<BrevdataType> brevdataTypeJAXBElement = mapintoBrevdataType(fellesType, navFelles, fag, vedlegg);
+
+        return JaxbHelper.marshalAndValidateJaxb(BrevdataType.class, brevdataTypeJAXBElement, XSD_LOCATION);
+    }
+
+    public Fag mapFag() {
+        Fag fag = new Fag();
+        fag.setVedleggA1("true");
+        return fag;
+    }
+
+    private JAXBElement<BrevdataType> mapintoBrevdataType(FellesType fellesType, MelosysNAVFelles navFelles, Fag fag, VedleggType vedlegg) {
+        ObjectFactory factory = new ObjectFactory();
+        BrevdataType brevdataType = factory.createBrevdataType();
+        brevdataType.setFelles(fellesType);
+        brevdataType.setNAVFelles(navFelles);
+        brevdataType.setFag(fag);
+        brevdataType.setVedlegg(vedlegg);
+        return factory.createBrevdata(brevdataType);
+    }
+
 }
