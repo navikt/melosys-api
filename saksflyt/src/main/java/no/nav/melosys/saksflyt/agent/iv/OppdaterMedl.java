@@ -85,27 +85,19 @@ public class OppdaterMedl extends AbstraktStegBehandler {
 
         Lovvalgsperiode lovvalgsperiode = lovvalgsperioder.iterator().next();
 
-        Long medlPeriodeID;
         if (erPeriodeEndelig(behandlingsresultat, lovvalgsperiode)) {
-            medlPeriodeID = medlFasade.opprettPeriodeEndelig(fnr, lovvalgsperiode);
-        } else if (erPeriodeUnderAvklaring(behandlingsresultat)) {
-            medlPeriodeID = medlFasade.opprettPeriodeUnderAvklaring(fnr, lovvalgsperiode);
+            Long medlPeriodeID = medlFasade.opprettPeriodeEndelig(fnr, lovvalgsperiode);
+            lagreMedlPeriodeId(medlPeriodeID, lovvalgsperiode, behandling.getId());
         } else {
             throw new FunksjonellException("Opprettelse av Periode i MEDL støttes ikke for behandlingsresultat type "
                 + behandlingsresultat.getType() + " og InnvilgelsesResultat type" + lovvalgsperiode.getInnvilgelsesresultat().getKode());
         }
-
-        lagreMedlPeriodeId(medlPeriodeID, lovvalgsperiode, behandling.getId());
 
         prosessinstans.setSteg(IV_SEND_BREV);
     }
 
     public boolean erPeriodeEndelig(Behandlingsresultat behandlingsresultat, Lovvalgsperiode lovvalgsperiode) {
         return behandlingsresultat.getType() == BehandlingsresultatType.FASTSATT_LOVVALGSLAND && lovvalgsperiode.getInnvilgelsesresultat() == InnvilgelsesResultat.INNVILGET;
-    }
-
-    public boolean erPeriodeUnderAvklaring(Behandlingsresultat behandlingsresultat) {
-        return behandlingsresultat.getType() == BehandlingsresultatType.ANMODNING_OM_UNNTAK;
     }
 
     private void lagreMedlPeriodeId(Long medlPeriodeID, Lovvalgsperiode lovvalgsperiode, long behandlingID) throws FunksjonellException {
