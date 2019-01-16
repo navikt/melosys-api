@@ -4,22 +4,21 @@ import java.time.LocalDate;
 import java.util.Collections;
 import java.util.HashSet;
 
-import no.nav.dok.brevdata.felles.v1.navfelles.*;
-import no.nav.dok.brevdata.felles.v1.simpletypes.AktoerType;
-import no.nav.dok.brevdata.felles.v1.simpletypes.Spraakkode;
+import no.nav.dok.brevdata.felles.v1.navfelles.Kontaktinformasjon;
 import no.nav.dok.melosysbrev.felles.melosys_felles.FellesType;
 import no.nav.dok.melosysbrev.felles.melosys_felles.MelosysNAVFelles;
 import no.nav.melosys.domain.*;
 import no.nav.melosys.domain.begrunnelse.Artikkel12_1;
 import no.nav.melosys.domain.begrunnelse.Artikkel16_1_Anmodning;
 import no.nav.melosys.domain.dokument.soeknad.SoeknadDokument;
-import no.nav.melosys.service.dokument.brev.BrevDataAnmodningUnntak;
+import no.nav.melosys.service.dokument.brev.BrevDataAnmodningUnntakOgAvslag;
 import no.nav.melosys.service.dokument.brev.mapper.felles.Virksomhet;
 import org.junit.Before;
 import org.junit.Test;
 
 import static no.nav.melosys.service.dokument.brev.BrevDataUtils.lagKontaktInformasjon;
 import static no.nav.melosys.service.dokument.brev.BrevDataUtils.lagNorskPostadresse;
+import static no.nav.melosys.service.dokument.brev.mapper.BrevMappingTestUtils.lagNAVFelles;
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class AnmodningUnntakMapperTest {
@@ -79,42 +78,11 @@ public class AnmodningUnntakMapperTest {
         vilkaarsresultat16_1.setBegrunnelser(Collections.singleton(begrunnelse_16_1));
         resultat.getVilkaarsresultater().add(vilkaarsresultat16_1);
 
-        BrevDataAnmodningUnntak brevData = new BrevDataAnmodningUnntak("Z999999");
+        BrevDataAnmodningUnntakOgAvslag brevData = new BrevDataAnmodningUnntakOgAvslag("Z999999");
         brevData.hovedvirksomhet = new Virksomhet("Test AS", null, null);
 
         String xml = mapper.mapTilBrevXML(fellesType, navFelles, behandling, resultat, brevData);
 
-        assertThat(xml).isNotNull();
-    }
-
-    private static MelosysNAVFelles lagNAVFelles() {
-        MelosysNAVFelles melosysNAVFelles = new MelosysNAVFelles();
-        melosysNAVFelles.setMottaker(lagMottaker());
-        melosysNAVFelles.setSakspart(lagSakspart());
-        NavEnhet navEnhet = NavEnhet.builder().withEnhetsId("4567").withEnhetsNavn("MEL").build();
-        melosysNAVFelles.setBehandlendeEnhet(navEnhet);
-        NavAnsatt navAnsatt = NavAnsatt.builder().withAnsattId("A94840").withNavn("Aleksander Z").build();
-        Saksbehandler saksbehandler = Saksbehandler.builder().withNavEnhet(navEnhet).withNavAnsatt(navAnsatt).build();
-        melosysNAVFelles.setSignerendeSaksbehandler(saksbehandler);
-        melosysNAVFelles.setSignerendeBeslutter(saksbehandler);
-        return melosysNAVFelles;
-    }
-
-    private static Mottaker lagMottaker() {
-        Mottaker mottaker = new Person();
-        mottaker.setId("ID");
-        mottaker.setTypeKode(AktoerType.PERSON);
-        mottaker.setKortNavn("Nvn");
-        mottaker.setNavn("Navn");
-        mottaker.setSpraakkode(Spraakkode.NB);
-        return mottaker;
-    }
-
-    private static Sakspart lagSakspart() {
-        Sakspart sakspart = new Sakspart();
-        sakspart.setId("AktørID");
-        sakspart.setTypeKode(AktoerType.PERSON);
-        sakspart.setNavn("Navn");
-        return sakspart;
+        assertThat(xml).matches("(?s)\\<\\?xml version=\"\\d\\.\\d+\" .*>\n.*");
     }
 }
