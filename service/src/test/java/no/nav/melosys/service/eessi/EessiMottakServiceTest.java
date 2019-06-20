@@ -4,17 +4,14 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Collections;
-import java.util.Optional;
 
 import no.nav.melosys.domain.*;
 import no.nav.melosys.domain.dokument.sed.SedDokument;
 import no.nav.melosys.domain.kodeverk.Behandlingsstatus;
 import no.nav.melosys.domain.kodeverk.LovvalgsBestemmelser_883_2004;
-import no.nav.melosys.service.LovvalgsperiodeService;
 import no.nav.melosys.service.kafka.model.MelosysEessiMelding;
 import no.nav.melosys.service.kafka.model.Periode;
 import no.nav.melosys.service.kafka.model.Statsborgerskap;
-import no.nav.melosys.service.sak.FagsakService;
 import no.nav.melosys.service.saksflyt.ProsessinstansService;
 import org.junit.Before;
 import org.junit.Test;
@@ -37,16 +34,12 @@ public class EessiMottakServiceTest {
 
     @Mock
     private ProsessinstansService prosessinstansService;
-    @Mock
-    private FagsakService fagsakService;
-    @Mock
-    private LovvalgsperiodeService lovvalgsperiodeService;
 
     private EessiMottakService eessiMottakService;
 
     @Before
     public void setUp() {
-        eessiMottakService = new EessiMottakService(prosessinstansService, fagsakService, lovvalgsperiodeService);
+        eessiMottakService = new EessiMottakService(prosessinstansService);
     }
 
     @Test
@@ -80,11 +73,6 @@ public class EessiMottakServiceTest {
         lovvalgsperiode.setFom(fom);
         lovvalgsperiode.setTom(tom);
 
-        when(lovvalgsperiodeService.hentOpprinneligLovvalgsperiode(anyLong()))
-            .thenReturn(lovvalgsperiode);
-        when(fagsakService.hentFagsakFraGsakSaksnummer(anyLong()))
-            .thenReturn(Optional.of(hentFagsak()));
-
         eessiMottakService.behandleMottattMelding(eessiMelding);
 
         verify(prosessinstansService, never()).lagre(any(Prosessinstans.class));
@@ -100,8 +88,6 @@ public class EessiMottakServiceTest {
         lovvalgsperiode.setFom(fom);
         lovvalgsperiode.setTom(tom);
 
-        when(fagsakService.hentFagsakFraGsakSaksnummer(anyLong()))
-            .thenReturn(Optional.empty());
         eessiMottakService.behandleMottattMelding(eessiMelding);
 
         verify(prosessinstansService).lagre(any(Prosessinstans.class));
@@ -117,10 +103,6 @@ public class EessiMottakServiceTest {
         lovvalgsperiode.setFom(fom.plusMonths(1));
         lovvalgsperiode.setTom(tom);
 
-        when(lovvalgsperiodeService.hentOpprinneligLovvalgsperiode(anyLong()))
-            .thenReturn(lovvalgsperiode);
-        when(fagsakService.hentFagsakFraGsakSaksnummer(anyLong()))
-            .thenReturn(Optional.of(hentFagsak()));
         eessiMottakService.behandleMottattMelding(eessiMelding);
 
         verify(prosessinstansService).lagre(any(Prosessinstans.class));
