@@ -24,7 +24,7 @@ public class DokumentdataGrunnlagFactory {
         this.kodeverkService = kodeverkService;
     }
 
-    public DokumentdataGrunnlag av(Behandling behandling) throws TekniskException {
-        return new DokumentdataGrunnlag(behandling, kodeverkService, avklarteVirksomheterService, avklartefaktaService);
+    public BrevDataGrunnlag av(Behandling behandling) throws TekniskException {
+        return new BrevDataGrunnlag(behandling, kodeverkService, avklarteVirksomheterService, avklartefaktaService);
     }
 }
