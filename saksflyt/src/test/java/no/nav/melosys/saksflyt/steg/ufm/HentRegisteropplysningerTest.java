@@ -80,8 +80,9 @@ public class HentRegisteropplysningerTest {
         assertThat(registeropplysningerRequest.getFnr()).isEqualTo(FNR);
         assertThat(registeropplysningerRequest.getFom()).isEqualTo(LocalDate.now());
         assertThat(registeropplysningerRequest.getTom()).isEqualTo(LocalDate.now().plusYears(1));
-        assertThat(registeropplysningerRequest.getOpplysningstyper()).contains(
+        assertThat(registeropplysningerRequest.getOpplysningstyper()).containsExactlyInAnyOrder(
             SaksopplysningType.PERSOPL,
+            SaksopplysningType.PERSHIST,
             SaksopplysningType.MEDL,
             SaksopplysningType.INNTK,
             SaksopplysningType.UTBETAL
