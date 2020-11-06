@@ -6,10 +6,11 @@
         "landkode": "DK"
       }
     ],
-    "medfolgendeBarn": [
+    "medfolgendeFamilie": [
       {
         "fnr": "31831710015",
-        "navn": "BRÅKETE GYNGEHEST"
+        "navn": "BRÅKETE GYNGEHEST",
+        "relasjon": "BARN"
       }
     ]
   },
