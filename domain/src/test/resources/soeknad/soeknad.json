@@ -7,9 +7,12 @@
       }
     ],
     "medfolgendeFamilie": [
-      "30898010097"
-    ],
-    "medfolgendeAndre": "28906610096"
+      {
+        "fnr": "31831710015",
+        "navn": "BRÅKETE GYNGEHEST",
+        "relasjonsrolle": "BARN"
+      }
+    ]
   },
   "arbeidUtland": [
     {
