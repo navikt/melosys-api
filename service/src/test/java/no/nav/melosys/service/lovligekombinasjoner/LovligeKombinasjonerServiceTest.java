@@ -2,6 +2,7 @@ package no.nav.melosys.service.lovligekombinasjoner;
 
 import java.util.Set;
 
+import no.finn.unleash.FakeUnleash;
 import no.nav.melosys.domain.Anmodningsperiode;
 import no.nav.melosys.domain.Behandling;
 import no.nav.melosys.domain.Behandlingsresultat;
@@ -42,7 +43,9 @@ class LovligeKombinasjonerServiceTest {
 
     @BeforeEach
     void setup() {
-        lovligeKombinasjonerService = new LovligeKombinasjonerService(fagsakService, behandlingService, behandlingsresultatService);
+        var unleash = new FakeUnleash();
+        unleash.enableAll();
+        lovligeKombinasjonerService = new LovligeKombinasjonerService(fagsakService, behandlingService, behandlingsresultatService, unleash);
     }
 
     @Test
