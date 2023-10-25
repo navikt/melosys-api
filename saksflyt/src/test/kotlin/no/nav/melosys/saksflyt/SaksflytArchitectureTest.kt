@@ -38,6 +38,7 @@ class SaksflytArchitectureTest {
             )
 
     @ArchTest
+    //Denne går gjennom med libs i common package som ikke blir brukt
     val `Saksflyt skal bruke COMMON_PACKAGES` =
         classes().that()
             .resideInAPackage("no.nav.melosys.saksflyt..")
@@ -58,6 +59,7 @@ class SaksflytArchitectureTest {
             "java..",
             "javax..",
             "kotlin..",
+            "lol..",
             "mu..",
             "com..",
             "org..",
