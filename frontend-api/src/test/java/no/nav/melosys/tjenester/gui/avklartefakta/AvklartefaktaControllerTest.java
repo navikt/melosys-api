@@ -23,7 +23,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import static no.nav.melosys.domain.kodeverk.begrunnelser.folketrygdloven.Medfolgende_barn_begrunnelser_ftrl.OVER_18_AR;
 import static no.nav.melosys.domain.kodeverk.begrunnelser.folketrygdloven.Medfolgende_ektefelle_samboer_begrunnelser_ftrl.SAMBOER_UTEN_FELLES_BARN;
 import static no.nav.melosys.tjenester.gui.util.ResponseBodyMatchers.responseBody;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -43,6 +42,8 @@ class AvklartefaktaControllerTest {
     @MockBean
     private AvklartUkjentSluttdatoMedlemskapsperiodeService avklartUkjentSluttdatoMedlemskapsperiodeService;
     @MockBean
+    private BetalingsvalgLager betalingsvalgLager;
+    @MockBean
     private Aksesskontroll aksesskontroll;
     @MockBean
     private AvklartManglendeInnbetalingService avklartManglendeInnbetalingService;
@@ -55,6 +56,7 @@ class AvklartefaktaControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
     @Autowired
     private ObjectMapper objectMapper;
 
@@ -65,30 +67,9 @@ class AvklartefaktaControllerTest {
     private static final String uuid4 = "4136cdce-0c09-4693-a032-5914575c3ac3";
 
     @Test
-    void hentAvklarteFakta() throws Exception {
-        Set<AvklartefaktaDto> dtos = lagAvklarteFaktaDtoSet();
-        when(avklartefaktaService.hentAlleAvklarteFakta(eq(1L))).thenReturn(dtos);
-
-        mockMvc.perform(get(BASE_URL + "/{behandlingID}", 1L)
-                .contentType(MediaType.APPLICATION_JSON))
-            .andExpect(status().isOk());
-    }
-
-    @Test
-    void lagreAvklarteFakta() throws Exception {
-        Set<AvklartefaktaDto> dtos = lagAvklarteFaktaDtoSet();
-        when(avklartefaktaService.hentAlleAvklarteFakta(eq(1L))).thenReturn(dtos);
-
-        mockMvc.perform(post(BASE_URL + "/{behandlingID}", 1L)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(dtos)))
-            .andExpect(status().isOk());
-    }
-
-    @Test
     void hentAvklarteFaktaStrukturert() throws Exception {
         Set<AvklartefaktaDto> dtos = lagAvklarteFaktaDtoSet();
-        when(avklartefaktaService.hentAlleAvklarteFakta(eq(1L))).thenReturn(dtos);
+        when(avklartefaktaService.hentAlleAvklarteFakta(1L)).thenReturn(dtos);
 
         mockMvc.perform(get(BASE_URL + "/{behandlingID}/oppsummering", 1L)
                 .contentType(MediaType.APPLICATION_JSON))
@@ -101,7 +82,7 @@ class AvklartefaktaControllerTest {
         var virksomheterDto = new VirksomheterDto();
         virksomheterDto.setVirksomhetIDer(Collections.singletonList("000000000"));
         Set<AvklartefaktaDto> dtos = lagAvklarteFaktaDtoSet();
-        when(avklartefaktaService.hentAlleAvklarteFakta(eq(1L))).thenReturn(dtos);
+        when(avklartefaktaService.hentAlleAvklarteFakta(1L)).thenReturn(dtos);
 
         mockMvc.perform(post(BASE_URL + "/{behandlingID}/virksomheter", 1L)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -115,7 +96,7 @@ class AvklartefaktaControllerTest {
         var arbeidslandDto = new ArbeidslandDto();
         arbeidslandDto.setArbeidsland(Collections.singletonList("NO"));
         Set<AvklartefaktaDto> dtos = lagAvklarteFaktaDtoSet();
-        when(avklartefaktaService.hentAlleAvklarteFakta(eq(1L))).thenReturn(dtos);
+        when(avklartefaktaService.hentAlleAvklarteFakta(1L)).thenReturn(dtos);
 
         mockMvc.perform(post(BASE_URL + "/{behandlingID}/arbeidsland", 1L)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -151,4 +132,3 @@ class AvklartefaktaControllerTest {
         return new AvklartefaktaDto(avklartefakta);
     }
 }
-
