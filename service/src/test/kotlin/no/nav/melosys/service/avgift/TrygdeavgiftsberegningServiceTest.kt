@@ -2696,8 +2696,8 @@ internal class TrygdeavgiftsberegningServiceTest {
 
 
     companion object {
-        private val FOM: LocalDate = LocalDate.now()
-        private val TOM: LocalDate = LocalDate.now().plusMonths(2)
+        private val FOM: LocalDate = LocalDate.now().withDayOfYear(1)
+        private val TOM: LocalDate = FOM.plusMonths(2)
         private const val BEHANDLING_ID: Long = 1L
         private const val FULLMEKTIGAKTØR_ID: String = "123456789"
         private const val FULLMEKTIG_NAVN: String = "Herr Fullmektig"
