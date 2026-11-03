@@ -44,9 +44,9 @@ class InnvilgelseFtrlMapper(
     @Transactional
     internal fun mapPensjonistFrivillig(brevbestilling: DokgenBrevbestilling): InnvilgelseFtrlPensjonistFrivillig {
         val behandlingsresultat = dokgenMapperDatahenter.hentBehandlingsresultat(brevbestilling.behandlingId)
-        val søknadsland = behandlingsresultat.hentBehandling().hentMottatteOpplysninger().mottatteOpplysningerData.soeknadsland
-        val søknadNorgeEllerUtenforEØS =
-            behandlingsresultat.hentBehandling().hentMottatteOpplysninger().mottatteOpplysningerData as SøknadNorgeEllerUtenforEØS
+        val søknadNorgeEllerUtenforEØS = behandlingsresultat.hentBehandling()
+            .hentMottatteOpplysningerDataForBrev(SøknadNorgeEllerUtenforEØS::class)
+        val søknadsland = søknadNorgeEllerUtenforEØS.soeknadsland
         val trygdedekning = søknadNorgeEllerUtenforEØS.trygdedekning
         val avslåttMedlemskapsIPensjonsdel =
             avslåttMedlemskapsMedFørsteLeddBPensjon(behandlingsresultat)
