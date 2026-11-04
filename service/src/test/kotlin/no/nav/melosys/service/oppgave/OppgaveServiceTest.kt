@@ -430,7 +430,7 @@ internal class OppgaveServiceTest {
         verify { oppgaveFasade.oppdaterOppgave(BEH_OPPG_ID, capture(oppgaveOppdateringSlot)) }
         oppgaveOppdateringSlot.captured.beskrivelse shouldBe "Innhentingsbrev er ikke sendt: virksomheten 980515877 er slettet"
         oppgaveOppdateringSlot.captured.saksnummer shouldBe FagsakTestFactory.SAKSNUMMER
-        verify { oppgaveFasade.leggTilNøkkelord(BEH_OPPG_ID, setOf("Innhent inntektsopplysninger")) }
+        verify { oppgaveFasade.leggTilNøkkelord(BEH_OPPG_ID, setOf("Innhent inntekt")) }
     }
 
     @Test

@@ -245,7 +245,7 @@ class OppgaveService(
 
         if (!unleash.isEnabled(ToggleName.MELOSYS_OPPGAVE_NØKKELORD)) return
         try {
-            oppgaveFasade.leggTilNøkkelord(oppgaveID, setOf(NØKKELORD_INNHENT_INNTEKTSOPPLYSNINGER))
+            oppgaveFasade.leggTilNøkkelord(oppgaveID, setOf(NØKKELORD_INNHENT_INNTEKT))
         } catch (e: Exception) {
             log.warn(e) { "Kunne ikke sette nøkkelord på oppgave $oppgaveID for sak $saksnummer, behandling $behandlingID" }
         }
@@ -515,7 +515,7 @@ class OppgaveService(
         private const val UKJENT = "UKJENT"
         private const val NØKKELORD_UTSENDT_ARBEIDSTAKER = "Utsendt arbeidstaker"
         private const val NØKKELORD_STATSANSATT = "Statsansatt"
-        private const val NØKKELORD_INNHENT_INNTEKTSOPPLYSNINGER = "Innhent inntektsopplysninger"
+        private const val NØKKELORD_INNHENT_INNTEKT = "Innhent inntekt"
         private const val BESKRIVELSE_PREFIKS_IKKE_SENDT_INNHENTINGSBREV = "Innhentingsbrev er ikke sendt: "
         private fun mapPeriode(mottatteOpplysningerData: MottatteOpplysningerData): PeriodeDto {
             val periode = MottatteOpplysningerUtils.hentPeriode(mottatteOpplysningerData) ?: return PeriodeDto(
