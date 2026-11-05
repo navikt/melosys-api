@@ -13,7 +13,10 @@ import no.nav.melosys.domain.avgift.Avgiftsberegningsregel
 import no.nav.melosys.domain.avgift.Avgiftsdel
 import no.nav.melosys.domain.avgift.Penger
 import no.nav.melosys.domain.avgift.Trygdeavgiftsperiode
+import no.nav.melosys.domain.avgift.TrygdeavgiftsperiodeGrunnlag
 import no.nav.melosys.domain.avgift.forTest
+import no.nav.melosys.domain.avgift.inntektForTest
+import no.nav.melosys.domain.avgift.skatteforholdForTest
 import no.nav.melosys.domain.brev.ÅrsavregningVedtakBrevBestilling
 import no.nav.melosys.domain.dokument.personDokumentForTest
 import no.nav.melosys.domain.helseutgiftdekkesperiode.HelseutgiftDekkesPeriode
@@ -695,6 +698,45 @@ class ÅrsavregningVedtakMapperTest {
 
         result.harMisjonaerInntekt shouldBe false
     }
+
+    @Test
+    fun `mapÅrsavregning markerer periode med sammenslåtte inntektskilder`() {
+        val (brevbestilling, behandlingsresultat) = lagFellesTestdata()
+        val sammenslåtte = lagTjuefemProsentTrygdeavgiftsperiode().apply {
+            leggTilGrunnlag(grunnlag(this, Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE))
+            leggTilGrunnlag(grunnlag(this, Inntektskildetype.INNTEKT_FRA_UTLANDET))
+        }
+        val énInntektskilde = lagTjuefemProsentTrygdeavgiftsperiode().apply {
+            leggTilGrunnlag(grunnlag(this, Inntektskildetype.INNTEKT_FRA_UTLANDET))
+        }
+        val årsavregningModel = lagÅrsavregningModelMedPerioder(
+            endeligAvgift = listOf(sammenslåtte, énInntektskilde),
+            tidligereAvgift = listOf(lagTidligereTrygdeavgiftsperiode())
+        )
+        every { årsavregningService.finnÅrsavregningForBehandling(any()) } returns årsavregningModel
+
+        val result = mapper.mapÅrsavregning(brevbestilling, behandlingsresultat)
+
+        result.endeligTrygdeavgift.map { it.harSammenslåtteInntektskilder } shouldBe listOf(true, false)
+        result.endeligTrygdeavgift[1].inntektskilde shouldBe Inntektskildetype.INNTEKT_FRA_UTLANDET.beskrivelse
+        result.forskuddsvisFakturertTrygdeavgift[0].harSammenslåtteInntektskilder shouldBe false
+    }
+
+    private fun grunnlag(trygdeavgiftsperiode: Trygdeavgiftsperiode, inntektskildetype: Inntektskildetype) =
+        TrygdeavgiftsperiodeGrunnlag(
+            trygdeavgiftsperiode = trygdeavgiftsperiode,
+            inntektsperiode = inntektForTest {
+                fomDato = LocalDate.of(2024, 1, 1)
+                tomDato = LocalDate.of(2024, 12, 31)
+                type = inntektskildetype
+                avgiftspliktigMndInntekt = Penger(BigDecimal(4000), NOK.kode)
+            },
+            skatteforhold = skatteforholdForTest {
+                fomDato = LocalDate.of(2024, 1, 1)
+                tomDato = LocalDate.of(2024, 12, 31)
+                skatteplikttype = Skatteplikttype.IKKE_SKATTEPLIKTIG
+            },
+        )
 
     private fun lagÅrsavregningModelMedPerioder(
         endeligAvgift: List<Trygdeavgiftsperiode>,
