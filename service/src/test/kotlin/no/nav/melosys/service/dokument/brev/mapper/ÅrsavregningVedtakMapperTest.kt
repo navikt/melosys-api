@@ -763,6 +763,37 @@ class ÅrsavregningVedtakMapperTest {
         result.endeligTrygdeavgift[0].totalavgift shouldBe BigDecimal(10200)
     }
 
+    @Test
+    fun `mapÅrsavregning viser oppgitt totalinntekt når raden dekker hele inntektsperioden`() {
+        val (brevbestilling, behandlingsresultat) = lagFellesTestdata()
+        val periode = Trygdeavgiftsperiode.forTest {
+            periodeFra = LocalDate.of(2024, 3, 11)
+            periodeTil = LocalDate.of(2024, 10, 17)
+            trygdesats = BigDecimal("6.8")
+            trygdeavgiftsbeløpMd = BigDecimal(1000)
+            medlemskapsperiode = medlemskapsperiodeForTest {
+                trygdedekning = Trygdedekninger.FULL_DEKNING
+            }
+            grunnlagInntekstperiode {
+                avgiftspliktigMndInntekt = null
+                avgiftspliktigTotalinntekt = Penger(BigDecimal(123457), NOK.kode)
+                type = Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE
+            }
+            grunnlagSkatteforholdTilNorge {
+                skatteplikttype = Skatteplikttype.IKKE_SKATTEPLIKTIG
+            }
+        }
+        val årsavregningModel = lagÅrsavregningModelMedPerioder(
+            endeligAvgift = listOf(periode),
+            tidligereAvgift = listOf(lagTidligereTrygdeavgiftsperiode())
+        )
+        every { årsavregningService.finnÅrsavregningForBehandling(any()) } returns årsavregningModel
+
+        val result = mapper.mapÅrsavregning(brevbestilling, behandlingsresultat)
+
+        result.endeligTrygdeavgift[0].totalinntekt shouldBe BigDecimal(123457)
+    }
+
     private fun grunnlag(trygdeavgiftsperiode: Trygdeavgiftsperiode, inntektskildetype: Inntektskildetype) =
         TrygdeavgiftsperiodeGrunnlag(
             trygdeavgiftsperiode = trygdeavgiftsperiode,
