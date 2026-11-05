@@ -83,6 +83,8 @@ class ÅrsavregningVedtaksbrev(
         val avgiftssats: BigDecimal?,
         val avgiftPerMd: BigDecimal,
         val avgiftspliktigInntektPerMd: BigDecimal,
+        val totalavgift: BigDecimal,
+        val totalinntekt: BigDecimal,
         val inntektskilde: String,
         val harSammenslåtteInntektskilder: Boolean = false,
         val trygdedekning: String,

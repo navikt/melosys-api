@@ -18,9 +18,11 @@ import no.nav.melosys.integrasjon.dokgen.dto.ÅrsavregningVedtaksbrev
 import no.nav.melosys.service.avgift.MinstebeløpService
 import no.nav.melosys.service.avgift.TrygdeavgiftsberegningService
 import no.nav.melosys.service.avgift.aarsavregning.*
+import no.nav.melosys.service.avgift.aarsavregning.totalbeloep.TotalbeløpBeregner
 import no.nav.melosys.service.avgift.aarsavregning.totalbeloep.TotalbeløpBeregner.kalkulertMndInntekt
 import org.springframework.stereotype.Component
 import java.math.BigDecimal
+import java.math.RoundingMode
 
 @Component
 class ÅrsavregningVedtakMapper(
@@ -145,6 +147,12 @@ class ÅrsavregningVedtakMapper(
                 avgiftssats = trygdeavgiftsperiode.trygdesats,
                 avgiftPerMd = trygdeavgiftsperiode.trygdeavgiftsbeløpMd.hentVerdi(),
                 avgiftspliktigInntektPerMd = grunnlagsInntektsperiode.kalkulertMndInntekt(),
+                totalavgift = TotalbeløpBeregner.totalbeløpForPeriode(
+                    trygdeavgiftsperiode.fom,
+                    trygdeavgiftsperiode.tom,
+                    trygdeavgiftsperiode.trygdeavgiftsbeløpMd.hentVerdi()
+                ).setScale(0, RoundingMode.HALF_UP),
+                totalinntekt = trygdeavgiftsperiode.totalinntekt().setScale(0, RoundingMode.HALF_UP),
                 inntektskilde = grunnlagsInntektsperiode.type.beskrivelse,
                 harSammenslåtteInntektskilder = trygdeavgiftsperiode.harSammenslåtteInntektskilder,
                 trygdedekning = trygdeavgiftsperiode.hentGrunnlagAvgiftsperiode().hentTrygdedekning().name,
@@ -160,6 +168,19 @@ class ÅrsavregningVedtakMapper(
             )
         }
     }
+
+    /**
+     * Inntekten i perioden, summert over inntektskildene når flere er slått sammen (25 %-regelen).
+     */
+    private fun Trygdeavgiftsperiode.totalinntekt(): BigDecimal =
+        grunnlagListe.map { it.inntektsperiode }.distinctBy { it.id ?: it }
+            .ifEmpty { listOf(hentGrunnlagInntekstperiode()) }
+            .sumOf { inntektsperiode ->
+                val fom = maxOf(inntektsperiode.fom, periodeFra)
+                val tom = minOf(inntektsperiode.tom, periodeTil)
+                if (fom > tom) BigDecimal.ZERO
+                else TotalbeløpBeregner.totalbeløpForPeriode(fom, tom, inntektsperiode.kalkulertMndInntekt())
+            }
 
     private fun harGrunnlagKunFraMelosys(årsavregning: ÅrsavregningModel): Boolean =
         (årsavregning.harInnbetaltTrygdeavgift == null || årsavregning.harInnbetaltTrygdeavgift != true) && årsavregning.tidligereTrygdeavgiftsGrunnlag != null
