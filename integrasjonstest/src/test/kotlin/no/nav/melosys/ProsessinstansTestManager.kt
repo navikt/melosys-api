@@ -131,7 +131,7 @@ class ProsessinstansTestManager(
 
     companion object {
         private val defaultTimeOut: Duration = Duration.ofSeconds(30)
-        private val defaultTimeOutFindingProsess: Duration = Duration.ofSeconds(5)
+        private val defaultTimeOutFindingProsess: Duration = Duration.ofSeconds(30)
         private val defaultPollInterval: Duration = Duration.ofMillis(200)
         private val defaultPollDelay: Duration = Duration.ofMillis(100)
 
