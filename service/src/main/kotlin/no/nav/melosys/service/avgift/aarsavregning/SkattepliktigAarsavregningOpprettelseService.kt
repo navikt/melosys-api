@@ -37,7 +37,8 @@ class SkattepliktigAarsavregningOpprettelseService(
 ) {
 
     /**
-     * Sakene på aktøren der trygdeavgiften for [år] skal betales til Nav.
+     * Sakene på aktøren der trygdeavgiften for [år] skal betales til Nav, og der det siste vedtaket
+     * med avgiftspliktige perioder har en innvilget periode i [år].
      *
      * @param onSakFeilet kalles når oppslaget på én sak kaster, og saken utelates i stedet for at
      *   hele kallet ryker. Uten callback propagerer kastet.
@@ -61,11 +62,26 @@ class SkattepliktigAarsavregningOpprettelseService(
                 }
             }
 
-    private fun skalBetalesTilNav(fagsak: Fagsak, år: Int): Boolean =
-        årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning(fagsak.saksnummer, år)
-            ?.sisteBehandlingsresultatMedAvgift
-            ?.let { trygdeavgiftMottakerService.skalBetalesTilNav(it) }
-            ?: false
+    /**
+     * Det siste vedtaket med avgiftspliktige perioder, slik
+     * [ÅrsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning] velger det, må dekke året.
+     * Har et nyere vedtak, som et delvis opphør eller en ny vurdering, kuttet perioden før året, skal ikke
+     * et eldre vedtak gi årsavregning for det (MELOSYS-8394).
+     */
+    private fun skalBetalesTilNav(fagsak: Fagsak, år: Int): Boolean {
+        val gjeldende = årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning(fagsak.saksnummer, år)
+            ?: return false
+        val sisteMedAvgift = gjeldende.sisteBehandlingsresultatMedAvgift ?: return false
+        val sisteMedAvgiftspliktigPeriode = gjeldende.sisteBehandlingsresultatMedAvgiftspliktigPeriode
+        if (sisteMedAvgiftspliktigPeriode?.harInnvilgetAvgiftspliktigPeriodeSomOverlapperMedÅr(år) != true) {
+            log.info {
+                "Sak ${fagsak.saksnummer} velges ikke for $år: siste vedtak med avgiftspliktige perioder " +
+                    "(behandling ${sisteMedAvgiftspliktigPeriode?.behandling?.id}) har ingen innvilget periode i året"
+            }
+            return false
+        }
+        return trygdeavgiftMottakerService.skalBetalesTilNav(sisteMedAvgift)
+    }
 
     /**
      * Den aktive årsavregningsbehandlingen for [gjelderÅr], eller null hvis saken ikke har noen.

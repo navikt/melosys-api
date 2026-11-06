@@ -15,6 +15,7 @@ import no.nav.melosys.domain.Fagsak
 import no.nav.melosys.domain.FagsakTestFactory
 import no.nav.melosys.domain.behandling
 import no.nav.melosys.domain.forTest
+import no.nav.melosys.domain.medlemskapsperiodeForTest
 import no.nav.melosys.domain.kodeverk.Aktoersroller
 import no.nav.melosys.domain.kodeverk.Saksstatuser
 import no.nav.melosys.domain.kodeverk.Sakstemaer
@@ -46,6 +47,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import tools.jackson.module.kotlin.jacksonObjectMapper
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
@@ -123,7 +125,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
         val behandlingsresultat = Behandlingsresultat.forTest { }
         every { årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning(any(), GJELDER_ÅR) } returns
             GjeldendeBehandlingsresultaterForÅrsavregning(
-                behandlingsresultat,
+                nyesteVedtakSomDekkerÅret,
                 sisteBehandlingsresultatMedAvgift = behandlingsresultat,
                 sisteÅrsavregning = behandlingsresultat,
             )
@@ -212,7 +214,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
         every { behandlingsresultatService.hentBehandlingsresultat(any()) } returns behandlingsresultat
         every { årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning(any(), GJELDER_ÅR) } returns
             GjeldendeBehandlingsresultaterForÅrsavregning(
-                behandlingsresultat,
+                nyesteVedtakSomDekkerÅret,
                 sisteBehandlingsresultatMedAvgift = behandlingsresultat,
                 sisteÅrsavregning = behandlingsresultat,
             )
@@ -681,9 +683,17 @@ class SkattepliktigeAarsavregningKjoeringTest {
         every { fagsakService.hentFagsakerMedAktør(Aktoersroller.BRUKER, AKTØR_ID) } returns listOf(fagsak)
 
         val behandlingsresultat = Behandlingsresultat.forTest { }
+        val vedtakForBeggeÅr = Behandlingsresultat.forTest {
+            medlemskapsperioder.add(
+                medlemskapsperiodeForTest {
+                    fom = LocalDate.of(2023, 1, 1)
+                    tom = LocalDate.of(2024, 12, 31)
+                }
+            )
+        }
         every { årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning(any(), any()) } returns
             GjeldendeBehandlingsresultaterForÅrsavregning(
-                behandlingsresultat,
+                vedtakForBeggeÅr,
                 sisteBehandlingsresultatMedAvgift = behandlingsresultat,
                 sisteÅrsavregning = behandlingsresultat,
             )
@@ -724,7 +734,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
             RuntimeException("oppslag feilet for MEL-1")
         every { årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning("MEL-2", GJELDER_ÅR) } returns
             GjeldendeBehandlingsresultaterForÅrsavregning(
-                behandlingsresultat,
+                nyesteVedtakSomDekkerÅret,
                 sisteBehandlingsresultatMedAvgift = behandlingsresultat,
                 sisteÅrsavregning = behandlingsresultat,
             )
@@ -790,7 +800,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
         val behandlingsresultat = Behandlingsresultat.forTest { }
         every { årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning(any(), GJELDER_ÅR) } returns
             GjeldendeBehandlingsresultaterForÅrsavregning(
-                behandlingsresultat,
+                nyesteVedtakSomDekkerÅret,
                 sisteBehandlingsresultatMedAvgift = behandlingsresultat,
                 sisteÅrsavregning = behandlingsresultat,
             )
@@ -830,7 +840,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
         val behandlingsresultat = Behandlingsresultat.forTest { }
         every { årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning(any(), any()) } returns
             GjeldendeBehandlingsresultaterForÅrsavregning(
-                behandlingsresultat,
+                nyesteVedtakSomDekkerÅret,
                 sisteBehandlingsresultatMedAvgift = behandlingsresultat,
                 sisteÅrsavregning = behandlingsresultat,
             )
@@ -869,7 +879,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
         val behandlingsresultat = Behandlingsresultat.forTest { }
         every { årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning(any(), any()) } returns
             GjeldendeBehandlingsresultaterForÅrsavregning(
-                behandlingsresultat,
+                nyesteVedtakSomDekkerÅret,
                 sisteBehandlingsresultatMedAvgift = behandlingsresultat,
                 sisteÅrsavregning = behandlingsresultat,
             )
@@ -909,7 +919,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
         val behandlingsresultat = Behandlingsresultat.forTest { }
         every { årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning(any(), any()) } returns
             GjeldendeBehandlingsresultaterForÅrsavregning(
-                behandlingsresultat,
+                nyesteVedtakSomDekkerÅret,
                 sisteBehandlingsresultatMedAvgift = behandlingsresultat,
                 sisteÅrsavregning = behandlingsresultat,
             )
@@ -1193,10 +1203,19 @@ class SkattepliktigeAarsavregningKjoeringTest {
             "antallSakerHoppetOverPgaAarsavregning",
         ).sumOf { this[it] as? Int ?: 0 }
 
+    private val nyesteVedtakSomDekkerÅret = Behandlingsresultat.forTest {
+        medlemskapsperioder.add(
+            medlemskapsperiodeForTest {
+                fom = LocalDate.of(GJELDER_ÅR, 1, 1)
+                tom = LocalDate.of(GJELDER_ÅR, 12, 31)
+            }
+        )
+    }
+
     private fun stubTrygdeavgift(behandlingsresultat: Behandlingsresultat) {
         every { årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning(any(), GJELDER_ÅR) } returns
             GjeldendeBehandlingsresultaterForÅrsavregning(
-                behandlingsresultat,
+                nyesteVedtakSomDekkerÅret,
                 sisteBehandlingsresultatMedAvgift = behandlingsresultat,
                 sisteÅrsavregning = behandlingsresultat,
             )
