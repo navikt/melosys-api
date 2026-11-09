@@ -1,0 +1,78 @@
+{
+  "data": {
+    "hentPerson": {
+      "doedsfall": [
+        {
+          "doedsdato": "2024-01-01"
+        }
+      ],
+      "folkeregisterpersonstatus": [
+        {
+          "status": "doed"
+        }
+      ],
+      "kontaktinformasjonForDoedsbo": [
+        {
+          "attestutstedelsesdato": "2024-01-15",
+          "personSomKontakt": {
+            "personnavn": {
+              "fornavn": "Kari",
+              "mellomnavn": null,
+              "etternavn": "Nordmann"
+            },
+            "identifikasjonsnummer": "12345678901"
+          },
+          "advokatSomKontakt": null,
+          "organisasjonSomKontakt": null,
+          "adresse": {
+            "adresselinje1": "Gate 1",
+            "adresselinje2": null,
+            "poststedsnavn": "OSLO",
+            "postnummer": "0010",
+            "landkode": null
+          }
+        },
+        {
+          "attestutstedelsesdato": "2024-02-01",
+          "personSomKontakt": null,
+          "advokatSomKontakt": {
+            "personnavn": {
+              "fornavn": "Per",
+              "mellomnavn": "Mellom",
+              "etternavn": "Advokat"
+            },
+            "organisasjonsnavn": "Advokatfirma AS"
+          },
+          "organisasjonSomKontakt": null,
+          "adresse": {
+            "adresselinje1": "Storgatan 1",
+            "adresselinje2": "Lgh 2",
+            "poststedsnavn": "STOCKHOLM",
+            "postnummer": "11122",
+            "landkode": "SWE"
+          }
+        },
+        {
+          "attestutstedelsesdato": "2024-03-01",
+          "personSomKontakt": null,
+          "advokatSomKontakt": null,
+          "organisasjonSomKontakt": {
+            "kontaktperson": {
+              "fornavn": "Ola",
+              "mellomnavn": null,
+              "etternavn": "Kontakt"
+            },
+            "organisasjonsnavn": "Bobestyrer AS"
+          },
+          "adresse": {
+            "adresselinje1": "Postboks 10",
+            "adresselinje2": null,
+            "poststedsnavn": "BERGEN",
+            "postnummer": "5003",
+            "landkode": "NOR"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -42,6 +42,7 @@ object FamiliemedlemObjectFactory {
             emptySet(),
             lagSivilstandForHovedperson(),
             setOf(Statsborgerskap("NOR", LocalDate.parse("2021-05-08"), null, null, lagAktivMetadata(LocalDateTime.MAX))),
+            emptySet(),
             emptySet()
         )
     }
@@ -63,6 +64,7 @@ object FamiliemedlemObjectFactory {
             emptySet(),
             lagSivilstandForHovedperson_korrigertMedSammeDato(),
             setOf(Statsborgerskap("NOR", LocalDate.parse("2021-05-08"), null, null, lagAktivMetadata(LocalDateTime.MAX))),
+            emptySet(),
             emptySet()
         )
     }
@@ -84,6 +86,7 @@ object FamiliemedlemObjectFactory {
             emptySet(),
             lagSivilstandForHovedperson(),
             setOf(Statsborgerskap("NOR", LocalDate.parse("2021-05-08"), null, null, lagAktivMetadata(LocalDateTime.MAX))),
+            emptySet(),
             emptySet()
         )
     }
@@ -180,6 +183,7 @@ object FamiliemedlemObjectFactory {
                 )
             ),
             setOf(Statsborgerskap("NOR", LocalDate.parse("2021-05-08"), null, null, lagAktivMetadata(LocalDateTime.MAX))),
+            emptySet(),
             emptySet()
         )
     }

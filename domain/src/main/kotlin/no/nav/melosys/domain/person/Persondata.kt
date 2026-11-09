@@ -44,4 +44,6 @@ interface Persondata : SaksopplysningDokument {
     fun finnOppholdsadresse(): Optional<Oppholdsadresse>
 
     fun hentGjeldendePostadresse(): Postadresse?
+
+    fun finnDødsbo(): Dødsbo? = null
 }

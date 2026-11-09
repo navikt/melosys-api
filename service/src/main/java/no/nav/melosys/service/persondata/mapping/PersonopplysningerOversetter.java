@@ -35,7 +35,8 @@ public final class PersonopplysningerOversetter {
             person.kontaktadresse().stream().map(k -> KontaktadresseOversetter.oversett(k, kodeverkService)).collect(Collectors.toUnmodifiableSet()),
             NavnOversetter.oversett(person.navn()),
             person.oppholdsadresse().stream().map(o -> OppholdsadresseOversetter.oversett(o, kodeverkService)).filter(Objects::nonNull).collect(Collectors.toUnmodifiableSet()),
-            person.statsborgerskap().stream().map(StatsborgerskapOversetter::oversett).collect(Collectors.toUnmodifiableSet())
+            person.statsborgerskap().stream().map(StatsborgerskapOversetter::oversett).collect(Collectors.toUnmodifiableSet()),
+            null
         );
     }
 }

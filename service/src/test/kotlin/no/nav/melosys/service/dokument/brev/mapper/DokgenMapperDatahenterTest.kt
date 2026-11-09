@@ -132,24 +132,24 @@ class DokgenMapperDatahenterTest {
 
     @Test
     fun `hentPersonMottaker mottaker aktoerID bruker aktoerID`() {
-        every { persondataFasade.hentPerson(FNR_BRUKER) } returns mockk()
+        every { persondataFasade.hentPersonMedDødsbo(FNR_BRUKER) } returns mockk()
 
 
         dokgenMapperDatahenter.hentPersonMottaker(DokgenTestData.lagMottaker(Mottakerroller.BRUKER))
 
 
-        verify { persondataFasade.hentPerson(FNR_BRUKER) }
+        verify { persondataFasade.hentPersonMedDødsbo(FNR_BRUKER) }
     }
 
     @Test
     fun `hentPersonMottaker mottaker personIdent bruker personIdent`() {
-        every { persondataFasade.hentPerson(FNR_FULLMEKTIG) } returns mockk()
+        every { persondataFasade.hentPersonMedDødsbo(FNR_FULLMEKTIG) } returns mockk()
 
 
         dokgenMapperDatahenter.hentPersonMottaker(DokgenTestData.lagMottakerFullmektig(Aktoertype.PERSON))
 
 
-        verify { persondataFasade.hentPerson(FNR_FULLMEKTIG) }
+        verify { persondataFasade.hentPersonMedDødsbo(FNR_FULLMEKTIG) }
     }
 
     @Test

@@ -24,6 +24,12 @@ public interface PersondataFasade {
 
     Persondata hentPerson(String ident, Informasjonsbehov informasjonsbehov);
 
+    /**
+     * Som {@link #hentPerson(String)}, men med kontakt for dødsboet når personen er død. Brukes for brevmottakere,
+     * slik at adressen i brevet blir den samme som adressen dokdist sender brevet til.
+     */
+    Persondata hentPersonMedDødsbo(String ident);
+
     PersonMedHistorikk hentPersonMedHistorikk(long behandlingID);
 
     PersonMedHistorikk hentPersonMedHistorikk(String ident);

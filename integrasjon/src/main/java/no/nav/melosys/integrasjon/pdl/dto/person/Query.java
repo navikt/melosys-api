@@ -763,6 +763,53 @@ public final class Query {
         }
                 """;
 
+    public static final String HENT_DOEDSBO_QUERY = """
+        query($ident: ID!, $historikk: Boolean!) {
+          hentPerson(ident: $ident) {
+            doedsfall {
+              doedsdato
+            }
+            folkeregisterpersonstatus(historikk: $historikk) {
+              status
+            }
+            kontaktinformasjonForDoedsbo(historikk: $historikk) {
+              attestutstedelsesdato
+              personSomKontakt {
+                personnavn {
+                  fornavn
+                  mellomnavn
+                  etternavn
+                }
+                identifikasjonsnummer
+              }
+              advokatSomKontakt {
+                personnavn {
+                  fornavn
+                  mellomnavn
+                  etternavn
+                }
+                organisasjonsnavn
+              }
+              organisasjonSomKontakt {
+                kontaktperson {
+                  fornavn
+                  mellomnavn
+                  etternavn
+                }
+                organisasjonsnavn
+              }
+              adresse {
+                adresselinje1
+                adresselinje2
+                poststedsnavn
+                postnummer
+                landkode
+              }
+            }
+          }
+        }
+                """;
+
     public static final String HENT_NAVN_QUERY = """
         query($ident: ID!, $historikk: Boolean!) {
           hentPerson(ident: $ident) {

@@ -14,6 +14,7 @@ import no.nav.melosys.domain.Saksopplysning
 import no.nav.melosys.domain.SaksopplysningType
 import no.nav.melosys.domain.adresse.StrukturertAdresse
 import no.nav.melosys.domain.brev.Mottaker
+import no.nav.melosys.domain.brev.Postadresse
 import no.nav.melosys.domain.dokument.felles.Land
 import no.nav.melosys.domain.dokument.felles.Periode
 import no.nav.melosys.domain.dokument.organisasjon.adresse.SemistrukturertAdresse
@@ -21,6 +22,7 @@ import no.nav.melosys.domain.fagsak
 import no.nav.melosys.domain.forTest
 import no.nav.melosys.domain.kodeverk.Mottakerroller
 import no.nav.melosys.domain.organisasjonDokument
+import no.nav.melosys.domain.person.Dødsbo
 import no.nav.melosys.domain.person.Navn
 import no.nav.melosys.domain.person.Persondata
 import no.nav.melosys.domain.person.Personopplysninger
@@ -62,7 +64,7 @@ class TilBrevAdresseServiceTest {
 
     @Test
     fun `tilBrevAdresse brukerSomMottaker returnererBrukeradresse`() {
-        every { persondataFasade.hentPerson(any()) } returns PersonopplysningerObjectFactory.lagPersonopplysningerUtenOppholdsadresseOgKontaktadresse()
+        every { persondataFasade.hentPersonMedDødsbo(any()) } returns PersonopplysningerObjectFactory.lagPersonopplysningerUtenOppholdsadresseOgKontaktadresse()
         val mottaker = Mottaker.medRolle(Mottakerroller.BRUKER)
 
 
@@ -105,7 +107,7 @@ class TilBrevAdresseServiceTest {
 
     @Test
     fun `tilBrevAdresse brukersFullmaktPersonSomMottaker returnererFullmektigsAdresse`() {
-        every { persondataFasade.hentPerson("fnr") } returns PersonopplysningerObjectFactory.lagPersonopplysningerUtenOppholdsadresseOgKontaktadresse()
+        every { persondataFasade.hentPersonMedDødsbo("fnr") } returns PersonopplysningerObjectFactory.lagPersonopplysningerUtenOppholdsadresseOgKontaktadresse()
         val mottaker = Mottaker.medRolle(Mottakerroller.FULLMEKTIG).apply {
             personIdent = "fnr"
         }
@@ -140,7 +142,7 @@ class TilBrevAdresseServiceTest {
 
         brevAdresser.mottakerNavn shouldBe "Rådgiver AS"
         brevAdresser.orgnr shouldBe "orgnr"
-        verify(exactly = 0) { persondataFasade.hentPerson(any()) }
+        verify(exactly = 0) { persondataFasade.hentPersonMedDødsbo(any()) }
     }
 
     @Test
@@ -218,7 +220,7 @@ class TilBrevAdresseServiceTest {
     @Test
     fun `tilBrevAdresse returnererAdresseFelterSomNull nårGjeldendePostadresseErNull`() {
         val persondata = PersonopplysningerObjectFactory.lagPersonopplysningerUtenAdresser()
-        every { persondataFasade.hentPerson(any()) } returns persondata
+        every { persondataFasade.hentPersonMedDødsbo(any()) } returns persondata
         val mottaker = Mottaker.medRolle(Mottakerroller.BRUKER).apply {
             orgnr = null
         }
@@ -239,8 +241,53 @@ class TilBrevAdresseServiceTest {
     }
 
     @Test
+    fun `tilBrevAdresse død bruker med gyldig kontakt for dødsboet returnerer dødsboets navn og adresse`() {
+        val dødsbo = Dødsbo(
+            "Ola Nordmann DØDSBO",
+            Postadresse("C/O Kari Nordmann", "Gate 1", null, null, null, "0010", "OSLO", "NO", null)
+        )
+        every { persondataFasade.hentPersonMedDødsbo(any()) } returns
+            PersonopplysningerObjectFactory.lagPersonopplysningerUtenOppholdsadresseOgKontaktadresse().medDødsbo(dødsbo)
+
+
+        val brevAdresser = tilBrevAdresseService.tilBrevAdresse(Mottaker.medRolle(Mottakerroller.BRUKER), behandling)
+
+
+        brevAdresser shouldBe BrevAdresse(
+            mottakerNavn = "Ola Nordmann DØDSBO",
+            orgnr = null,
+            adresselinjer = listOf("C/O Kari Nordmann", "Gate 1"),
+            postnr = "0010",
+            poststed = "OSLO",
+            region = null,
+            land = "NO"
+        )
+    }
+
+    @Test
+    fun `tilBrevAdresse død bruker uten gyldig kontakt for dødsboet returnerer eget navn og adresse`() {
+        every { persondataFasade.hentPersonMedDødsbo(any()) } returns
+            PersonopplysningerObjectFactory.lagPersonopplysningerUtenOppholdsadresseOgKontaktadresse()
+                .medDødsbo(Dødsbo("Nordmann Ola DØDSBO", null))
+
+
+        val brevAdresser = tilBrevAdresseService.tilBrevAdresse(Mottaker.medRolle(Mottakerroller.BRUKER), behandling)
+
+
+        brevAdresser shouldBe BrevAdresse(
+            mottakerNavn = "Nordmann Ola",
+            orgnr = null,
+            adresselinjer = listOf("gatenavnFraBostedsadresse 3"),
+            postnr = "1234",
+            poststed = "Oslo",
+            region = "Norge",
+            land = "NO"
+        )
+    }
+
+    @Test
     fun `hentBrevAdresseTilMottakere returnererAdresseMedKorrektAdresselinjer nårCoAdresseErTomStreng`() {
-        every { persondataFasade.hentPerson(any()) } returns lagPersondataMedTomCo()
+        every { persondataFasade.hentPersonMedDødsbo(any()) } returns lagPersondataMedTomCo()
         val mottaker = Mottaker.medRolle(Mottakerroller.BRUKER).apply {
             orgnr = null
         }
@@ -262,7 +309,7 @@ class TilBrevAdresseServiceTest {
 
     @Test
     fun `tilBrevAdresse finnerIkkePersonDataFraPersonIdent kasterFeil`() {
-        every { persondataFasade.hentPerson("123") } returns null
+        every { persondataFasade.hentPersonMedDødsbo("123") } returns null
 
         val exception = shouldThrow<FunksjonellException> {
             tilBrevAdresseService.tilBrevAdresse("123", null)
@@ -272,14 +319,14 @@ class TilBrevAdresseServiceTest {
 
     @Test
     fun `tilBrevAdresse personIdentSendesInn returnererPersonAdresse`() {
-        every { persondataFasade.hentPerson("123") } returns PersonopplysningerObjectFactory.lagPersonopplysninger()
+        every { persondataFasade.hentPersonMedDødsbo("123") } returns PersonopplysningerObjectFactory.lagPersonopplysninger()
 
 
         val brevAdresse = tilBrevAdresseService.tilBrevAdresse("123", null)
 
 
         verify {
-            persondataFasade.hentPerson("123")
+            persondataFasade.hentPersonMedDødsbo("123")
         }
         brevAdresse shouldBe BrevAdresse(
             mottakerNavn = "Nordmann Ola",

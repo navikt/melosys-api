@@ -80,6 +80,11 @@ public class PDLClientImpl implements PDLClient {
     }
 
     @Override
+    public Person hentDoedsbo(String ident) {
+        return hentPersondata(HENT_DOEDSBO_QUERY, ident, false);
+    }
+
+    @Override
     public Person hentEktefelleEllerPartner(String ident) {
         return hentPersondata(HENT_EKTEFELLE_ELLER_PARTNER_QUERY, ident, false);
     }

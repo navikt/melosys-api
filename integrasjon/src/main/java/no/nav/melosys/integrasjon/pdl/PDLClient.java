@@ -23,6 +23,8 @@ public interface PDLClient {
 
     Person hentPersonMedHistorikk(String ident);
 
+    Person hentDoedsbo(String ident);
+
     Person hentEktefelleEllerPartner(String ident);
 
     Collection<Adressebeskyttelse> hentAdressebeskyttelser(String ident);

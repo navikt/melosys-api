@@ -10,9 +10,11 @@ import no.nav.melosys.domain.fagsak
 import no.nav.melosys.domain.OrganisasjonDokumentTestFactory
 import no.nav.melosys.domain.Saksopplysning
 import no.nav.melosys.domain.brev.Mottaker
+import no.nav.melosys.domain.brev.Postadresse
 import no.nav.melosys.domain.dokument.organisasjon.OrganisasjonsDetaljer
 import no.nav.melosys.domain.kodeverk.Mottakerroller
 import no.nav.melosys.domain.kodeverk.brev.Produserbaredokumenter
+import no.nav.melosys.domain.person.Dødsbo
 import no.nav.melosys.domain.person.Persondata
 import no.nav.melosys.integrasjon.ereg.EregFasade
 import no.nav.melosys.saksflytapi.domain.ProsessDataKey
@@ -56,9 +58,10 @@ class SendInnhentingAvInntektsopplysningerBrevTest {
     fun setUp() {
         every { brevmottakerService.avklarMottaker(any(), any(), any()) } returns
             Mottaker(rolle = Mottakerroller.BRUKER, aktørId = AKTØR_ID)
-        every { persondataFasade.hentPerson(AKTØR_ID) } returns persondata
+        every { persondataFasade.hentPersonMedDødsbo(AKTØR_ID) } returns persondata
         every { persondata.erPersonDød() } returns false
         every { persondata.manglerGyldigRegistrertAdresse() } returns false
+        every { persondata.finnDødsbo() } returns null
     }
 
     @Test
@@ -115,12 +118,88 @@ class SendInnhentingAvInntektsopplysningerBrevTest {
     }
 
     @Test
-    fun `utfør skal sende brev når mottaker er død men har adresse`() {
+    fun `utfør skal sende brev når mottaker er død og har gyldig kontakt for dødsboet`() {
         every { persondata.erPersonDød() } returns true
+        every { persondata.manglerGyldigRegistrertAdresse() } returns true
+        every { persondata.finnDødsbo() } returns Dødsbo("OLA NORDMANN DØDSBO", DØDSBO_ADRESSE)
 
         sendInnhentingAvInntektsopplysningerBrev.utfør(prosessinstans)
 
         verify(exactly = 1) { dokumentServiceFasade.produserDokument(BEHANDLING_ID, any()) }
+        verify(exactly = 0) { oppgaveService.oppdaterOppgaveVedIkkeSendtInnhentingsbrev(any(), any()) }
+    }
+
+    @Test
+    fun `utfør skal ikke sende brev men oppdatere oppgave når mottaker er død med adresse men uten gyldig kontakt for dødsboet`() {
+        every { persondata.erPersonDød() } returns true
+        every { persondata.finnDødsbo() } returns Dødsbo("OLA NORDMANN DØDSBO", null)
+
+        sendInnhentingAvInntektsopplysningerBrev.utfør(prosessinstans)
+
+        verify(exactly = 0) { dokumentServiceFasade.produserDokument(any(), any()) }
+        verify(exactly = 1) {
+            oppgaveService.oppdaterOppgaveVedIkkeSendtInnhentingsbrev(BEHANDLING_ID, ÅrsakIkkeSendtInnhentingsbrev.PersonDødUtenAdresse)
+        }
+    }
+
+    @Test
+    fun `utfør skal sende brev til bruker når fullmektig er person uten adresse`() {
+        val fullmektigPersondata: Persondata = mockk {
+            every { finnDødsbo() } returns null
+            every { manglerGyldigRegistrertAdresse() } returns true
+            every { erPersonDød() } returns false
+        }
+        every { brevmottakerService.avklarMottaker(any(), any(), any()) } returns
+            Mottaker(rolle = Mottakerroller.FULLMEKTIG, personIdent = FULLMEKTIG_FNR)
+        every { persondataFasade.hentPersonMedDødsbo(FULLMEKTIG_FNR) } returns fullmektigPersondata
+        every { persondataFasade.hentPersonMedDødsbo(FagsakTestFactory.BRUKER_AKTØR_ID) } returns persondata
+        every { persondataFasade.hentFolkeregisterident(FagsakTestFactory.BRUKER_AKTØR_ID) } returns BRUKER_FNR
+        val capturedDto = slot<BrevbestillingDto>()
+
+        sendInnhentingAvInntektsopplysningerBrev.utfør(prosessinstans)
+
+        verify(exactly = 1) { dokumentServiceFasade.produserDokument(BEHANDLING_ID, capture(capturedDto)) }
+        capturedDto.captured.annenPersonMottakerIdent shouldBe BRUKER_FNR
+        verify(exactly = 0) { oppgaveService.oppdaterOppgaveVedIkkeSendtInnhentingsbrev(any(), any()) }
+    }
+
+    @Test
+    fun `utfør skal sende brev til fullmektig når fullmektig er levende person med adresse`() {
+        val fullmektigPersondata: Persondata = mockk {
+            every { finnDødsbo() } returns null
+            every { manglerGyldigRegistrertAdresse() } returns false
+            every { erPersonDød() } returns false
+        }
+        every { brevmottakerService.avklarMottaker(any(), any(), any()) } returns
+            Mottaker(rolle = Mottakerroller.FULLMEKTIG, personIdent = FULLMEKTIG_FNR)
+        every { persondataFasade.hentPersonMedDødsbo(FULLMEKTIG_FNR) } returns fullmektigPersondata
+        val capturedDto = slot<BrevbestillingDto>()
+
+        sendInnhentingAvInntektsopplysningerBrev.utfør(prosessinstans)
+
+        verify(exactly = 1) { dokumentServiceFasade.produserDokument(BEHANDLING_ID, capture(capturedDto)) }
+        capturedDto.captured.annenPersonMottakerIdent shouldBe null
+        verify(exactly = 0) { persondataFasade.hentPersonMedDødsbo(FagsakTestFactory.BRUKER_AKTØR_ID) }
+        verify(exactly = 0) { oppgaveService.oppdaterOppgaveVedIkkeSendtInnhentingsbrev(any(), any()) }
+    }
+
+    @Test
+    fun `utfør skal sende brev til bruker når fullmektig er død og har gyldig kontakt for dødsboet`() {
+        val fullmektigPersondata: Persondata = mockk {
+            every { finnDødsbo() } returns Dødsbo("KARI NORDMANN DØDSBO", DØDSBO_ADRESSE)
+            every { erPersonDød() } returns true
+        }
+        every { brevmottakerService.avklarMottaker(any(), any(), any()) } returns
+            Mottaker(rolle = Mottakerroller.FULLMEKTIG, personIdent = FULLMEKTIG_FNR)
+        every { persondataFasade.hentPersonMedDødsbo(FULLMEKTIG_FNR) } returns fullmektigPersondata
+        every { persondataFasade.hentPersonMedDødsbo(FagsakTestFactory.BRUKER_AKTØR_ID) } returns persondata
+        every { persondataFasade.hentFolkeregisterident(FagsakTestFactory.BRUKER_AKTØR_ID) } returns BRUKER_FNR
+        val capturedDto = slot<BrevbestillingDto>()
+
+        sendInnhentingAvInntektsopplysningerBrev.utfør(prosessinstans)
+
+        verify(exactly = 1) { dokumentServiceFasade.produserDokument(BEHANDLING_ID, capture(capturedDto)) }
+        capturedDto.captured.annenPersonMottakerIdent shouldBe BRUKER_FNR
         verify(exactly = 0) { oppgaveService.oppdaterOppgaveVedIkkeSendtInnhentingsbrev(any(), any()) }
     }
 
@@ -132,14 +211,14 @@ class SendInnhentingAvInntektsopplysningerBrevTest {
 
         verify(exactly = 0) { dokumentServiceFasade.produserDokument(any(), any()) }
         verify(exactly = 1) {
-            oppgaveService.oppdaterOppgaveVedIkkeSendtInnhentingsbrev(BEHANDLING_ID, ÅrsakIkkeSendtInnhentingsbrev.PersonUtenAdresse)
+            oppgaveService.oppdaterOppgaveVedIkkeSendtInnhentingsbrev(BEHANDLING_ID, ÅrsakIkkeSendtInnhentingsbrev.MottakerManglerAdresse)
         }
     }
 
     @Test
     fun `utfør skal sende brev til bruker når fullmektig virksomhet er slettet`() {
         mottakerErFullmektigVirksomhet(opphoersdato = LocalDate.now().minusYears(1))
-        every { persondataFasade.hentPerson(FagsakTestFactory.BRUKER_AKTØR_ID) } returns persondata
+        every { persondataFasade.hentPersonMedDødsbo(FagsakTestFactory.BRUKER_AKTØR_ID) } returns persondata
         every { persondataFasade.hentFolkeregisterident(FagsakTestFactory.BRUKER_AKTØR_ID) } returns BRUKER_FNR
         val capturedDto = slot<BrevbestillingDto>()
 
@@ -154,14 +233,14 @@ class SendInnhentingAvInntektsopplysningerBrevTest {
     @Test
     fun `utfør skal ikke sende brev men oppdatere oppgave når fullmektig virksomhet er slettet og bruker mangler adresse`() {
         mottakerErFullmektigVirksomhet(opphoersdato = LocalDate.now().minusYears(1))
-        every { persondataFasade.hentPerson(FagsakTestFactory.BRUKER_AKTØR_ID) } returns persondata
+        every { persondataFasade.hentPersonMedDødsbo(FagsakTestFactory.BRUKER_AKTØR_ID) } returns persondata
         every { persondata.manglerGyldigRegistrertAdresse() } returns true
 
         sendInnhentingAvInntektsopplysningerBrev.utfør(prosessinstans)
 
         verify(exactly = 0) { dokumentServiceFasade.produserDokument(any(), any()) }
         verify(exactly = 1) {
-            oppgaveService.oppdaterOppgaveVedIkkeSendtInnhentingsbrev(BEHANDLING_ID, ÅrsakIkkeSendtInnhentingsbrev.PersonUtenAdresse)
+            oppgaveService.oppdaterOppgaveVedIkkeSendtInnhentingsbrev(BEHANDLING_ID, ÅrsakIkkeSendtInnhentingsbrev.MottakerManglerAdresse)
         }
     }
 
@@ -200,5 +279,7 @@ class SendInnhentingAvInntektsopplysningerBrevTest {
         private const val AKTØR_ID = "1234567890123"
         private const val ORGNR = "980515877"
         private const val BRUKER_FNR = "12345678910"
+        private const val FULLMEKTIG_FNR = "10987654321"
+        private val DØDSBO_ADRESSE = Postadresse("C/O Kari Nordmann", "Gate 1", null, null, null, "0010", "OSLO", "NO", null)
     }
 }

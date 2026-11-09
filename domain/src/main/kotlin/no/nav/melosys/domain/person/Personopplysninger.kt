@@ -23,8 +23,13 @@ data class Personopplysninger(
     @JsonProperty("kontaktadresser") var kontaktadresser: Collection<Kontaktadresse>,
     @JsonProperty("navn") var navn: Navn?,
     @JsonProperty("oppholdsadresser") var oppholdsadresser: Collection<Oppholdsadresse>,
-    @JsonProperty("statsborgerskap") var statsborgerskap: Collection<Statsborgerskap>
+    @JsonProperty("statsborgerskap") var statsborgerskap: Collection<Statsborgerskap>,
+    @JsonProperty("dødsbo") var dødsbo: Dødsbo? = null
 ) : Persondata {
+
+    fun medDødsbo(dødsbo: Dødsbo?): Personopplysninger = copy(dødsbo = dødsbo)
+
+    override fun finnDødsbo(): Dødsbo? = dødsbo
 
     override fun erPersonDød(): Boolean = dødsfall?.dødsdato != null
 

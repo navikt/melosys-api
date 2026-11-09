@@ -95,10 +95,10 @@ public class DokgenMapperDatahenter {
             return null;
         }
         if (StringUtils.hasText(mottaker.getPersonIdent())) {
-            return persondataFasade.hentPerson(mottaker.getPersonIdent());
+            return persondataFasade.hentPersonMedDødsbo(mottaker.getPersonIdent());
         }
         if (StringUtils.hasText(mottaker.getAktørId())) {
-            return persondataFasade.hentPerson(mottaker.getAktørId());
+            return persondataFasade.hentPersonMedDødsbo(mottaker.getAktørId());
         }
         throw new FunksjonellException("PersonMottaker mangler aktørID og personIdent");
     }

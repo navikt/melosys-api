@@ -58,6 +58,11 @@ class QueryTest {
         erGyldigQuery(Query.HENT_STATSBORGERSKAP_QUERY) shouldBe true
     }
 
+    @Test
+    fun `valider dødsbo`() {
+        erGyldigQuery(Query.HENT_DOEDSBO_QUERY) shouldBe true
+    }
+
     private fun erGyldigQuery(query: String): Boolean {
         val variables = mapOf("ident" to "42", "historikk" to true)
         val inputStream: InputStream = javaClass.classLoader.getResourceAsStream("pdl-schema.graphqls")!!
