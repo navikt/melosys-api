@@ -188,7 +188,7 @@ jobs:
         with:
           team: teammelosys
       - name: Log in to the Container registry
-        uses: docker/login-action@v4.6.0
+        uses: docker/login-action@v4.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -282,7 +282,7 @@ jobs:
           path: unit-reports
       - name: Test report
         id: rapport
-        uses: mikepenz/action-junit-report@v6.6.1
+        uses: mikepenz/action-junit-report@v6.6.2
         with:
           annotate_only: true
           require_tests: true
@@ -326,7 +326,7 @@ jobs:
         run: node --test .github/scripts/it-rapport.test.mjs .github/scripts/it-shard-plan.test.mjs
       - name: Test report
         id: rapport
-        uses: mikepenz/action-junit-report@v6.6.1
+        uses: mikepenz/action-junit-report@v6.6.2
         with:
           annotate_only: true
           require_tests: true
