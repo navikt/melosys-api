@@ -794,6 +794,33 @@ class ÅrsavregningVedtakMapperTest {
         result.endeligTrygdeavgift[0].totalinntekt shouldBe BigDecimal(123457)
     }
 
+    @Test
+    fun `mapÅrsavregning sorterer periodene etter fra-dato og avgiftsdel`() {
+        val (brevbestilling, behandlingsresultat) = lagFellesTestdata()
+        fun periode(fom: LocalDate, tom: LocalDate, avgiftsdel: Avgiftsdel?) = lagTjuefemProsentTrygdeavgiftsperiode().copyEntity(
+            periodeFra = fom,
+            periodeTil = tom,
+            avgiftsdel = avgiftsdel
+        )
+        val årsavregningModel = lagÅrsavregningModelMedPerioder(
+            endeligAvgift = listOf(
+                periode(LocalDate.of(2024, 10, 1), LocalDate.of(2024, 12, 31), null),
+                periode(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 9, 30), Avgiftsdel.PENSJON),
+                periode(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 9, 30), Avgiftsdel.HELSE),
+            ),
+            tidligereAvgift = listOf(lagTidligereTrygdeavgiftsperiode())
+        )
+        every { årsavregningService.finnÅrsavregningForBehandling(any()) } returns årsavregningModel
+
+        val result = mapper.mapÅrsavregning(brevbestilling, behandlingsresultat)
+
+        result.endeligTrygdeavgift.map { it.fom to it.avgiftsdel } shouldBe listOf(
+            LocalDate.of(2024, 1, 1) to Avgiftsdel.HELSE,
+            LocalDate.of(2024, 1, 1) to Avgiftsdel.PENSJON,
+            LocalDate.of(2024, 10, 1) to null,
+        )
+    }
+
     private fun grunnlag(trygdeavgiftsperiode: Trygdeavgiftsperiode, inntektskildetype: Inntektskildetype) =
         TrygdeavgiftsperiodeGrunnlag(
             trygdeavgiftsperiode = trygdeavgiftsperiode,

@@ -166,7 +166,7 @@ class ÅrsavregningVedtakMapper(
                     .skatteplikttype == Skatteplikttype.SKATTEPLIKTIG,
                 beregningsregel = trygdeavgiftsperiode.beregningsregel
             )
-        }
+        }.sortedWith(compareBy({ it.fom }, { it.avgiftsdel }))
     }
 
     /**
