@@ -1,9 +1,13 @@
 import { strict as assert } from 'node:assert';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { finnItKlasser, lesRapport, lesShards, vurder } from './it-rapport.mjs';
+
+const skript = fileURLToPath(new URL('./it-rapport.mjs', import.meta.url));
 
 const rapport = (navn, tid) =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<testsuite xmlns:xsi="x" version="3.0.2" name="${navn}" time="${tid}" tests="1">\n</testsuite>\n`;
@@ -77,4 +81,17 @@ test('alle klasser i nøyaktig ett shard gir ingen funn', () => {
   skriv(rot, 'it-reports-shard-1/TEST-no.nav.AIT.xml', rapport('no.nav.AIT', '3'));
   const { mangler, doble } = vurder(['AIT'], lesShards(rot));
   assert.deepEqual([mangler, doble], [[], []]);
+});
+
+test('skriptet kjører også når det startes via en symlenke', () => {
+  const kilde = mkdtempSync(join(tmpdir(), 'it-kilde-'));
+  skriv(kilde, 'AIT.kt', 'class AIT\n');
+  const rapporter = mkdtempSync(join(tmpdir(), 'it-rapporter-'));
+  skriv(rapporter, 'it-reports-shard-1/TEST-no.nav.AIT.xml', rapport('no.nav.AIT', '3'));
+  const lenke = join(mkdtempSync(join(tmpdir(), 'it-lenke-')), 'rapport.mjs');
+  symlinkSync(skript, lenke);
+  const utfil = join(rapporter, 'it-timings.json');
+  const kjøring = spawnSync(process.execPath, [lenke, kilde, rapporter, utfil], { encoding: 'utf8', env: { PATH: process.env.PATH } });
+  assert.equal(kjøring.status, 0, kjøring.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(utfil, 'utf8')), { AIT: 3 });
 });

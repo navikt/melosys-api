@@ -26,8 +26,9 @@ CMD_ARGS="${PASSTHROUGH_ARGS[*]}"
 if [ $USE_INTEGRATION_TEST -eq 1 ]; then
   # For integration tests, check if -am is used
   if echo "$CMD_ARGS" | grep -q -- "-am"; then
-    # With -am, use verify to compile dependencies, skip surefire, run failsafe
-    MVN_CMD="verify -Dsurefire.skip=true"
+    # With -am, use verify to compile dependencies, skip surefire, run failsafe.
+    # -Dsurefire.skip=true does not exist; a test filter that matches nothing does.
+    MVN_CMD="verify -Dtest=Ingen -Dsurefire.failIfNoSpecifiedTests=false"
   else
     # Without -am, use direct goal (faster)
     MVN_CMD="failsafe:integration-test"

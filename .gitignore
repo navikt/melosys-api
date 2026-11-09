@@ -27,7 +27,8 @@ http-client.private.env.json
 local-q2.env
 .serena
 .m2
-.mvn
+.mvn/*
+!.mvn/wrapper/
 
 # JaCoCo coverage
 *.exec

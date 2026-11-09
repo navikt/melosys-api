@@ -1,11 +1,11 @@
 import { strict as assert } from 'node:assert';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { planlegg } from './it-shard-plan.mjs';
+import { medianPerKlasse, planlegg } from './it-shard-plan.mjs';
 
 const skript = fileURLToPath(new URL('./it-shard-plan.mjs', import.meta.url));
 
@@ -117,4 +117,42 @@ test('tidsfil med et tall gir en advarsel, ikke feil', () => {
   const kjøring = spawnSync(process.execPath, [skript, kilde, tidsfil, '1'], { encoding: 'utf8', env: { PATH: process.env.PATH } });
   assert.equal(kjøring.status, 0, kjøring.stderr);
   assert.match(kjøring.stderr, /::warning::/);
+});
+
+test('tider fra flere kjøringer gir medianen per klasse, så én oppblåst første klasse ikke styrer planen', () => {
+  assert.deepEqual(
+    medianPerKlasse([
+      { AIT: 10, BIT: 150, CIT: 4 },
+      { AIT: 12, BIT: 20 },
+      { AIT: 200, BIT: 22, CIT: -1 },
+      { BIT: 'tull' },
+    ]),
+    { AIT: 12, BIT: 22, CIT: 4 },
+  );
+  assert.deepEqual(medianPerKlasse([{ AIT: 10 }, { AIT: 20 }]), { AIT: 15 });
+});
+
+test('en mappe med tidsfiler gir plan etter medianen, og hopper over ugyldige filer med en advarsel', () => {
+  const kilde = mkdtempSync(join(tmpdir(), 'it-kilde-'));
+  writeFileSync(join(kilde, 'AIT.kt'), 'class AIT\n');
+  writeFileSync(join(kilde, 'BIT.kt'), 'class BIT\n');
+  const tider = mkdtempSync(join(tmpdir(), 'it-tider-'));
+  writeFileSync(join(tider, '1.json'), JSON.stringify({ AIT: 150, BIT: 20 }));
+  writeFileSync(join(tider, '2.json'), JSON.stringify({ AIT: 10, BIT: 21 }));
+  writeFileSync(join(tider, '3.json'), JSON.stringify({ AIT: 12, BIT: 180 }));
+  writeFileSync(join(tider, '4.json'), '{ikke json');
+  const kjøring = spawnSync(process.execPath, [skript, kilde, tider, '1'], { encoding: 'utf8', env: { PATH: process.env.PATH } });
+  assert.equal(kjøring.status, 0, kjøring.stderr);
+  assert.match(kjøring.stderr, /::warning::.*4\.json/);
+  assert.equal(JSON.parse(kjøring.stdout).shards[0].sekunder, 12 + 21);
+});
+
+test('skriptet kjører også når det startes via en symlenke', () => {
+  const kilde = mkdtempSync(join(tmpdir(), 'it-kilde-'));
+  writeFileSync(join(kilde, 'AIT.kt'), 'class AIT\n');
+  const lenke = join(mkdtempSync(join(tmpdir(), 'it-lenke-')), 'plan.mjs');
+  symlinkSync(skript, lenke);
+  const kjøring = spawnSync(process.execPath, [lenke, kilde, '-', '1'], { encoding: 'utf8', env: { PATH: process.env.PATH } });
+  assert.equal(kjøring.status, 0, kjøring.stderr);
+  assert.deepEqual(JSON.parse(kjøring.stdout).shards[0].klasser, ['AIT']);
 });

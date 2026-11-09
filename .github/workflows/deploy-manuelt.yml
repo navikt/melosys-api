@@ -50,8 +50,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.m2/repository
-          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          key: ${{ runner.os }}-maven-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
+            ${{ runner.os }}-maven-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}-
             ${{ runner.os }}-maven-
       - name: Set up JDK 21
         uses: actions/setup-java@v6.1.0
@@ -69,7 +70,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.READER_TOKEN }}
       - name: Build and test
-        run: mvn clean verify --threads=8 ${{github.event.inputs.environment != 'prod' && '-DskipTests' || ''}} -B -e -U --settings .github/settings.xml
+        run: ./mvnw clean verify --threads=8 ${{github.event.inputs.environment != 'prod' && '-DskipTests' || ''}} -B -e -U --settings .github/settings.xml
       - name: Build and publish Docker image
         uses: nais/docker-build-push@v0
         with:

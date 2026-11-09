@@ -2,7 +2,7 @@
 // pull-request.yml. Fordelingen er LPT, som shard-plan.mjs i melosys-e2e-tests: lengste
 // klasse først, til shardet med minst estimert tid.
 //
-// Bruk: node it-shard-plan.mjs <kildemappe> <tider.json eller -> <antall shards>
+// Bruk: node it-shard-plan.mjs <kildemappe> <tider: mappe, fil eller -> <antall shards>
 // Planen skrives som JSON på stdout: { shards: [{ shard, klasser, sekunder, itTest }], ... }
 //
 // itTest er verdien shardet gir -Dit.test. Siste shard kjører failsafes navnemønster minus
@@ -10,12 +10,13 @@
 // Med -Dit.test gjelder ikke failsafes standard-eksklusjon av nøstede klasser (**/*$*), så en
 // nøstet klasse med IT-navn kjører også der.
 //
-// Tidene er it-timings.json fra samlejobben i en tidligere kjøring. En klasse uten tid, eller
-// med negativ tid, får medianen av de kjente. Den første klassen i hver JVM bærer oppstarten av Oracle og den
-// første Spring-konteksten (ca. 100 s). Med tider fra en kjøring med like mange shards har
-// hvert shard én slik klasse, og LPT legger de største i hvert sitt shard.
+// Tidene er it-timings.json fra samlejobben i tidligere kjøringer, én fil per kjøring i mappa.
+// En klasse får medianen av sine tider: den første klassen i hver JVM bærer oppstarten av den
+// første Spring-konteksten, og hvilken klasse det blir, varierer mellom kjøringer. En klasse uten
+// tid, eller med negativ tid, får medianen av de kjente.
 
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { finnItKlasser } from './it-rapport.mjs';
 
@@ -26,6 +27,18 @@ function median(verdier) {
   const sortert = [...verdier].sort((a, b) => a - b);
   const midt = Math.floor(sortert.length / 2);
   return sortert.length % 2 ? sortert[midt] : (sortert[midt - 1] + sortert[midt]) / 2;
+}
+
+const erGyldigTid = (sekunder) => Number.isFinite(sekunder) && sekunder >= 0;
+
+export function medianPerKlasse(kjøringer) {
+  const perKlasse = new Map();
+  for (const tider of kjøringer) {
+    for (const [klasse, sekunder] of Object.entries(tider)) {
+      if (erGyldigTid(sekunder)) perKlasse.set(klasse, [...(perKlasse.get(klasse) ?? []), sekunder]);
+    }
+  }
+  return Object.fromEntries([...perKlasse].map(([klasse, sekunder]) => [klasse, median(sekunder)]));
 }
 
 const etterNavn = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -43,7 +56,7 @@ export function itTest(shards, shard) {
 
 // Samme inndata gir samme plan: like lange klasser sorteres på navn.
 export function planlegg(klasser, tider, ønsketAntall) {
-  const erMålt = (klasse) => Number.isFinite(tider[klasse]) && tider[klasse] >= 0;
+  const erMålt = (klasse) => erGyldigTid(tider[klasse]);
   const kjente = klasser.filter(erMålt);
   const reserve = median(kjente.map((klasse) => tider[klasse]));
   const antall = Math.max(1, Math.min(Math.floor(Number(ønsketAntall)) || 1, klasser.length));
@@ -71,19 +84,28 @@ export function planlegg(klasser, tider, ønsketAntall) {
 
 // Ugyldige tider stopper ikke CI: plan-jobben feiler da i hver kjøring, også i merge queue,
 // og ingen ny grønn kjøring kan erstatte artefaktet.
-function lesTider(tidsfil) {
-  if (tidsfil === '-') {
-    console.error('::warning::Fant ingen tider fra en tidligere kjøring; alle klasser får samme estimat.');
-    return {};
-  }
+function lesTidsfil(tidsfil) {
   try {
     const tider = JSON.parse(readFileSync(tidsfil, 'utf8'));
     if (tider && typeof tider === 'object' && !Array.isArray(tider)) return tider;
   } catch {
     // Faller gjennom til advarselen under.
   }
-  console.error(`::warning::Kunne ikke lese tidene i ${tidsfil}; alle klasser får samme estimat.`);
-  return {};
+  console.error(`::warning::Kunne ikke lese tidene i ${tidsfil}; filen hoppes over.`);
+  return null;
+}
+
+function lesTider(kilde) {
+  const filer = kilde === '-'
+    ? []
+    : statSync(kilde, { throwIfNoEntry: false })?.isDirectory()
+      ? readdirSync(kilde).filter((navn) => navn.endsWith('.json')).sort().map((navn) => join(kilde, navn))
+      : [kilde];
+  const kjøringer = filer.map(lesTidsfil).filter(Boolean);
+  if (kjøringer.length === 0) {
+    console.error('::warning::Fant ingen tider fra en tidligere kjøring; alle klasser får samme estimat.');
+  }
+  return medianPerKlasse(kjøringer);
 }
 
 function oppsummering(plan) {
@@ -101,7 +123,7 @@ function oppsummering(plan) {
 
 function main([kildemappe, tidsfil, antall]) {
   if (!kildemappe || !tidsfil || !antall) {
-    console.error('Bruk: node it-shard-plan.mjs <kildemappe> <tider.json eller -> <antall shards>');
+    console.error('Bruk: node it-shard-plan.mjs <kildemappe> <tider: mappe, fil eller -> <antall shards>');
     return 2;
   }
   const klasser = finnItKlasser(kildemappe);
@@ -116,6 +138,7 @@ function main([kildemappe, tidsfil, antall]) {
   return 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Node gir import.meta.url med symlenker løst opp, så argv[1] må løses opp før sammenligningen.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   process.exitCode = main(process.argv.slice(2));
 }

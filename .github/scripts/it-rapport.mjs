@@ -8,7 +8,7 @@
 // Feiler når en IT-klasse mangler i rapportene eller finnes i mer enn ett shard: da har
 // fordelingen hoppet over eller doblet en klasse, og en grønn sjekk ville ikke vært sann.
 
-import { appendFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -130,6 +130,7 @@ function main([kildemappe, rapportmappe, utfil]) {
   return resultat.mangler.length || resultat.doble.length ? 1 : 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Node gir import.meta.url med symlenker løst opp, så argv[1] må løses opp før sammenligningen.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   process.exitCode = main(process.argv.slice(2));
 }

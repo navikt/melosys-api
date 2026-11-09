@@ -1,7 +1,8 @@
 name: Maven Test
 
-# Unit-testene og integrasjonstestene kjører i hver sin jobb på standard runner. Branch
-# protection krever sjekkene «Unit Tests» og «Integration Tests»; det er samlejobbene nederst,
+# Unit-testene og integrasjonstestene kjører i hver sin jobb på 4-kjerners runner: repoet er
+# privat, og der har ubuntu-latest bare 2 CPU og 8 GB, som gjorde kjøringen ca. 50 % tregere.
+# Branch protection krever sjekkene «Unit Tests» og «Integration Tests»; det er samlejobbene nederst,
 # som feiler når en testjobb feilet eller ingen tester kjørte.
 # Plan: melosys-kode-wiki plans/2026-10-31-melosys-api-ci-sharding.mdx
 
@@ -20,7 +21,7 @@ env:
 
 jobs:
   unit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest-4-cores
     timeout-minutes: 30
     permissions:
       contents: read
@@ -29,12 +30,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
+      # Alle workflows bygger med Maven Wrapper og deler denne cachen. Med ulik Maven-versjon
+      # på runnerne sjekket Maven hver artefakt i cachen mot nettet på nytt (1–3 min per jobb).
       - name: Setup Maven
         uses: actions/cache@v6
         with:
           path: ~/.m2/repository
-          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          key: ${{ runner.os }}-maven-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
+            ${{ runner.os }}-maven-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}-
             ${{ runner.os }}-maven-
       - name: Set up JDK 21
         uses: actions/setup-java@v6.1.0
@@ -45,7 +49,7 @@ jobs:
       # integrasjonstest finner ingen klasse som matcher, og starter ingen containere.
       - name: Build and test
         run: >-
-          mvn clean verify --threads=4 -B -e -U --settings .github/settings.xml
+          ./mvnw clean verify --threads=4 -B -e -U -V --settings .github/settings.xml
           -Dit.test=ArkitekturTestIT -Dfailsafe.failIfNoSpecifiedTests=false
 
       - name: Upload test reports
@@ -119,7 +123,7 @@ jobs:
             echo "| **TOTAL** | **${total_line_pct}%** | **${total_branch_pct}%** |" >> $GITHUB_STEP_SUMMARY
           fi
 
-  # Fordeler IT-klassene på shards etter tidene fra siste grønne kjøring i merge queue.
+  # Fordeler IT-klassene på shards etter tidene fra de siste grønne kjøringene i merge queue.
   # «Maven Test» kjører ikke på push til master, så køen er der tidene finnes.
   plan:
     runs-on: ubuntu-latest
@@ -132,34 +136,40 @@ jobs:
       plan: ${{ steps.plan.outputs.plan }}
     env:
       IT_SHARDS: 3
+      TIDSKJORINGER: 5
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
-      - name: Fetch timings from the last green queue run
+      - name: Fetch timings from the last green queue runs
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          mkdir -p "$RUNNER_TEMP/tider"
+          antall=0
+          kjoringer=
           for id in $(gh run list -R "$GITHUB_REPOSITORY" --workflow pull-request.yml --event merge_group \
-              --status success -L 10 --json databaseId --jq '.[].databaseId'); do
-            if gh run download "$id" -R "$GITHUB_REPOSITORY" -n it-timings -D "$RUNNER_TEMP/tider/$id" 2>/dev/null; then
-              cp "$RUNNER_TEMP/tider/$id/it-timings.json" "$RUNNER_TEMP/it-timings.json"
-              echo "Tider fra kjøring [$id]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id)." >> "$GITHUB_STEP_SUMMARY"
-              break
+              --status success -L 20 --json databaseId --jq '.[].databaseId'); do
+            if gh run download "$id" -R "$GITHUB_REPOSITORY" -n it-timings -D "$RUNNER_TEMP/nedlastet/$id" 2>/dev/null; then
+              cp "$RUNNER_TEMP/nedlastet/$id/it-timings.json" "$RUNNER_TEMP/tider/$id.json"
+              kjoringer+="- [$id]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id)"$'\n'
+              antall=$((antall + 1))
+              if [ "$antall" -ge "$TIDSKJORINGER" ]; then break; fi
             fi
           done
+          if [ "$antall" -gt 0 ]; then
+            printf 'Tider fra kjøringene:\n%s' "$kjoringer" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Distribute the IT classes
         id: plan
         run: |
-          tider="$RUNNER_TEMP/it-timings.json"
-          [ -f "$tider" ] || tider=-
-          node .github/scripts/it-shard-plan.mjs integrasjonstest/src/test "$tider" "$IT_SHARDS" > "$RUNNER_TEMP/plan.json"
+          node .github/scripts/it-shard-plan.mjs integrasjonstest/src/test "$RUNNER_TEMP/tider" "$IT_SHARDS" > "$RUNNER_TEMP/plan.json"
           echo "plan=$(jq -c . "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
           echo "shards=$(jq -c '[.shards[].shard]' "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
 
   # Ikke «Integration Tests»: det navnet har samlejobben, som branch protection krever.
   it-shard:
     needs: plan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest-4-cores
     timeout-minutes: 45
     permissions:
       contents: read
@@ -172,19 +182,7 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
-      - name: Setup Maven
-        uses: actions/cache@v6
-        with:
-          path: ~/.m2/repository
-          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
-          restore-keys: |
-            ${{ runner.os }}-maven-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6.1.0
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-      # Mock-imaget til Testcontainers ligger i GAR, Oracle-imaget i ghcr.
+      # Mock-imaget ligger i GAR, Oracle-imaget i ghcr.
       - name: Authenticate with Google Artifact Registry
         uses: nais/login@v0
         with:
@@ -195,11 +193,34 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.READER_TOKEN }}
-      # -Dtest=Ingen slår av surefire; -Dsurefire.skip=true gjør ikke det.
+      # Containerne startes før Maven, så pull og oppstart skjer mens Maven kompilerer.
+      - name: Start Oracle and mock in the background
+        run: nohup .github/scripts/it-containere.sh . "$RUNNER_TEMP/containere.feil" > "$RUNNER_TEMP/containere.log" 2>&1 &
+      - name: Setup Maven
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}-
+            ${{ runner.os }}-maven-
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6.1.0
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      # -Dtest=Ingen slår av surefire; -Dsurefire.skip=true gjør ikke det. JaCoCo er av fordi
+      # dekningsrapporten lages i unit-jobben. Er containerne ikke klare når den første
+      # IT-klassen starter, venter Hikari opptil 5 min på databasen, og klasser som arver
+      # ComponentTestBase opptil 5 min på mocken. Startet ikke containerne, stoppes Maven.
       - name: Integration tests
         env:
           PLAN: ${{ needs.plan.outputs.plan }}
           SHARD: ${{ matrix.shard }}
+          USE_LOCAL_DB: 'true'
+          USE_TEST_CONTAINER: 'false'
+          SPRING_DATASOURCE_HIKARI_INITIALIZATIONFAILTIMEOUT: '300000'
+          MOCK_READY_TIMEOUT_SECONDS: '300'
         run: |
           IT_TEST=$(jq -r --argjson shard "$SHARD" '.shards[] | select(.shard == $shard) | .itTest // empty' <<< "$PLAN")
           if [ -z "$IT_TEST" ]; then
@@ -207,8 +228,27 @@ jobs:
             exit 1
           fi
           echo "Shard $SHARD: -Dit.test=$IT_TEST"
-          mvn clean verify -pl integrasjonstest -am --threads=4 -B -e -U --settings .github/settings.xml \
-            -Dtest=Ingen -Dsurefire.failIfNoSpecifiedTests=false -Dit.test="$IT_TEST"
+          ./mvnw clean verify -pl integrasjonstest -am --threads=4 -B -e -U -V --settings .github/settings.xml \
+            -Dtest=Ingen -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true -Dit.test="$IT_TEST" &
+          maven=$!
+          while kill -0 "$maven" 2>/dev/null; do
+            if [ -f "$RUNNER_TEMP/containere.feil" ]; then
+              echo "::error::$(cat "$RUNNER_TEMP/containere.feil") Se steget «Container log»."
+              kill "$maven"
+              exit 1
+            fi
+            sleep 2
+          done
+          wait "$maven"
+      - name: Container log
+        if: always()
+        run: |
+          cat "$RUNNER_TEMP/containere.log"
+          docker ps -a
+          if [ "${{ job.status }}" = "failure" ]; then
+            docker logs --tail 200 oracle || true
+            docker logs --tail 200 mock || true
+          fi
 
       # Rapportene ligger i en mappe med shardets navn inne i artefaktet, så samlejobben ser
       # hvilket shard en klasse kjørte i, også når bare ett shard har lastet opp.

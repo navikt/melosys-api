@@ -7,6 +7,7 @@ import org.testcontainers.containers.GenericContainer
 import org.testcontainers.containers.output.Slf4jLogConsumer
 import org.testcontainers.containers.wait.strategy.Wait
 import org.testcontainers.utility.DockerImageName
+import java.net.URI
 import java.time.Duration
 
 /**
@@ -42,6 +43,15 @@ object MelosysMockContainerConfig {
     private val USE_TEST_CONTAINER: Boolean = System.getenv("USE_TEST_CONTAINER")?.toBoolean() ?: true
 
     /**
+     * Venter på mocken når den kjører utenfor Testcontainers. CI starter den samtidig med kompileringen
+     * og setter MOCK_READY_TIMEOUT_SECONDS; uten den venter testene ikke, som før.
+     */
+    private val localMock = ReadinessWaiter(
+        healthUrl = URI("http://localhost:$MOCK_PORT/actuator/health"),
+        timeout = Duration.ofSeconds(System.getenv("MOCK_READY_TIMEOUT_SECONDS")?.toLongOrNull() ?: 0),
+    )
+
+    /**
      * Logger for container-output.
      */
     private val mockLog = LoggerFactory.getLogger("melosys-mock")
@@ -64,13 +74,16 @@ object MelosysMockContainerConfig {
         .withEnv("KAFKA_BOOTSTRAP_SERVERS", "placeholder:9092")
 
     /**
-     * Starter containeren hvis den ikke allerede kjører.
+     * Starter containeren hvis den ikke allerede kjører, eller venter på mocken utenfor Testcontainers.
      */
     fun startIfNeeded() {
         if (USE_TEST_CONTAINER && !container.isRunning) {
             log.info { "Starter melosys-mock container..." }
             container.start()
             log.info { "Mock-container startet på: ${getBaseUrl()}" }
+        }
+        if (!USE_TEST_CONTAINER) {
+            localMock.awaitReady()
         }
     }
 
