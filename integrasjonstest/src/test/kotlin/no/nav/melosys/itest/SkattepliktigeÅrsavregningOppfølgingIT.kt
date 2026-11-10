@@ -4,6 +4,7 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import com.ninjasquad.springmockk.MockkBean
+import io.kotest.assertions.assertSoftly
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -256,15 +257,54 @@ class SkattepliktigeÅrsavregningOppfølgingIT(
     }
 
     @Test
-    fun `401 personer gir 400 som sier at publisertEtter bare er en nedre grense`() {
+    fun `401 personer gir første side, og nestePersonId henter resten`() {
         every { skattehendelserClient.hentSkattepliktige(any(), any(), any()) } returns SkattepliktigeRespons(
-            ÅR, 401, (1L..401L).map { Skattepliktig(ÅR.toString(), "ident-$it", it, START, listOf(ÅR.toString()), 1) }
+            ÅR, 401, (1L..401L).map { Skattepliktig(ÅR.toString(), "ident-$it", it, START.plusMinutes(1), listOf(ÅR.toString()), 1) }
         )
 
-        val svar = kall().andExpect(status().isBadRequest).andReturn().response.contentAsString
+        val førsteSide = hentSvar()
+        val andreSide = hentSvar("fraPersonId" to førsteSide["nestePersonId"].asString())
 
-        svar shouldContain "nedre grense"
-        svar shouldContain "Sjekk starttiden. Er den riktig, kan kjøringen ikke følges med dette kallet."
+        førsteSide["rader"].size() shouldBe 400
+        førsteSide["antallPersoner"].asInt() shouldBe 400
+        førsteSide["antallPersonerTotalt"].asInt() shouldBe 401
+        førsteSide["nestePersonId"].asLong() shouldBe 400L
+
+        andreSide["rader"].single()["personId"].asLong() shouldBe 401L
+        andreSide["antallPersoner"].asInt() shouldBe 1
+        andreSide["antallPersonerTotalt"].asInt() shouldBe 401
+        andreSide["nestePersonId"].isNull shouldBe true
+    }
+
+    @Test
+    fun `publisertFoer filtrerer på siste publisering og står i svaret`() {
+        val publisertFoer = START.plusMinutes(30)
+        every { skattehendelserClient.hentSkattepliktige(ÅR, ÅrFilter.INNTEKTSAAR, START) } returns SkattepliktigeRespons(
+            ÅR, 2,
+            listOf(
+                Skattepliktig(ÅR.toString(), "ident-1", 1L, publisertFoer.minusMinutes(1), listOf(ÅR.toString()), 1),
+                Skattepliktig(ÅR.toString(), "ident-2", 2L, publisertFoer, listOf(ÅR.toString()), 2),
+            ),
+        )
+
+        val svar = hentSvar("publisertFoer" to publisertFoer.toString())
+
+        // values(): JsonNode.map er en egen metode i Jackson 3 og itererer ikke over arrayet.
+        svar["rader"].values().map { it["personId"].asLong() } shouldBe listOf(1L)
+        svar["antallPersonerTotalt"].asInt() shouldBe 1
+        LocalDateTime.parse(svar["publisertFoer"].asString()) shouldBe publisertFoer
+    }
+
+    @Test
+    fun `publisertFoer med tidssone avvises med navnet på parameteren`() {
+        kall("publisertFoer" to "2026-10-29T11:49:00Z").andExpect(status().isBadRequest)
+            .andReturn().response.contentAsString shouldContain "publisertFoer må være norsk tid uten tidssone"
+    }
+
+    @Test
+    fun `publisertFoer før publisertEtter gir 400`() {
+        kall("publisertFoer" to START.minusMinutes(1).toString()).andExpect(status().isBadRequest)
+            .andReturn().response.contentAsString shouldContain "må være etter publisertEtter"
     }
 
     @Test
@@ -274,7 +314,19 @@ class SkattepliktigeÅrsavregningOppfølgingIT(
         val operasjon = jacksonObjectMapper().readTree(dokumentasjon)["paths"]["$ENDEPUNKT"]["get"]
 
         operasjon["operationId"].asString() shouldBe "hentSkattehendelseOppfolging"
-        operasjon["description"].asString() shouldContain "over 400 personer avvises hele kallet med 400"
+        assertSoftly(operasjon["description"].asString()) {
+            this shouldContain "høyst 400 personer om gangen"
+            this shouldContain "`antallPersoner` og `antallPerUtfall` gjelder bare siden"
+            this shouldContain "En sak kan komme på to sider"
+            this shouldContain "publisert på nytt etter `publisertFoer`, faller derfor ut"
+            this shouldContain "Tell rader med `saksnummer` én gang per `saksnummer`, og rader uten `saksnummer` hver for seg"
+            this shouldContain "Hver side har én rad per sak. Har to identer samme sak, går en rad med `FEIL_I_OPPSLAG` foran de andre, også over sider"
+            this shouldContain "Ellers gjelder raden fra den sist hentede siden"
+            this shouldContain "Feilen kan være en ekte tilstand, for eksempel flere åpne årsavregninger for året"
+            this shouldContain "En forbigående feil er borte når alle sidene hentes på nytt"
+            this shouldContain "`publisertFoer` avgrenser bare hvilke personer som tas med. Utfall og andre felt på radene bruker ikke grensen"
+            this shouldContain "så en årsavregning registrert etter `publisertFoer` kan gi `NY_AARSAVREGNING`"
+        }
     }
 
 
@@ -301,15 +353,16 @@ class SkattepliktigeÅrsavregningOppfølgingIT(
         )
     }
 
-    private fun kall() = mockMvc.perform(
+    private fun kall(vararg ekstra: Pair<String, String>) = mockMvc.perform(
         get(ENDEPUNKT)
             .param("gjelderAar", ÅR.toString())
             .param("publisertEtter", START.toString())
+            .apply { ekstra.forEach { (navn, verdi) -> param(navn, verdi) } }
             .header(HttpHeaders.AUTHORIZATION, "Bearer ${maskintoken()}")
     )
 
-    private fun hentSvar(): JsonNode =
-        jacksonObjectMapper().readTree(kall().andExpect(status().isOk).andReturn().response.contentAsString)
+    private fun hentSvar(vararg ekstra: Pair<String, String>): JsonNode =
+        jacksonObjectMapper().readTree(kall(*ekstra).andExpect(status().isOk).andReturn().response.contentAsString)
 
     private fun maskintoken(): String = mockOAuth2Server.issueToken(
         "issuer1",

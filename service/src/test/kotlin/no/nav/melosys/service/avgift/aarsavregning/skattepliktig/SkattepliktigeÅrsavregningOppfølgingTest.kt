@@ -45,6 +45,7 @@ import no.nav.melosys.service.sak.FagsakService
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.transaction.CannotCreateTransactionException
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.TransactionStatus
@@ -397,6 +398,71 @@ class SkattepliktigeÅrsavregningOppfølgingTest {
     }
 
     @Test
+    fun `feil hos den andre personen i en delt sak går foran utfallet til den første`() {
+        val andre = PERSON.copy(identifikator = "22222222222", personId = PERSON_ID + 1)
+        stubPersoner(PERSON, andre)
+        stubTrygdeavgift()
+        every { fagsakService.hentFagsakerMedAktør(Aktoersroller.BRUKER, PERSON.identifikator) } returns listOf(lagFagsak(SAK, emptyList()))
+        every { fagsakService.hentFagsakerMedAktør(Aktoersroller.BRUKER, andre.identifikator) } returns listOf(lagFagsak(SAK, toÅpne()))
+
+        val svar = service.hentOppfølging(ÅR, PUBLISERT_ETTER)
+
+        val rad = svar.rader.single()
+        rad.personId shouldBe andre.personId
+        rad.utfall shouldBe OppfølgingUtfall.FEIL_I_OPPSLAG
+        rad.feilmelding!! shouldContain "Flere aktive årsavregninger"
+        svar.antallPerUtfall[OppfølgingUtfall.FEIL_I_OPPSLAG] shouldBe 1
+        svar.antallPerUtfall[OppfølgingUtfall.MANGLER] shouldBe 0
+        svar.antallPersoner shouldBe 2
+    }
+
+    @Test
+    fun `feil hos den første personen i en delt sak står, selv om den andre har utfall`() {
+        val andre = PERSON.copy(identifikator = "22222222222", personId = PERSON_ID + 1)
+        stubPersoner(PERSON, andre)
+        stubTrygdeavgift()
+        every { fagsakService.hentFagsakerMedAktør(Aktoersroller.BRUKER, PERSON.identifikator) } returns listOf(lagFagsak(SAK, toÅpne()))
+        every { fagsakService.hentFagsakerMedAktør(Aktoersroller.BRUKER, andre.identifikator) } returns listOf(lagFagsak(SAK, emptyList()))
+
+        val rad = enRad()
+
+        rad.personId shouldBe PERSON_ID
+        rad.utfall shouldBe OppfølgingUtfall.FEIL_I_OPPSLAG
+    }
+
+    @Test
+    fun `to feil i en delt sak gir én rad, på personen med lavest id`() {
+        val andre = PERSON.copy(identifikator = "22222222222", personId = PERSON_ID + 1)
+        stubPersoner(PERSON, andre)
+        stubTrygdeavgift()
+        every { fagsakService.hentFagsakerMedAktør(Aktoersroller.BRUKER, any()) } answers { listOf(lagFagsak(SAK, toÅpne())) }
+
+        val rad = enRad()
+
+        rad.personId shouldBe PERSON_ID
+        rad.utfall shouldBe OppfølgingUtfall.FEIL_I_OPPSLAG
+    }
+
+    @Test
+    fun `feil som går foran endrer ikke rekkefølgen eller andre rader`() {
+        val alle = personer(4)
+        stubPersoner(*alle)
+        stubTrygdeavgift()
+        every { fagsakService.hentFagsakerMedAktør(Aktoersroller.BRUKER, alle[0].identifikator) } returns listOf(lagFagsak(SAK, emptyList()))
+        every { fagsakService.hentFagsakerMedAktør(Aktoersroller.BRUKER, alle[1].identifikator) } returns emptyList()
+        every { fagsakService.hentFagsakerMedAktør(Aktoersroller.BRUKER, alle[2].identifikator) } returns listOf(lagFagsak(SAK, toÅpne()))
+        every { fagsakService.hentFagsakerMedAktør(Aktoersroller.BRUKER, alle[3].identifikator) } returns listOf(lagFagsak("MEL-2", emptyList()))
+
+        val svar = service.hentOppfølging(ÅR, PUBLISERT_ETTER)
+
+        svar.rader.map { it.personId to it.utfall } shouldContainExactly listOf(
+            2L to OppfølgingUtfall.INGEN_SAK_MED_AVGIFT,
+            3L to OppfølgingUtfall.FEIL_I_OPPSLAG,
+            4L to OppfølgingUtfall.MANGLER,
+        )
+    }
+
+    @Test
     fun `antallPerUtfall har alle utfall, også de uten treff`() {
         stubSak(emptyList())
 
@@ -408,22 +474,165 @@ class SkattepliktigeÅrsavregningOppfølgingTest {
     }
 
     @Test
-    fun `for mange personer avvises uten å love at en senere starttid viser hele kjøringen, før noen sak er slått opp`() {
-        stubPersoner(*Array(SkattepliktigeÅrsavregningOppfølging.MAKS_PERSONER + 1) { PERSON.copy(personId = it.toLong()) })
+    fun `400 personer er én side uten nestePersonId`() {
+        stubPersoner(*personer(400))
+        every { fagsakService.hentFagsakerMedAktør(Aktoersroller.BRUKER, any()) } returns emptyList()
 
-        val feil = shouldThrow<FunksjonellException> { service.hentOppfølging(ÅR, PUBLISERT_ETTER) }
+        val svar = service.hentOppfølging(ÅR, PUBLISERT_ETTER)
 
-        feil.message!! shouldContain "nedre grense"
-        feil.message!! shouldContain "Sjekk starttiden. Er den riktig, kan kjøringen ikke følges med dette kallet."
-        verify(exactly = 0) { fagsakService.hentFagsakerMedAktør(any(), any()) }
+        svar.rader shouldHaveSize 400
+        svar.antallPersoner shouldBe 400
+        svar.antallPersonerTotalt shouldBe 400
+        svar.nestePersonId.shouldBeNull()
     }
 
     @Test
-    fun `400 personer slipper gjennom`() {
-        stubPersoner(*Array(400) { PERSON.copy(personId = it.toLong()) })
-        every { fagsakService.hentFagsakerMedAktør(Aktoersroller.BRUKER, IDENT) } returns emptyList()
+    fun `401 personer gir første side med 400, og den siste personen slås ikke opp`() {
+        val alle = personer(401)
+        stubPersoner(*alle)
+        every { fagsakService.hentFagsakerMedAktør(Aktoersroller.BRUKER, any()) } returns emptyList()
 
-        service.hentOppfølging(ÅR, PUBLISERT_ETTER).rader shouldHaveSize 400
+        val svar = service.hentOppfølging(ÅR, PUBLISERT_ETTER)
+
+        svar.rader shouldHaveSize 400
+        svar.antallPersoner shouldBe 400
+        svar.antallPersonerTotalt shouldBe 401
+        svar.nestePersonId shouldBe alle[399].personId
+        verify(exactly = 0) { fagsakService.hentFagsakerMedAktør(any(), alle[400].identifikator) }
+    }
+
+    @Test
+    fun `markøren går gjennom alle sidene uten hull eller dobbel person, også når lista kommer usortert`() {
+        val alle = personer(805)
+        stubPersoner(*alle.reversedArray())
+        every { fagsakService.hentFagsakerMedAktør(Aktoersroller.BRUKER, any()) } returns emptyList()
+
+        val sider = generateSequence(service.hentOppfølging(ÅR, PUBLISERT_ETTER)) { forrige ->
+            forrige.nestePersonId?.let { service.hentOppfølging(ÅR, PUBLISERT_ETTER, fraPersonId = it) }
+        }.toList()
+
+        sider.map { it.antallPersoner } shouldContainExactly listOf(400, 400, 5)
+        sider.map { it.antallPersonerTotalt }.toSet() shouldBe setOf(805)
+        sider.flatMap { it.rader }.map { it.personId } shouldContainExactly alle.map { it.personId }
+        sider.last().nestePersonId.shouldBeNull()
+    }
+
+    @Test
+    fun `fraPersonId er eksklusiv`() {
+        stubPersoner(*personer(3))
+        every { fagsakService.hentFagsakerMedAktør(Aktoersroller.BRUKER, any()) } returns emptyList()
+
+        val svar = service.hentOppfølging(ÅR, PUBLISERT_ETTER, fraPersonId = 2)
+
+        svar.rader.map { it.personId } shouldContainExactly listOf(3L)
+        svar.antallPersoner shouldBe 1
+        svar.antallPersonerTotalt shouldBe 3
+        svar.fraPersonId shouldBe 2
+    }
+
+    @Test
+    fun `fraPersonId etter siste person gir tom side, med totalen`() {
+        stubPersoner(*personer(3))
+
+        val svar = service.hentOppfølging(ÅR, PUBLISERT_ETTER, fraPersonId = 3)
+
+        svar.rader.shouldBeEmpty()
+        svar.antallPersoner shouldBe 0
+        svar.antallPersonerTotalt shouldBe 3
+        svar.nestePersonId.shouldBeNull()
+    }
+
+    @Test
+    fun `sak som to identer deler kommer på begge sidene, og tellerne gjelder bare siden`() {
+        val alle = personer(401)
+        stubPersoner(*alle)
+        every { fagsakService.hentFagsakerMedAktør(Aktoersroller.BRUKER, any()) } returns emptyList()
+        every { fagsakService.hentFagsakerMedAktør(Aktoersroller.BRUKER, alle[399].identifikator) } returns listOf(lagFagsak(SAK, emptyList()))
+        every { fagsakService.hentFagsakerMedAktør(Aktoersroller.BRUKER, alle[400].identifikator) } returns listOf(lagFagsak(SAK, emptyList()))
+        stubTrygdeavgift()
+
+        val førsteSide = service.hentOppfølging(ÅR, PUBLISERT_ETTER)
+        val andreSide = service.hentOppfølging(ÅR, PUBLISERT_ETTER, fraPersonId = førsteSide.nestePersonId)
+
+        førsteSide.rader.count { it.saksnummer == SAK } shouldBe 1
+        andreSide.rader.single().saksnummer shouldBe SAK
+        førsteSide.antallPerUtfall[OppfølgingUtfall.MANGLER] shouldBe 1
+        førsteSide.antallPerUtfall[OppfølgingUtfall.INGEN_SAK_MED_AVGIFT] shouldBe 399
+        andreSide.antallPerUtfall[OppfølgingUtfall.MANGLER] shouldBe 1
+        andreSide.antallPerUtfall[OppfølgingUtfall.INGEN_SAK_MED_AVGIFT] shouldBe 0
+    }
+
+    @Test
+    fun `publisertFoer er eksklusiv og filtrerer på siste publisering, før telling`() {
+        val publisertFoer = PUBLISERT_ETTER.plusHours(1)
+        val rettFør = PERSON.copy(identifikator = "22222222222", personId = 1, sisteHendelseTid = publisertFoer.minusNanos(1000))
+        val påGrensen = PERSON.copy(identifikator = "33333333333", personId = 2, sisteHendelseTid = publisertFoer)
+        val publisertPåNytt = PERSON.copy(identifikator = "44444444444", personId = 3, sisteHendelseTid = publisertFoer.plusDays(1))
+        stubPersoner(rettFør, påGrensen, publisertPåNytt)
+        every { fagsakService.hentFagsakerMedAktør(Aktoersroller.BRUKER, any()) } returns emptyList()
+
+        val svar = service.hentOppfølging(ÅR, PUBLISERT_ETTER, publisertFoer = publisertFoer)
+
+        svar.rader.map { it.personId } shouldContainExactly listOf(1L)
+        svar.antallPersonerTotalt shouldBe 1
+        svar.publisertFoer shouldBe publisertFoer
+        verify(exactly = 0) { fagsakService.hentFagsakerMedAktør(any(), påGrensen.identifikator) }
+        verify(exactly = 0) { fagsakService.hentFagsakerMedAktør(any(), publisertPåNytt.identifikator) }
+    }
+
+    @Test
+    fun `publisertFoer virker før sidedelingen, så personer utenfor tidsrommet ikke gir en ekstra side`() {
+        val publisertFoer = PUBLISERT_ETTER.plusHours(1)
+        val innenfor = personer(400)
+        val utenfor = personer(100).map { it.copy(personId = it.personId + 400, sisteHendelseTid = publisertFoer.plusMinutes(1)) }
+        stubPersoner(*innenfor, *utenfor.toTypedArray())
+        every { fagsakService.hentFagsakerMedAktør(Aktoersroller.BRUKER, any()) } returns emptyList()
+
+        val svar = service.hentOppfølging(ÅR, PUBLISERT_ETTER, publisertFoer = publisertFoer)
+
+        svar.antallPersonerTotalt shouldBe 400
+        svar.nestePersonId.shouldBeNull()
+    }
+
+    @Test
+    fun `publisertFoer avgrenser personene, ikke utfallet, så en årsavregning registrert etter grensen er NY_AARSAVREGNING`() {
+        stubSak(listOf(årsavregning(Behandlingsstatus.OPPRETTET, registrert = ETTER)))
+        val publisertFoer = PUBLISERT_ETTER.plusMinutes(50)
+
+        val rad = service.hentOppfølging(ÅR, PUBLISERT_ETTER, publisertFoer = publisertFoer).rader.single()
+
+        rad.utfall shouldBe OppfølgingUtfall.NY_AARSAVREGNING
+    }
+
+    @Test
+    fun `publisertFoer avgrenser personene, ikke utfallet, så en endring etter grensen er AAPEN_VURDER_DOKUMENT`() {
+        stubSak(listOf(årsavregning(Behandlingsstatus.VURDER_DOKUMENT, registrert = FØR, endret = ETTER)))
+        val publisertFoer = PUBLISERT_ETTER.plusMinutes(50)
+
+        val rad = service.hentOppfølging(ÅR, PUBLISERT_ETTER, publisertFoer = publisertFoer).rader.single()
+
+        rad.utfall shouldBe OppfølgingUtfall.AAPEN_VURDER_DOKUMENT
+    }
+
+    @Test
+    fun `publisertFoer gjelder ikke hadAvsluttetFraFoer, så en årsavregning avsluttet før grensen var ikke avsluttet fra før`() {
+        stubSak(listOf(årsavregning(Behandlingsstatus.AVSLUTTET, registrert = FØR, endret = ETTER)))
+        val publisertFoer = PUBLISERT_ETTER.plusMinutes(90)
+
+        val rad = service.hentOppfølging(ÅR, PUBLISERT_ETTER, publisertFoer = publisertFoer).rader.single()
+
+        rad.hadAvsluttetFraFoer shouldBe false
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = [0, -1])
+    fun `publisertFoer som ikke er etter publisertEtter avvises før kallet mot melosys-skattehendelser`(minutter: Long) {
+        val feil = shouldThrow<FunksjonellException> {
+            service.hentOppfølging(ÅR, PUBLISERT_ETTER, publisertFoer = PUBLISERT_ETTER.plusMinutes(minutter))
+        }
+
+        feil.message!! shouldContain "publisertFoer"
+        verify(exactly = 0) { skattehendelserClient.hentSkattepliktige(any(), any(), any()) }
     }
 
     @Test
@@ -466,7 +675,17 @@ class SkattepliktigeÅrsavregningOppfølgingTest {
         ),
     }
 
+    /** Id 1..antall, med unik ident og publisert i tidsrommet. */
+    private fun personer(antall: Int): Array<Skattepliktig> =
+        Array(antall) { PERSON.copy(identifikator = "ident-${it + 1}", personId = it + 1L) }
+
     private fun enRad(): SakOppfølging = service.hentOppfølging(ÅR, PUBLISERT_ETTER).rader.single()
+
+    // Flere åpne for året er en ekte tilstand som gir FEIL_I_OPPSLAG.
+    private fun toÅpne(): List<Behandling> = listOf(
+        årsavregning(Behandlingsstatus.OPPRETTET, registrert = FØR),
+        årsavregning(Behandlingsstatus.OPPRETTET, registrert = FØR),
+    )
 
     private fun stubPersoner(vararg personer: Skattepliktig) {
         every { skattehendelserClient.hentSkattepliktige(ÅR, ÅrFilter.INNTEKTSAAR, PUBLISERT_ETTER) } returns

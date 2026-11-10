@@ -41,39 +41,54 @@ class SkattepliktigeÅrsavregningOppfølging(
     // Én transaksjon per person, så kallet mot melosys-skattehendelser ikke holder en databasetilkobling.
     private val lesetransaksjon = TransactionTemplate(transactionManager).apply { isReadOnly = true }
 
-    fun hentOppfølging(gjelderÅr: Int, publisertEtter: LocalDateTime): SkattehendelseOppfølging {
+    fun hentOppfølging(
+        gjelderÅr: Int,
+        publisertEtter: LocalDateTime,
+        publisertFoer: LocalDateTime? = null,
+        fraPersonId: Long? = null,
+    ): SkattehendelseOppfølging {
+        if (publisertFoer != null && !publisertFoer.isAfter(publisertEtter)) {
+            throw FunksjonellException("publisertFoer ($publisertFoer) må være etter publisertEtter ($publisertEtter)")
+        }
+
         val startet = System.nanoTime()
         val personer = skattehendelserClient
             .hentSkattepliktige(gjelderÅr, ÅrFilter.INNTEKTSAAR, publisertEtter)
             .skattepliktige
+            .filter { publisertFoer == null || it.sisteHendelseTid.isBefore(publisertFoer) }
             .sortedBy { it.personId }
-
-        if (personer.size > MAKS_PERSONER) {
-            throw FunksjonellException(
-                "${personer.size} personer er publisert etter $publisertEtter, grensen er $MAKS_PERSONER. " +
-                    "publisertEtter er bare en nedre grense, så en senere starttid viser bare de sist publiserte. " +
-                    "Sjekk starttiden. Er den riktig, kan kjøringen ikke følges med dette kallet."
-            )
-        }
+        val gjenstående = personer.filter { fraPersonId == null || it.personId > fraPersonId }
+        val side = gjenstående.take(MAKS_PERSONER_PER_SIDE)
 
         val starttid = publisertEtter.atZone(OSLO).toInstant()
-        val vurderteSaker = mutableSetOf<String>()
-        val rader = personer
-            .flatMap { vurderPerson(it, gjelderÅr, starttid) }
-            // To identer kan gi samme sak, for eksempel etter bytte fra dnr til fnr.
-            .filter { it.saksnummer == null || vurderteSaker.add(it.saksnummer) }
+        val rader = enRadPerSak(side.flatMap { vurderPerson(it, gjelderÅr, starttid) })
 
         val varighetMs = (System.nanoTime() - startet).nanoseconds.inWholeMilliseconds
-        log.info { "Oppfølging av skattehendelser for $gjelderÅr: ${personer.size} personer, ${rader.size} rader, $varighetMs ms" }
+        log.info {
+            "Oppfølging av skattehendelser for $gjelderÅr: ${side.size} av ${personer.size} personer " +
+                "fra personId=$fraPersonId, ${rader.size} rader, $varighetMs ms"
+        }
 
         return SkattehendelseOppfølging(
             gjelderAar = gjelderÅr,
             publisertEtter = publisertEtter,
-            antallPersoner = personer.size,
+            publisertFoer = publisertFoer,
+            fraPersonId = fraPersonId,
+            nestePersonId = if (gjenstående.size > side.size) side.last().personId else null,
+            antallPersonerTotalt = personer.size,
+            antallPersoner = side.size,
             antallPerUtfall = OppfølgingUtfall.entries.associateWith { utfall -> rader.count { it.utfall == utfall } },
             varighetMs = varighetMs,
             rader = rader,
         )
+    }
+
+    // To identer kan gi samme sak, for eksempel etter bytte fra dnr til fnr. En feil skal ikke skjules.
+    private fun enRadPerSak(rader: List<SakOppfølging>): List<SakOppfølging> {
+        val gjeldende = rader
+            .groupBy { it.saksnummer }
+            .mapValues { (_, forSak) -> forSak.firstOrNull { it.utfall == OppfølgingUtfall.FEIL_I_OPPSLAG } ?: forSak.first() }
+        return rader.filter { it.saksnummer == null || it === gjeldende[it.saksnummer] }
     }
 
     private fun vurderPerson(person: Skattepliktig, år: Int, starttid: Instant): List<SakOppfølging> {
@@ -175,7 +190,7 @@ class SkattepliktigeÅrsavregningOppfølging(
 
     companion object {
         // Kallet er synkront. Målingene bak tallet står i PR-teksten.
-        const val MAKS_PERSONER = 400
+        const val MAKS_PERSONER_PER_SIDE = 400
     }
 }
 
@@ -196,9 +211,15 @@ enum class BrevStatus {
     INGEN_PROSESS,
 }
 
+/** `antallPersoner`, `antallPerUtfall` og `rader` gjelder denne siden. `antallPersonerTotalt` gjelder alle sidene. */
 data class SkattehendelseOppfølging(
     val gjelderAar: Int,
     val publisertEtter: LocalDateTime,
+    val publisertFoer: LocalDateTime?,
+    val fraPersonId: Long?,
+    /** Sendes som `fraPersonId` for neste side. Null på siste side. */
+    val nestePersonId: Long?,
+    val antallPersonerTotalt: Int,
     val antallPersoner: Int,
     val antallPerUtfall: Map<OppfølgingUtfall, Int>,
     val varighetMs: Long,
