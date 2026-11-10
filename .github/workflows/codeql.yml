@@ -28,7 +28,9 @@ jobs:
     - name: Setup Maven
       uses: actions/cache@v6
       with:
-        path: ~/.m2/repository
+        path: |
+          ~/.m2/repository
+          ~/.m2/wrapper
         key: ${{ runner.os }}-maven-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}-${{ hashFiles('**/pom.xml') }}
         restore-keys: |
           ${{ runner.os }}-maven-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}-

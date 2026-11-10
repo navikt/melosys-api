@@ -11,7 +11,8 @@ APP_NAME := melosys-api
 DOCKER_IMAGE := $(APP_NAME)
 DOCKER_TAG := latest
 DOCKER_REGISTRY := europe-north1-docker.pkg.dev/nais-management-233d/teammelosys
-VERSION := $(shell mvn help:evaluate -Dexpression=project.version -q -DforceStdout)
+MVN := ./mvnw
+VERSION := $(shell $(MVN) help:evaluate -Dexpression=project.version -q -DforceStdout)
 MAVEN_OPTS := -Dmaven.test.skip=true
 
 ##@ Help
@@ -23,19 +24,19 @@ help: ## Display this help message
 
 clean: ## Clean Maven build artifacts
 	@echo "🧹 Cleaning Maven build artifacts..."
-	mvn clean
+	$(MVN) clean
 
 build: ## Full Maven build with tests
 	@echo "🔨 Building application with tests..."
-	mvn clean install
+	$(MVN) clean install
 
 build-fast: ## Fast Maven build without tests
 	@echo "⚡ Fast build without tests..."
-	mvn clean install -DskipTests -T 1C
+	$(MVN) clean install -DskipTests -T 1C
 
 package: ## Package the application JAR
 	@echo "📦 Packaging application..."
-	mvn clean package -DskipTests
+	$(MVN) clean package -DskipTests
 
 ##@ Docker
 
@@ -71,23 +72,23 @@ docker-clean: ## Remove local Docker images
 
 test: ## Run all tests
 	@echo "🧪 Running tests..."
-	mvn test
+	$(MVN) test
 
 test-integration: ## Run integration tests
 	@echo "🔬 Running integration tests..."
-	mvn verify -Pintegration-tests
+	$(MVN) verify -Pintegration-tests
 
 ##@ Coverage
 
 coverage: ## Run tests with coverage and show summary
 	@echo "📊 Running tests with coverage..."
-	@mvn clean test
+	@$(MVN) clean test
 	@echo ""
 	@./scripts/coverage/summary.sh
 
 coverage-report: ## Generate coverage reports (run after tests)
 	@echo "📈 Generating coverage reports..."
-	@mvn jacoco:report
+	@$(MVN) jacoco:report
 	@echo ""
 	@./scripts/coverage/summary.sh
 
@@ -98,11 +99,11 @@ coverage-summary: ## Show coverage summary (requires existing reports)
 
 run: ## Run application locally with local-mock profile
 	@echo "🏃 Running application with local-mock profile..."
-	mvn spring-boot:run -pl app -Dspring-boot.run.profiles=local-mock
+	$(MVN) spring-boot:run -pl app -Dspring-boot.run.profiles=local-mock
 
 run-dev: ## Run application with Spring DevTools for hot reload
 	@echo "🔥 Running application with DevTools..."
-	mvn spring-boot:run -pl app -Dspring-boot.run.profiles=local-mock -Dspring-boot.run.fork=false
+	$(MVN) spring-boot:run -pl app -Dspring-boot.run.profiles=local-mock -Dspring-boot.run.fork=false
 
 ##@ Docker Compose Integration
 
@@ -152,33 +153,33 @@ local-skjema-types-no-pom: ## Same as local-skjema-types, but does not modify po
 
 db-migrate: ## Run Flyway database migrations
 	@echo "📊 Running database migrations..."
-	mvn flyway:migrate -pl app
+	$(MVN) flyway:migrate -pl app
 
 db-clean: ## Clean database (Flyway clean)
 	@echo "⚠️  Cleaning database..."
-	mvn flyway:clean -pl app
+	$(MVN) flyway:clean -pl app
 
 db-info: ## Show database migration info
 	@echo "ℹ️  Database migration info..."
-	mvn flyway:info -pl app
+	$(MVN) flyway:info -pl app
 
 ##@ Utilities
 
 verify: ## Verify the build
 	@echo "✅ Verifying build..."
-	mvn verify
+	$(MVN) verify
 
 format: ## Format code with Maven
 	@echo "🎨 Formatting code..."
-	mvn fmt:format
+	$(MVN) fmt:format
 
 check-format: ## Check code formatting
 	@echo "🔍 Checking code format..."
-	mvn fmt:check
+	$(MVN) fmt:check
 
 dependencies: ## Show dependency tree
 	@echo "📦 Showing dependency tree..."
-	mvn dependency:tree
+	$(MVN) dependency:tree
 
 version: ## Show project version
 	@echo "Version: $(VERSION)"

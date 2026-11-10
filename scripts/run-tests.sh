@@ -4,6 +4,12 @@ set -u  # Error on unset vars
 
 # Parse arguments — build a clean passthrough array, stripping our custom flags
 LOG_FILE="/tmp/mvn.log"
+# Resolve from the working directory, not the script's location: the script is often run via a symlink.
+if ! REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || [ ! -x "$REPO_ROOT/mvnw" ]; then
+  echo "❌ mvnw not found. Run this script from inside melosys-api." >&2
+  exit 1
+fi
+MVNW="$REPO_ROOT/mvnw"
 VERBOSE=0
 USE_VERIFY=0
 USE_INTEGRATION_TEST=0
@@ -58,7 +64,7 @@ run_maven() {
   local maven_args="$1"
   local attempt_name="$2"
 
-  print_header "$attempt_name: mvn $maven_args"
+  print_header "$attempt_name: ./mvnw $maven_args"
 
   # Inform about -am status when using -pl
   if echo "$maven_args" | grep -q -- "-pl"; then
@@ -71,7 +77,7 @@ run_maven() {
   fi
 
   START=$(date +%s)
-  mvn $maven_args > "$LOG_FILE" 2>&1
+  "$MVNW" $maven_args > "$LOG_FILE" 2>&1
   RESULT=$?
   END=$(date +%s)
   echo "⏱️ Duration: $((END - START)) seconds"
@@ -175,7 +181,7 @@ else
     elif grep -q "JsonMappingException\|JsonParseException" "$LOG_FILE"; then
       echo ""
       echo "💡 Jackson serialization issue (common after Java→Kotlin conversion)"
-      echo "   Try: mvn clean install -DskipTests && ./run-tests.sh $CMD_ARGS"
+      echo "   Try: ./mvnw clean install -DskipTests && ./run-tests.sh $CMD_ARGS"
     fi
   fi
 
