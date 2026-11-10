@@ -2,6 +2,7 @@ package no.nav.melosys.saksflytapi;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
@@ -295,6 +296,10 @@ public class ProsessinstansService {
             ProsessType.IVERKSETT_VEDTAK_FTRL,
             ProsessType.IVERKSETT_VEDTAK_TRYGDEAVTALE,
             ProsessType.IVERKSETT_VEDTAK_EOS).isPresent();
+    }
+
+    public List<Prosessinstans> hentProsessinstanser(long behandlingID, Collection<ProsessType> prosessTyper) {
+        return prosessinstansRepo.findAllByBehandling_IdAndTypeIn(behandlingID, prosessTyper);
     }
 
     UUID lagre(Prosessinstans prosessinstans) {

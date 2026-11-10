@@ -112,6 +112,10 @@ class SkattepliktigAarsavregningOpprettelseService(
     fun harÅrsavregningForÅr(fagsak: Fagsak, gjelderÅr: Int): Boolean =
         fagsak.hentAlleÅrsavregninger().any { årFor(it) == gjelderÅr }
 
+    /** Teller med alle statuser, også avsluttet. Behandlinger uten år er ikke med. */
+    fun finnÅrsavregningerForÅr(fagsak: Fagsak, gjelderÅr: Int): List<Behandling> =
+        fagsak.hentAlleÅrsavregninger().filter { årFor(it) == gjelderÅr }
+
     private fun årFor(årsavregningsbehandling: Behandling): Int? {
         val behandlingsresultat = behandlingsresultatService.hentBehandlingsresultat(årsavregningsbehandling.id)
         return behandlingsresultat.årsavregning?.aar

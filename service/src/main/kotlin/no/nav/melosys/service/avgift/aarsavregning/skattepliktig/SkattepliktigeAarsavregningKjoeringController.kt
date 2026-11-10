@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Schema
 import mu.KotlinLogging
+import no.nav.melosys.exception.FunksjonellException
 import no.nav.melosys.integrasjon.skattehendelser.ÅrFilter
 import no.nav.security.token.support.core.api.Protected
 import org.springframework.http.HttpStatus
@@ -13,8 +14,11 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 
 private val log = KotlinLogging.logger { }
 
@@ -23,6 +27,7 @@ private val log = KotlinLogging.logger { }
 @RequestMapping("/admin/aarsavregninger/saker/skattepliktige")
 class SkattepliktigeAarsavregningKjoeringController(
     private val kjoering: SkattepliktigeAarsavregningKjoering,
+    private val oppfølging: SkattepliktigeÅrsavregningOppfølging,
 ) {
 
     @Operation(
@@ -171,6 +176,47 @@ class SkattepliktigeAarsavregningKjoeringController(
     @GetMapping("/rapport", produces = [MediaType.APPLICATION_JSON_VALUE])
     fun rapport(): ResponseEntity<String> =
         ResponseEntity(kjoering.rapportJsonString(), HttpStatus.OK)
+
+    @Operation(
+        operationId = "hentSkattehendelseOppfolging",
+        summary = "Vis per sak hva en kjøring av nattjobben i melosys-skattehendelser førte til",
+        description =
+            "Starter fra personene som er publisert etter `publisertEtter`, med inntektsåret `gjelderAar`, og " +
+            "vurderer sakene deres slik `SkattehendelserConsumer` gjør. Kallet endrer ingenting og viser " +
+            "tilstanden nå. Svaret har `personId`, ikke fødselsnummer.\n\n" +
+            "### Utfall\n" +
+            "- `NY_AARSAVREGNING`: årsavregning med årsak `MELDING_FRA_SKATT` registrert etter `publisertEtter`. " +
+            "8045 `/run` gir samme årsak, så utfallet skiller ikke de to.\n" +
+            "- `AAPEN_VURDER_DOKUMENT`: åpen årsavregning i `VURDER_DOKUMENT`, endret etter `publisertEtter`.\n" +
+            "- `AAPEN_UENDRET`: åpen årsavregning i `OPPRETTET`, som konsumenten lar stå, eller allerede i " +
+            "`VURDER_DOKUMENT`.\n" +
+            "- `AAPEN_ANNEN_STATUS`: åpen årsavregning i en annen status. Sjekk konsumenten, eller om en " +
+            "saksbehandler har flyttet den.\n" +
+            "- `MANGLER`: avgift til Nav for året, men verken ny eller åpen årsavregning.\n" +
+            "- `FEIL_I_OPPSLAG`: oppslaget kastet, eller saken har flere aktive årsavregninger for året, også når " +
+            "noen av dem er nye. Konsumenten kaster da på neste hendelse for saken. Rad uten `saksnummer` betyr at " +
+            "hele personen feilet.\n" +
+            "- `INGEN_SAK_MED_AVGIFT`: personen har ingen sak med avgift til Nav for året. Rad per person.\n\n" +
+            "`publisertEtter` er norsk tid uten tidssone. Kallet er synkront, så over ${SkattepliktigeÅrsavregningOppfølging.MAKS_PERSONER} " +
+            "personer avvises hele kallet med 400, uten delsvar. Grensen teller alle publisert etter `publisertEtter`, " +
+            "ikke bare kjøringen. `publisertEtter` er bare en nedre grense, så en senere starttid viser bare de " +
+            "sist publiserte.",
+    )
+    @GetMapping("/oppfolging")
+    fun oppfølging(
+        @RequestParam gjelderAar: Int,
+        @Parameter(description = "Norsk tid uten tidssone, for eksempel 2026-10-29T12:00:00")
+        @RequestParam publisertEtter: String,
+    ): ResponseEntity<SkattehendelseOppfølging> =
+        ResponseEntity.ok(oppfølging.hentOppfølging(gjelderAar, tilNorskTid(publisertEtter)))
+
+    // @DateTimeFormat(ISO.DATE_TIME) forkaster en tidssone stille, og starttiden blir feil.
+    private fun tilNorskTid(tekst: String): LocalDateTime =
+        try {
+            LocalDateTime.parse(tekst, DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+        } catch (e: DateTimeParseException) {
+            throw FunksjonellException("publisertEtter må være norsk tid uten tidssone: $tekst")
+        }
 }
 
 data class SkattehendelseRunRequest(

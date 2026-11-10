@@ -235,7 +235,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
     @Test
     fun `ekte kjøring uten maksAntall avvises uten å starte jobben`() {
         val kjoering = mockk<SkattepliktigeAarsavregningKjoering>(relaxed = true)
-        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering)
+        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering, mockk())
 
         val utenTak = controller.run(
             SkattehendelseRunRequest(
@@ -264,7 +264,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
     fun `kjøring som startes mens en annen pågår avvises med 409`() {
         val kjoering = mockk<SkattepliktigeAarsavregningKjoering>(relaxed = true)
         every { kjoering.status() } returns mapOf("isRunning" to true)
-        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering)
+        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering, mockk())
 
         val svar = controller.run(
             SkattehendelseRunRequest(listOf(SkattehendelseItem("2024", AKTØR_ID)), skarp = true, maksAntall = 1)
@@ -277,7 +277,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
     @Test
     fun `simulering uten maksAntall slipper gjennom, og ekte kjøring med tak starter jobben`() {
         val kjoering = mockk<SkattepliktigeAarsavregningKjoering>(relaxed = true)
-        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering)
+        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering, mockk())
         val hendelser = listOf(SkattehendelseItem("2024", AKTØR_ID))
 
         controller.run(SkattehendelseRunRequest(hendelser, skarp = false)).statusCode shouldBe HttpStatus.OK
@@ -290,7 +290,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
     @Test
     fun `gjelderAar starter kjøringen med hendelser fra melosys-skattehendelser`() {
         val kjoering = mockk<SkattepliktigeAarsavregningKjoering>(relaxed = true)
-        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering)
+        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering, mockk())
         val publisertEtter = LocalDateTime.of(2026, 9, 8, 0, 0)
 
         val svar = controller.run(
@@ -321,7 +321,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
     @Test
     fun `liste med publisertEtter avvises, og svaret viser ikke aarFilter for en liste`() {
         val kjoering = mockk<SkattepliktigeAarsavregningKjoering>(relaxed = true)
-        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering)
+        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering, mockk())
         val hendelser = listOf(SkattehendelseItem("2025", AKTØR_ID))
 
         controller.run(
@@ -338,7 +338,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
     @Test
     fun `run avvises når både liste og gjelderAar mangler eller begge er sendt`() {
         val kjoering = mockk<SkattepliktigeAarsavregningKjoering>(relaxed = true)
-        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering)
+        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering, mockk())
 
         controller.run(SkattehendelseRunRequest()).statusCode shouldBe HttpStatus.BAD_REQUEST
         controller.run(
@@ -352,7 +352,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
     @Test
     fun `ekte kjøring med gjelderAar avvises når hoppOverSakerMedAarsavregning er slått av, simulering slipper gjennom`() {
         val kjoering = mockk<SkattepliktigeAarsavregningKjoering>(relaxed = true)
-        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering)
+        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering, mockk())
 
         controller.run(
             SkattehendelseRunRequest(
@@ -395,7 +395,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
     @Test
     fun `ekte kjøring med gjelderAar krever personIder, og personIder krever gjelderAar og minst én id`() {
         val kjoering = mockk<SkattepliktigeAarsavregningKjoering>(relaxed = true)
-        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering)
+        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering, mockk())
 
         controller.run(SkattehendelseRunRequest(gjelderAar = 2025, skarp = true, maksAntall = 10))
             .statusCode shouldBe HttpStatus.BAD_REQUEST
@@ -415,7 +415,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
     @Test
     fun `ekte kjøring med gjelderAar bruker standardverdiene og slipper gjennom uten publisertEtter`() {
         val kjoering = mockk<SkattepliktigeAarsavregningKjoering>(relaxed = true)
-        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering)
+        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering, mockk())
 
         val svar = controller.run(SkattehendelseRunRequest(gjelderAar = 2025, skarp = true, maksAntall = 10, personIder = listOf(7)))
 
@@ -998,7 +998,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
             listOf(SkattehendelseItem(gjelderPeriode = "2023", identifikator = AKTØR_ID, personId = 7))
         )
 
-        with(jacksonObjectMapper().readTree(SkattepliktigeAarsavregningKjoeringController(service).rapport().body!!).single()) {
+        with(jacksonObjectMapper().readTree(SkattepliktigeAarsavregningKjoeringController(service, mockk()).rapport().body!!).single()) {
             this["saksnummer"].asString() shouldBe "MEL-1"
             this["personId"].asLong() shouldBe 7
             has("identifikator") shouldBe false
