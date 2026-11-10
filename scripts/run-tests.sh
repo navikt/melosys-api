@@ -101,7 +101,7 @@ if [ $RESULT -ne 0 ]; then
     if [ $SUGGEST_AM -eq 1 ] && grep -qE "from parent|from upstream|domain\.|common\." "$LOG_FILE"; then
       echo ""
       echo "💡 TIP: This might be a cross-module dependency issue."
-      echo "   Try: ./run-tests.sh $CMD_ARGS -am"
+      echo "   Try: scripts/run-tests.sh $CMD_ARGS -am"
       echo "   This will rebuild upstream dependencies."
       echo ""
     fi
@@ -177,11 +177,11 @@ else
     if grep -qE "NoClassDefFoundError.*domain\.|NoClassDefFoundError.*common\." "$LOG_FILE"; then
       echo ""
       echo "💡 Cross-module dependency issue detected!"
-      echo "   Try: ./run-tests.sh $CMD_ARGS -am"
+      echo "   Try: scripts/run-tests.sh $CMD_ARGS -am"
     elif grep -q "JsonMappingException\|JsonParseException" "$LOG_FILE"; then
       echo ""
       echo "💡 Jackson serialization issue (common after Java→Kotlin conversion)"
-      echo "   Try: ./mvnw clean install -DskipTests && ./run-tests.sh $CMD_ARGS"
+      echo "   Try: ./mvnw clean install -DskipTests && scripts/run-tests.sh $CMD_ARGS"
     fi
   fi
 

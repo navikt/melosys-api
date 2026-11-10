@@ -12,7 +12,8 @@ DOCKER_IMAGE := $(APP_NAME)
 DOCKER_TAG := latest
 DOCKER_REGISTRY := europe-north1-docker.pkg.dev/nais-management-233d/teammelosys
 MVN := ./mvnw
-VERSION := $(shell $(MVN) help:evaluate -Dexpression=project.version -q -DforceStdout)
+# Lazy and memoized: only targets that use VERSION pay for the Maven call, and only once.
+VERSION = $(eval VERSION := $$(shell $(MVN) help:evaluate -Dexpression=project.version -q -DforceStdout))$(VERSION)
 MAVEN_OPTS := -Dmaven.test.skip=true
 
 ##@ Help
