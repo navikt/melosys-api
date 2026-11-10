@@ -1,13 +1,13 @@
 package no.nav.melosys.itest.mock
 
 import mu.KotlinLogging
+import no.nav.melosys.itest.ItContainerImages
 import org.slf4j.LoggerFactory
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.testcontainers.containers.GenericContainer
 import org.testcontainers.containers.output.Slf4jLogConsumer
 import org.testcontainers.containers.wait.strategy.Wait
 import org.testcontainers.utility.DockerImageName
-import java.net.URI
 import java.time.Duration
 
 /**
@@ -29,7 +29,7 @@ object MelosysMockContainerConfig {
      * Docker-image fra Google Artifact Registry.
      * For lokal utvikling, bygg med samme tag: make release (i melosys-docker-compose/mock)
      */
-    const val IMAGE_NAME = "europe-north1-docker.pkg.dev/nais-management-233d/teammelosys/melosys-docker-compose-mock:latest"
+    private val IMAGE_NAME = ItContainerImages.mock
 
     /**
      * Intern port brukt av melosys-mock (server.port=8083 i containeren).
@@ -41,15 +41,6 @@ object MelosysMockContainerConfig {
      * Kan overstyres med miljøvariabelen USE_TEST_CONTAINER=false.
      */
     private val USE_TEST_CONTAINER: Boolean = System.getenv("USE_TEST_CONTAINER")?.toBoolean() ?: true
-
-    /**
-     * Venter på mocken når den kjører utenfor Testcontainers. CI starter den samtidig med kompileringen
-     * og setter MOCK_READY_TIMEOUT_SECONDS; uten den venter testene ikke, som før.
-     */
-    private val localMock = ReadinessWaiter(
-        healthUrl = URI("http://localhost:$MOCK_PORT/actuator/health"),
-        timeout = Duration.ofSeconds(System.getenv("MOCK_READY_TIMEOUT_SECONDS")?.toLongOrNull() ?: 0),
-    )
 
     /**
      * Logger for container-output.
@@ -74,16 +65,13 @@ object MelosysMockContainerConfig {
         .withEnv("KAFKA_BOOTSTRAP_SERVERS", "placeholder:9092")
 
     /**
-     * Starter containeren hvis den ikke allerede kjører, eller venter på mocken utenfor Testcontainers.
+     * Starter containeren hvis den ikke allerede kjører.
      */
     fun startIfNeeded() {
         if (USE_TEST_CONTAINER && !container.isRunning) {
             log.info { "Starter melosys-mock container..." }
             container.start()
             log.info { "Mock-container startet på: ${getBaseUrl()}" }
-        }
-        if (!USE_TEST_CONTAINER) {
-            localMock.awaitReady()
         }
     }
 
