@@ -199,7 +199,7 @@ class ÅrsavregningController(
             TrygdeavgiftsperiodeDto(
                 fom = periode.fom,
                 tom = periode.tom,
-                trygdedekning = periode.hentGrunnlagAvgiftsperiode().hentTrygdedekning(),
+                trygdedekning = periode.hentTrygdedekning(),
                 inntektskildetype = periode.grunnlagInntekstperiode?.type,
                 inntektPerMd = avgiftspliktigMndInntekt,
                 arbeidsgiversavgiftBetales = periode.grunnlagInntekstperiode?.isArbeidsgiversavgiftBetalesTilSkatt,
