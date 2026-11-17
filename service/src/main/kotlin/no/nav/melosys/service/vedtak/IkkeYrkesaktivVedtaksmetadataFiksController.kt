@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation
 import mu.KotlinLogging
 import no.nav.melosys.service.vedtak.IkkeYrkesaktivVedtaksmetadataFiksService.Companion.MAKS_ANTALL_RADER
 import no.nav.security.token.support.core.api.Protected
+import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -51,11 +52,38 @@ class IkkeYrkesaktivVedtaksmetadataFiksController(
     }
 
     @Operation(
+        summary = "Legg inn vedtaksmetadata for ett ikke-yrkesaktivt vedtak som datafiksen holdt utenfor",
+        description = "Gjelder bare et vedtak i gruppen AVVIK_OVER_3_TIMER: iverksatt i vedtaksflyten, men " +
+            "behandlingsresultatet er endret etter vedtaket. Vedtaksdatoen blir den eldste prosessinstansen " +
+            "IVERKSETT_VEDTAK_IKKE_YRKESAKTIV, klagefristen 42 dager etter, og vedtakstypen følger behandlingstypen. " +
+            "Med skarp=false (standard) endres ingenting: svaret viser verdiene som ville blitt lagt inn. " +
+            "Svarer 404 når behandlingen ikke finnes i saken, ikke er avsluttet ikke-yrkesaktiv eller alt har " +
+            "vedtaksmetadata, og 400 når den er i en annen gruppe, har en annen behandlingstype enn " +
+            "førstegang og ny vurdering, eller prosessinstansen er etter endret_dato. Raden merkes " +
+            "${IkkeYrkesaktivVedtaksmetadataFiksService.PATCH_MARKØR}, som radene fra hovedkallet, så /angre " +
+            "sletter den sammen med dem. Det finnes ikke noe kall som sletter bare denne raden."
+    )
+    @PostMapping("/enkeltvedtak")
+    fun fiksEnkeltvedtak(@RequestBody request: IkkeYrkesaktivEnkeltvedtakRequest): ResponseEntity<Any> {
+        log.info {
+            "Datafiks vedtaksmetadata ikke-yrkesaktivt enkeltvedtak (${if (request.skarp) "SKARP" else "FORHÅNDSVISNING"}), " +
+                "behandling ${request.behandlingId} i sak ${request.saksnummer}"
+        }
+
+        val resultat = fiksService.fiksEnkeltvedtak(request.behandlingId, request.saksnummer, request.skarp)
+        return when {
+            resultat.vedtak == null -> ResponseEntity.status(HttpStatus.NOT_FOUND).body(resultat)
+            resultat.feil != null -> ResponseEntity.badRequest().body(resultat)
+            else -> ResponseEntity.ok(resultat)
+        }
+    }
+
+    @Operation(
         summary = "Slett radene datafiksen for MELOSYS-8351 har lagt inn",
         description = "Med skarp=false (standard) endres ingenting: svaret viser hvor mange rader som ville blitt " +
             "slettet. Med skarp=true slettes alle rader der både registrert_av og endret_av er " +
-            "${IkkeYrkesaktivVedtaksmetadataFiksService.PATCH_MARKØR}. Rader som er endret etter datafiksen, " +
-            "slettes aldri; de telles i antallSomIkkeKanAngres."
+            "${IkkeYrkesaktivVedtaksmetadataFiksService.PATCH_MARKØR}, både fra hovedkallet og fra /enkeltvedtak. " +
+            "Rader som er endret etter datafiksen, slettes aldri; de telles i antallSomIkkeKanAngres."
     )
     @PostMapping("/angre")
     fun angre(@RequestBody(required = false) request: IkkeYrkesaktivAngreRequest?): ResponseEntity<Any> {
@@ -71,5 +99,11 @@ data class IkkeYrkesaktivFiksRequest(
 )
 
 data class IkkeYrkesaktivAngreRequest(
+    val skarp: Boolean = false,
+)
+
+data class IkkeYrkesaktivEnkeltvedtakRequest(
+    val behandlingId: Long,
+    val saksnummer: String,
     val skarp: Boolean = false,
 )

@@ -42,6 +42,7 @@ class IkkeYrkesaktivVedtaksmetadataFiksIT(
 
     private val fiksUrl = "/admin/vedtaksmetadata-fiks/ikke-yrkesaktive"
     private val angreUrl = "$fiksUrl/angre"
+    private val enkeltvedtakUrl = "$fiksUrl/enkeltvedtak"
 
     @Test
     fun `forhåndsvisning teller per gruppe og lister vedtakene som holdes utenfor, uten å skrive`() {
@@ -268,10 +269,82 @@ class IkkeYrkesaktivVedtaksmetadataFiksIT(
     }
 
     @Test
+    fun `enkeltvedtak med avvik over 3 timer får vedtaksdato fra prosessinstansen, og kan angres`() {
+        val behandlingId = seedFlytvedtak(
+            "MEL-100", "EU_EOS", "FØRSTEGANG", "2026-05-07 13:24:21", prosessinstans = "2026-02-04 09:43:46.747277"
+        )
+        seedFlytvedtak("MEL-101", "EU_EOS", "FØRSTEGANG", "2026-05-07 13:24:21", prosessinstans = "2026-02-04 09:43:46")
+
+        kall(enkeltvedtakUrl, """{"behandlingId":$behandlingId,"saksnummer":"MEL-100"}""")
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.skarp").value(false))
+            .andExpect(jsonPath("$.antallInnsatt").value(0))
+            .andExpect(jsonPath("$.vedtak.gruppe").value("AVVIK_OVER_3_TIMER"))
+            .andExpect(jsonPath("$.vedtak.endretDato").value("2026-05-07 13:24:21"))
+            .andExpect(jsonPath("$.vedtak.vedtaksdato").value("2026-02-04 09:43:46"))
+            .andExpect(jsonPath("$.vedtak.klagefrist").value("2026-03-18"))
+            .andExpect(jsonPath("$.vedtak.vedtakstype").value("FØRSTEGANGSVEDTAK"))
+        antallMetadata() shouldBe 0
+
+        kall(enkeltvedtakUrl, """{"behandlingId":$behandlingId,"saksnummer":"MEL-100","skarp":true}""")
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.antallInnsatt").value(1))
+            .andExpect(jsonPath("$.avvik").value(false))
+
+        patchedeIder() shouldContainExactly listOf(behandlingId)
+        rad(behandlingId) shouldBe Rad("2026-02-04 09:43:46", "2026-03-18", "FØRSTEGANGSVEDTAK", PATCH_MARKØR, PATCH_MARKØR)
+        jdbcTemplate.queryForObject(
+            "SELECT TO_CHAR(vedtak_dato, 'FF6') FROM vedtak_metadata WHERE behandlingsresultat_id = ?", String::class.java, behandlingId
+        ) shouldBe "747277"
+
+        kall(enkeltvedtakUrl, """{"behandlingId":$behandlingId,"saksnummer":"MEL-100","skarp":true}""")
+            .andExpect(status().isNotFound)
+        antallMetadata() shouldBe 1
+
+        kall(angreUrl, """{"skarp":true}""")
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.antallSlettet").value(1))
+        antallMetadata() shouldBe 0
+    }
+
+    @Test
+    fun `enkeltvedtak avvises utenfor gruppen avvik over 3 timer, uten å skrive`() {
+        val fikses = seedFlytvedtak("MEL-110", "EU_EOS", "FØRSTEGANG", "2024-10-23 09:54:00")
+        val utenProsessinstans = seedFlytvedtak("MEL-111", "TRYGDEAVTALE", "NY_VURDERING", "2026-01-12 08:58:13", prosessinstans = null)
+        val klage = seedFlytvedtak("MEL-112", "EU_EOS", "KLAGE", "2026-05-07 13:24:21", prosessinstans = "2026-02-04 09:43:46")
+        val avvik = seedFlytvedtak("MEL-113", "EU_EOS", "FØRSTEGANG", "2026-05-07 13:24:21", prosessinstans = "2026-02-04 09:43:46")
+        val yrkesaktiv = seedFlytvedtak(
+            "MEL-114", "EU_EOS", "FØRSTEGANG", "2026-05-07 13:24:21", prosessinstans = "2026-02-04 09:43:46", behTema = "YRKESAKTIV"
+        )
+        val prosessinstansEtterEndring = seedFlytvedtak(
+            "MEL-115", "EU_EOS", "FØRSTEGANG", "2026-02-04 09:43:46", prosessinstans = "2026-05-07 13:24:21"
+        )
+
+        listOf(
+            fikses to "MEL-110",
+            utenProsessinstans to "MEL-111",
+            klage to "MEL-112",
+            prosessinstansEtterEndring to "MEL-115",
+        ).forEach { (behandlingId, saksnummer) ->
+            kall(enkeltvedtakUrl, """{"behandlingId":$behandlingId,"saksnummer":"$saksnummer","skarp":true}""")
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.feil").isNotEmpty)
+                .andExpect(jsonPath("$.antallInnsatt").value(0))
+        }
+        listOf(avvik to "MEL-110", yrkesaktiv to "MEL-114", 999_999_999L to "MEL-113").forEach { (behandlingId, saksnummer) ->
+            kall(enkeltvedtakUrl, """{"behandlingId":$behandlingId,"saksnummer":"$saksnummer","skarp":true}""")
+                .andExpect(status().isNotFound)
+                .andExpect(jsonPath("$.antallInnsatt").value(0))
+        }
+
+        antallMetadata() shouldBe 0
+    }
+
+    @Test
     fun `endepunktene krever bearer token med driftsgruppe`() {
         seedFlytvedtak("MEL-90", "EU_EOS", "FØRSTEGANG", "2024-10-23 09:54:00")
 
-        listOf(fiksUrl, angreUrl).forEach { url ->
+        listOf(fiksUrl, angreUrl, enkeltvedtakUrl).forEach { url ->
             mockMvc.perform(
                 post(url)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer ${hentBearerToken(grupper = emptyList())}")

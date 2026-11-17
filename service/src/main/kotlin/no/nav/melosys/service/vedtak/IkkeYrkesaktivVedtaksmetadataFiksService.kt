@@ -15,7 +15,8 @@ private val log = KotlinLogging.logger { }
  *
  * Vedtaksdatoen er `behandlingsresultat.endret_dato`. Vedtak der prosessinstansen mangler eller ligger mer
  * enn 3 timer fra den datoen, og vedtak med annen behandlingstype enn førstegang og ny vurdering, holdes
- * utenfor og listes i svaret.
+ * utenfor og listes i svaret. Ett vedtak i gruppen AVVIK_OVER_3_TIMER, der behandlingsresultatet er endret etter
+ * vedtaket, kan legges inn for seg med [fiksEnkeltvedtak].
  *
  * Native SQL fordi `registrert_av` og `endret_av` skal være [PATCH_MARKØR]; JPA-auditing ville satt
  * innlogget bruker. Native SQL publiserer heller ingen `VedtakMetadataLagretEvent`. Eneste lytter er
@@ -107,6 +108,61 @@ class IkkeYrkesaktivVedtaksmetadataFiksService {
         )
     }
 
+    /**
+     * Ett flytvedtak i gruppen AVVIK_OVER_3_TIMER, der behandlingsresultatet er endret etter vedtaket, så
+     * `endret_dato` ikke kan brukes. Vedtaksdatoen blir den eldste prosessinstansen for iverksetting, som fag
+     * har bekreftet for MEL-1029036.
+     */
+    @Transactional
+    fun fiksEnkeltvedtak(behandlingId: Long, saksnummer: String, skarp: Boolean): IkkeYrkesaktivEnkeltvedtakResultat {
+        val vedtak = hentEnkeltvedtak(behandlingId, saksnummer)
+        val feil = when {
+            vedtak == null -> "Fant ingen avsluttet ikke-yrkesaktiv behandling $behandlingId uten vedtaksmetadata i sak $saksnummer"
+            vedtak.gruppe == Gruppe.FIKSES.name -> "Vedtaket legges inn av hovedkallet, ikke av /enkeltvedtak"
+            vedtak.gruppe == Gruppe.UTEN_PROSESSINSTANS.name -> "Behandlingen er ikke iverksatt i vedtaksflyten og skal ikke ha vedtaksmetadata"
+            vedtak.vedtakstype == null -> "Bare førstegang og ny vurdering har kjent vedtakstype"
+            !vedtak.endretEtterVedtaket() -> "Behandlingsresultatet er ikke endret etter vedtaket: prosessinstansen er etter endret_dato"
+            else -> null
+        }
+        if (feil != null || !skarp) {
+            return IkkeYrkesaktivEnkeltvedtakResultat(skarp = skarp, vedtak = vedtak, antallInnsatt = 0, feil = feil)
+        }
+
+        log.info { "Datafiks $PATCH_MARKØR: legger inn vedtaksmetadata for behandling $behandlingId i sak $saksnummer: $vedtak" }
+        val antallInnsatt = entityManager.createNativeQuery(INSERT_ENKELTVEDTAK_SQL)
+            .setParameter("markoer", PATCH_MARKØR)
+            .setParameter("behandlingId", behandlingId)
+            .setParameter("saksnummer", saksnummer)
+            .executeUpdate()
+        if (antallInnsatt != 1) log.warn { "Datafiks $PATCH_MARKØR: la inn $antallInnsatt rader for behandling $behandlingId, forventet 1" }
+
+        return IkkeYrkesaktivEnkeltvedtakResultat(skarp = true, vedtak = vedtak, antallInnsatt = antallInnsatt, avvik = antallInnsatt != 1)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun hentEnkeltvedtak(behandlingId: Long, saksnummer: String): IkkeYrkesaktivEnkeltvedtak? =
+        (entityManager.createNativeQuery(ENKELTVEDTAK_SQL)
+            .setParameter("behandlingId", behandlingId)
+            .setParameter("saksnummer", saksnummer)
+            .resultList as List<Array<Any?>>)
+            .singleOrNull()
+            ?.let { rad ->
+                IkkeYrkesaktivEnkeltvedtak(
+                    behandlingId = behandlingId,
+                    saksnummer = saksnummer,
+                    gruppe = rad[0] as String,
+                    behandlingstype = rad[1] as String?,
+                    endretDato = rad[2] as String?,
+                    vedtaksdato = rad[3] as String?,
+                    klagefrist = rad[4] as String?,
+                    vedtakstype = rad[5] as String?,
+                )
+            }
+
+    /** Begge datoene er formatert `YYYY-MM-DD HH24:MI:SS`, så tekstsammenligning gir tidsrekkefølgen. */
+    private fun IkkeYrkesaktivEnkeltvedtak.endretEtterVedtaket() =
+        endretDato != null && vedtaksdato != null && endretDato > vedtaksdato
+
     private fun List<IkkeYrkesaktivFiksGruppe>.antallSomFikses() =
         filter { it.gruppe == Gruppe.FIKSES.name }.sumOf { it.antall }
 
@@ -145,6 +201,9 @@ class IkkeYrkesaktivVedtaksmetadataFiksService {
     companion object {
         const val PATCH_MARKØR = "MELOSYS-8351-PATCH"
         const val MAKS_ANTALL_RADER = 500
+
+        private fun vedtakstype(behandlingstype: String) =
+            "CASE $behandlingstype WHEN 'FØRSTEGANG' THEN 'FØRSTEGANGSVEDTAK' WHEN 'NY_VURDERING' THEN 'ENDRINGSVEDTAK' END"
 
         /**
          * Én rad per avsluttet ikke-yrkesaktivt vedtak i EØS eller trygdeavtale uten vedtaksmetadata.
@@ -207,7 +266,7 @@ class IkkeYrkesaktivVedtaksmetadataFiksService {
             SELECT s.behandling_id,
                    s.endret_dato,
                    TRUNC(CAST(s.endret_dato AS DATE)) + 42,
-                   CASE s.beh_type WHEN 'FØRSTEGANG' THEN 'FØRSTEGANGSVEDTAK' WHEN 'NY_VURDERING' THEN 'ENDRINGSVEDTAK' END,
+                   ${vedtakstype("s.beh_type")},
                    SYSTIMESTAMP, SYSTIMESTAMP, :markoer, :markoer
             FROM (
                 SELECT k.behandling_id, k.endret_dato, k.beh_type
@@ -216,6 +275,33 @@ class IkkeYrkesaktivVedtaksmetadataFiksService {
                 ORDER BY k.endret_dato, k.behandling_id
             ) s
             WHERE ROWNUM <= :maks
+        """
+
+        private val ENKELTVEDTAK_SQL = """
+            SELECT k.gruppe, k.beh_type,
+                   TO_CHAR(k.endret_dato, 'YYYY-MM-DD HH24:MI:SS'),
+                   TO_CHAR(k.prosessinstans_dato, 'YYYY-MM-DD HH24:MI:SS'),
+                   TO_CHAR(TRUNC(CAST(k.prosessinstans_dato AS DATE)) + 42, 'YYYY-MM-DD'),
+                   ${vedtakstype("k.beh_type")}
+            FROM ($KANDIDATER) k
+            WHERE k.behandling_id = :behandlingId AND k.saksnummer = :saksnummer
+        """
+
+        /** Gjentar kravene fra [fiksEnkeltvedtak], så raden ikke legges inn hvis dataene er endret siden oppslaget. */
+        private val INSERT_ENKELTVEDTAK_SQL = """
+            INSERT INTO vedtak_metadata
+                (behandlingsresultat_id, vedtak_dato, vedtak_klagefrist, vedtak_type,
+                 registrert_dato, endret_dato, registrert_av, endret_av)
+            SELECT k.behandling_id,
+                   k.prosessinstans_dato,
+                   TRUNC(CAST(k.prosessinstans_dato AS DATE)) + 42,
+                   ${vedtakstype("k.beh_type")},
+                   SYSTIMESTAMP, SYSTIMESTAMP, :markoer, :markoer
+            FROM ($KANDIDATER) k
+            WHERE k.behandling_id = :behandlingId AND k.saksnummer = :saksnummer
+              AND k.gruppe = '${Gruppe.AVVIK_OVER_3_TIMER}'
+              AND k.beh_type IN ('FØRSTEGANG', 'NY_VURDERING')
+              AND k.endret_dato > k.prosessinstans_dato
         """
 
         private const val ANGRE_TELL_SQL = """
@@ -275,6 +361,28 @@ data class IkkeYrkesaktivAngreResultat(
     val antallSlettet: Int,
     /** Rader fra datafiksen som er endret etterpå. De slettes ikke. */
     val antallSomIkkeKanAngres: Int,
+    val avvik: Boolean = false,
+    val markoer: String = IkkeYrkesaktivVedtaksmetadataFiksService.PATCH_MARKØR,
+)
+
+data class IkkeYrkesaktivEnkeltvedtak(
+    val behandlingId: Long,
+    val saksnummer: String,
+    val gruppe: String,
+    val behandlingstype: String?,
+    val endretDato: String?,
+    /** Eldste `IVERKSETT_VEDTAK_IKKE_YRKESAKTIV` for behandlingen. */
+    val vedtaksdato: String?,
+    val klagefrist: String?,
+    val vedtakstype: String?,
+)
+
+data class IkkeYrkesaktivEnkeltvedtakResultat(
+    val skarp: Boolean,
+    /** Null når behandlingen ikke finnes, ikke er avsluttet ikke-yrkesaktiv, eller alt har vedtaksmetadata. */
+    val vedtak: IkkeYrkesaktivEnkeltvedtak?,
+    val antallInnsatt: Int,
+    val feil: String? = null,
     val avvik: Boolean = false,
     val markoer: String = IkkeYrkesaktivVedtaksmetadataFiksService.PATCH_MARKØR,
 )
