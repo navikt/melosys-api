@@ -91,7 +91,7 @@ class TrygdeavtaleServiceTest {
         every { lovvalgsperiodeService.hentLovvalgsperioder(any<Long>()) } returns emptyList()
 
 
-        trygdeavtaleService.overførResultat(1L, trygdeavtaleResultat)
+        trygdeavtaleService.overførResultat(1L, trygdeavtaleResultat, true)
 
 
         verify { avklarteMedfolgendeFamilieService.lagreMedfolgendeFamilieSomAvklartefakta(eq(1L), capture(avklarteMedfolgendeFamilieSlot)) }
@@ -130,12 +130,26 @@ class TrygdeavtaleServiceTest {
     }
 
     @Test
+    fun `overførResultat - uten lovvalgsperiode - lagrer familie og virksomhet, men ikke lovvalgsperioden`() {
+        val trygdeavtaleResultat = lagTrygdeavtaleAltFyltUtResultat()
+
+
+        trygdeavtaleService.overførResultat(1L, trygdeavtaleResultat, false)
+
+
+        verify { avklarteMedfolgendeFamilieService.lagreMedfolgendeFamilieSomAvklartefakta(1L, trygdeavtaleResultat.familie()) }
+        verify { avklarteVirksomheterService.lagreVirksomheterSomAvklartefakta(1L, listOf(ORGNR_1)) }
+        verify(exactly = 0) { lovvalgsperiodeService.hentLovvalgsperioder(any<Long>()) }
+        verify(exactly = 0) { lovvalgsperiodeService.lagreLovvalgsperioder(any(), any()) }
+    }
+
+    @Test
     fun `overførResultat - tilleggsbestemmelse - lagres korrekt`() {
         val trygdeavtaleResultat = lagTrygdeavtaleMedTilleggsbestemmelse()
         every { lovvalgsperiodeService.hentLovvalgsperioder(any<Long>()) } returns emptyList()
 
 
-        trygdeavtaleService.overførResultat(1L, trygdeavtaleResultat)
+        trygdeavtaleService.overførResultat(1L, trygdeavtaleResultat, true)
 
 
         verify { lovvalgsperiodeService.lagreLovvalgsperioder(eq(1L), capture(lovvalgsperioderSlot)) }
@@ -164,7 +178,7 @@ class TrygdeavtaleServiceTest {
         every { lovvalgsperiodeService.hentLovvalgsperioder(any<Long>()) } returns listOf(lagLovvalgsperiode())
 
 
-        trygdeavtaleService.overførResultat(1L, trygdeavtaleResultat)
+        trygdeavtaleService.overførResultat(1L, trygdeavtaleResultat, true)
 
 
         verify { avklarteMedfolgendeFamilieService.lagreMedfolgendeFamilieSomAvklartefakta(eq(1L), capture(avklarteMedfolgendeFamilieSlot)) }

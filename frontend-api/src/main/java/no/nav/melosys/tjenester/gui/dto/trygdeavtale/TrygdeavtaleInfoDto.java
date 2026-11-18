@@ -22,10 +22,11 @@ public record TrygdeavtaleInfoDto(
     FamilieDto ektefelleSamboer,
     String innledningFritekst,
     String begrunnelseFritekst,
-    String nyVurderingBakgrunn
+    String nyVurderingBakgrunn,
+    boolean erForskuddsfaktureringAvtalelandToggleEnabled
 ) {
 
-    public TrygdeavtaleInfoDto(String aktoerId, String behandlingstema, String behandlingstype, boolean redigerbart, Periode periode, Trygdeavtale_myndighetsland soeknadsland, Map<String, String> virksomheter, List<MedfolgendeFamilie> familie, String innledingFritekst, String begrunnelseFritekst, String nyVurderingBakgrunn) {
+    public TrygdeavtaleInfoDto(String aktoerId, String behandlingstema, String behandlingstype, boolean redigerbart, Periode periode, Trygdeavtale_myndighetsland soeknadsland, Map<String, String> virksomheter, List<MedfolgendeFamilie> familie, String innledingFritekst, String begrunnelseFritekst, String nyVurderingBakgrunn, boolean erForskuddsfaktureringAvtalelandToggleEnabled) {
         this(
             aktoerId,
             behandlingstema,
@@ -40,7 +41,8 @@ public record TrygdeavtaleInfoDto(
                 .stream().findFirst().orElse(null),
             innledingFritekst,
             begrunnelseFritekst,
-            nyVurderingBakgrunn
+            nyVurderingBakgrunn,
+            erForskuddsfaktureringAvtalelandToggleEnabled
         );
     }
 

@@ -2,7 +2,9 @@ package no.nav.melosys.tjenester.gui;
 
 import java.util.Collections;
 
+import io.getunleash.Unleash;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import no.nav.melosys.featuretoggle.ToggleName;
 import no.nav.melosys.service.behandling.BehandlingService;
 import no.nav.melosys.service.behandling.BehandlingsresultatService;
 import no.nav.melosys.service.tilgang.Aksesskontroll;
@@ -33,15 +35,18 @@ public class TrygdeavtaleController {
     private final BehandlingService behandlingService;
     private final BehandlingsresultatService behandlingsresultatService;
     private final Aksesskontroll aksesskontroll;
+    private final Unleash unleash;
 
     public TrygdeavtaleController(TrygdeavtaleService trygdeavtaleService,
                                 BehandlingService behandlingService,
                                 BehandlingsresultatService behandlingsresultatService,
-                                Aksesskontroll aksesskontroll) {
+                                Aksesskontroll aksesskontroll,
+                                Unleash unleash) {
         this.trygdeavtaleService = trygdeavtaleService;
         this.behandlingService = behandlingService;
         this.behandlingsresultatService = behandlingsresultatService;
         this.aksesskontroll = aksesskontroll;
+        this.unleash = unleash;
     }
 
     @GetMapping("mottatteopplysninger/{behandlingID}")
@@ -68,7 +73,8 @@ public class TrygdeavtaleController {
             hentBarnEktefeller ? trygdeavtaleService.hentFamiliemedlemmer(behandling) : Collections.emptyList(),
             behandlingsResultat.getInnledningFritekst(),
             behandlingsResultat.getBegrunnelseFritekst(),
-            behandlingsResultat.getNyVurderingBakgrunn()
+            behandlingsResultat.getNyVurderingBakgrunn(),
+            unleash.isEnabled(ToggleName.MELOSYS_AVTALELAND_FORSKUDDSFAKTURERING)
         ));
     }
 
@@ -83,9 +89,10 @@ public class TrygdeavtaleController {
 
     @PostMapping("resultat/{behandlingID}")
     public ResponseEntity<Void> overførTrygdeavtaleResultat(@PathVariable("behandlingID") long behandlingId,
+                                                            @RequestParam(value = "inkluderLovvalgsperiode", defaultValue = "true") boolean inkluderLovvalgsperiode,
                                                             @RequestBody TrygdeavtaleResultatDto trygdeavtaleResultatDto) {
         aksesskontroll.autoriserSkriv(behandlingId);
-        trygdeavtaleService.overførResultat(behandlingId, trygdeavtaleResultatDto.til());
+        trygdeavtaleService.overførResultat(behandlingId, trygdeavtaleResultatDto.til(), inkluderLovvalgsperiode);
 
         return ResponseEntity.noContent().build();
     }
