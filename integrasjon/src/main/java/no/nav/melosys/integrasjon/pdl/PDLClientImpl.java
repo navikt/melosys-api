@@ -20,6 +20,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.web.reactive.function.client.WebClient;
 
+import static no.nav.melosys.integrasjon.pdl.dto.identer.Query.HENT_IDENTER_MED_HISTORIKK_QUERY;
 import static no.nav.melosys.integrasjon.pdl.dto.identer.Query.HENT_IDENTER_QUERY;
 import static no.nav.melosys.integrasjon.pdl.dto.person.Query.*;
 
@@ -39,7 +40,16 @@ public class PDLClientImpl implements PDLClient {
 
     @Override
     public Identliste hentIdenter(String ident) {
-        var graphQLRequest = new GraphQLRequest(HENT_IDENTER_QUERY, Map.of(IDENT, ident));
+        return hentIdenter(HENT_IDENTER_QUERY, ident);
+    }
+
+    @Override
+    public Identliste hentIdenterMedHistorikk(String ident) {
+        return hentIdenter(HENT_IDENTER_MED_HISTORIKK_QUERY, ident);
+    }
+
+    private Identliste hentIdenter(String query, String ident) {
+        var graphQLRequest = new GraphQLRequest(query, Map.of(IDENT, ident));
 
         GraphQLResponse<HentIdenterResponse> response = webClient
             .post()

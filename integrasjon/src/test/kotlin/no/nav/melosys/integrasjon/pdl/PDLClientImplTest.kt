@@ -140,9 +140,39 @@ class PDLClientImplTest(
         )
 
         pdlClient.hentIdenter("123").identer() shouldContainExactly listOf(
-            Ident("99026522600", FOLKEREGISTERIDENT),
-            Ident("9834873315250", AKTORID)
+            Ident("99026522600", FOLKEREGISTERIDENT, null),
+            Ident("9834873315250", AKTORID, null)
         )
+    }
+
+    @Test
+    fun `hentIdenterMedHistorikk ber om historikk og feltet historisk, og mapper det`() {
+        mockServer.stubFor(
+            any(anyUrl()).willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                    .withBody(
+                        """
+                        {"data": {"hentIdenter": {"identer": [
+                          {"ident": "99026522600", "gruppe": "FOLKEREGISTERIDENT", "historisk": false},
+                          {"ident": "41026522600", "gruppe": "FOLKEREGISTERIDENT", "historisk": true},
+                          {"ident": "9834873315250", "gruppe": "AKTORID", "historisk": false}
+                        ]}}}
+                        """.trimIndent()
+                    )
+            )
+        )
+
+        val identer = pdlClient.hentIdenterMedHistorikk("9834873315250").identer()
+
+        identer shouldContainExactly listOf(
+            Ident("99026522600", FOLKEREGISTERIDENT, false),
+            Ident("41026522600", FOLKEREGISTERIDENT, true),
+            Ident("9834873315250", AKTORID, false),
+        )
+        val expectedJson = """{"query":"query(${'$'}ident: ID!) {\n  hentIdenter(ident: ${'$'}ident, historikk: true) {\n      identer {\n          ident,\n          gruppe,\n          historisk\n      }\n  }\n}\n","variables":{"ident":"9834873315250"}}"""
+        mockServer.verify(postRequestedFor(urlEqualTo("/graphql")).withRequestBody(equalToJson(expectedJson, true, false)))
     }
 
     @Test

@@ -105,6 +105,23 @@ class PersondataServiceTest {
     }
 
     @Test
+    fun `hentFolkeregisteridenterMedHistorikk gir gjeldende og historiske folkeregisteridenter, uten aktørId og NPID`() {
+        every { pdlClient.hentIdenterMedHistorikk("11111") } returns Identliste(
+            listOf(
+                Ident("11111", AKTORID, false),
+                Ident("22222", FOLKEREGISTERIDENT, false),
+                Ident("44444", FOLKEREGISTERIDENT, true),
+                Ident("33333", NPID, false),
+            )
+        )
+
+        persondataService.hentFolkeregisteridenterMedHistorikk("11111") shouldBe listOf(
+            Ident("22222", FOLKEREGISTERIDENT, false),
+            Ident("44444", FOLKEREGISTERIDENT, true),
+        )
+    }
+
+    @Test
     fun `hentFolkeregisterIdent finnes verifiser ident`() {
         every { pdlClient.hentIdenter(any()) } returns lagIdentliste()
 
@@ -421,9 +438,9 @@ class PersondataServiceTest {
 
     private fun lagIdentliste(): Identliste {
         val identliste = Identliste(hashSetOf())
-        identliste.identer().add(Ident("11111", AKTORID))
-        identliste.identer().add(Ident("22222", FOLKEREGISTERIDENT))
-        identliste.identer().add(Ident("33333", NPID))
+        identliste.identer().add(Ident("11111", AKTORID, null))
+        identliste.identer().add(Ident("22222", FOLKEREGISTERIDENT, null))
+        identliste.identer().add(Ident("33333", NPID, null))
         return identliste
     }
 

@@ -1,6 +1,7 @@
 package no.nav.melosys.service.persondata;
 
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -77,6 +78,13 @@ public class PersondataService implements PersondataFasade {
         return pdlClient.hentIdenter(ident).identer()
             .stream().filter(Ident::erFolkeregisterIdent)
             .findFirst().map(Ident::ident);
+    }
+
+    /** Alle folkeregisteridenter personen har hatt, også historiske. Uten cache, så svaret er ferskt. */
+    public List<Ident> hentFolkeregisteridenterMedHistorikk(String ident) {
+        return pdlClient.hentIdenterMedHistorikk(ident).identer()
+            .stream().filter(Ident::erFolkeregisterIdent)
+            .toList();
     }
 
     @Override
