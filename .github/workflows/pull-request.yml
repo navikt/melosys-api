@@ -278,7 +278,7 @@ jobs:
           path: unit-reports
       - name: Test report
         id: rapport
-        uses: mikepenz/action-junit-report@v6.7.0
+        uses: mikepenz/action-junit-report@v6.7.1
         with:
           annotate_only: true
           require_tests: true
@@ -322,7 +322,7 @@ jobs:
         run: node --test .github/scripts/it-rapport.test.mjs .github/scripts/it-shard-plan.test.mjs
       - name: Test report
         id: rapport
-        uses: mikepenz/action-junit-report@v6.7.0
+        uses: mikepenz/action-junit-report@v6.7.1
         with:
           annotate_only: true
           require_tests: true
