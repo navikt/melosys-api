@@ -1,6 +1,7 @@
 package no.nav.melosys.saksflyt.prosessflyt
 
 import io.kotest.assertions.withClue
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import no.nav.melosys.saksflytapi.domain.ProsessSteg
 import no.nav.melosys.saksflytapi.domain.ProsessType
@@ -45,6 +46,13 @@ internal class ProsessflytDefinisjonTest {
                 steg.last() shouldBe ProsessSteg.SYNK_SKJEMA_SAKSSTATUS
             }
         }
+    }
+
+    @Test
+    fun `iverksett vedtak trygdeavtale oppretter fakturaserie rett etter lagring av lovvalgsperiode i MEDL`() {
+        val steg = hentStegListe(ProsessType.IVERKSETT_VEDTAK_TRYGDEAVTALE).shouldNotBeNull()
+
+        steg[steg.indexOf(ProsessSteg.LAGRE_LOVVALGSPERIODE_MEDL) + 1] shouldBe ProsessSteg.OPPRETT_FAKTURASERIE
     }
 
     /** Bygger flytens stegliste via det offentlige nesteSteg-API-et. */

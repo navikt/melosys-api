@@ -171,7 +171,7 @@ class AnnuleringNyVurderingEøsOgTrygdeavtaleIT(
             ),
             arguments(
                 Sakstyper.TRYGDEAVTALE,
-                Behandlingstema.ANMODNING_OM_UNNTAK_HOVEDREGEL,
+                Behandlingstema.YRKESAKTIV,
                 Lovvalgsbestemmelser_trygdeavtale_us.USA_ART5_1,
                 Land_iso2.US
             )
