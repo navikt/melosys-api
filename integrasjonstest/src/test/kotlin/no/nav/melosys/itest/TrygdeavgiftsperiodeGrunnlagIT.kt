@@ -14,6 +14,7 @@ import no.nav.melosys.domain.kodeverk.*
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingsstatus
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingstema
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingstyper
+import no.nav.melosys.featuretoggle.ToggleName
 import no.nav.melosys.repository.BehandlingRepository
 import no.nav.melosys.repository.BehandlingsresultatRepository
 import no.nav.melosys.repository.FagsakRepository
@@ -21,6 +22,7 @@ import no.nav.melosys.service.behandling.BehandlingsresultatService
 import no.nav.melosys.service.behandling.ReplikerBehandlingsresultatService
 import no.nav.melosys.service.behandling.VilkaarsresultatService
 import no.nav.melosys.service.saksbehandling.SaksbehandlingRegler
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.Import
@@ -45,7 +47,13 @@ class TrygdeavgiftsperiodeGrunnlagIT(
     @Autowired private val replikerBehandlingsresultatService: ReplikerBehandlingsresultatService,
     @Autowired private val entityManager: EntityManager,
     @Autowired private val jdbcTemplate: JdbcTemplate,
+    @Autowired private val fakeUnleash: FakeUnleash,
 ) : DataJpaTestBase() {
+
+    @AfterEach
+    fun tilbakestillToggles() {
+        fakeUnleash.resetAll()
+    }
 
     @Test
     fun `trygdeavgiftsperiode med grunnlagListe persisteres og lastes korrekt`() {
@@ -145,6 +153,38 @@ class TrygdeavgiftsperiodeGrunnlagIT(
             grunnlag.skatteforhold.shouldNotBeNull()
             grunnlag.medlemskapsperiode.shouldNotBeNull().hentId() shouldNotBe originalMedlemskapsperiodeId
         }
+    }
+
+    @Test
+    fun `replikerBehandlingsresultat deler periode over årsskiftet per år og lagrer hvert år med eget grunnlag`() {
+        fakeUnleash.enable(ToggleName.MELOSYS_FAKTURERINGSKOMPONENTEN_IKKE_TIDLIGERE_PERIODER)
+        val iÅr = LocalDate.now().year
+        val (original, replika) = lagFagsakMedBehandlinger()
+        val br = lagBehandlingsresultatMedTrygdeavgift(
+            original,
+            periode = LocalDate.of(iÅr - 1, 6, 1)..LocalDate.of(iÅr + 1, 6, 30)
+        )
+        behandlingsresultatRepository.saveAndFlush(br)
+
+        replikerBehandlingsresultatService.replikerBehandlingsresultat(original, replika)
+        entityManager.flush()
+        entityManager.clear()
+
+        val replikaResultat = behandlingsresultatRepository.findById(replika.id).get()
+        val perioder = replikaResultat.trygdeavgiftsperioder.sortedBy { it.periodeFra }
+
+        perioder.map { it.periodeFra to it.periodeTil } shouldBe listOf(
+            LocalDate.of(iÅr, 1, 1) to LocalDate.of(iÅr, 12, 31),
+            LocalDate.of(iÅr + 1, 1, 1) to LocalDate.of(iÅr + 1, 6, 30),
+        )
+        perioder.map { it.id.shouldNotBeNull() }.toSet() shouldHaveSize 2
+        perioder.forEach { periode ->
+            periode.trygdeavgiftsbeløpMd shouldBe Penger(BigDecimal("1500.00"))
+            periode.grunnlagListe.single().trygdeavgiftsperiode.id shouldBe periode.id
+        }
+        perioder.map { it.grunnlagListe.single().id.shouldNotBeNull() }.toSet() shouldHaveSize 2
+        perioder.map { it.grunnlagListe.single().inntektsperiode.id }.toSet().single().shouldNotBeNull()
+        perioder.map { it.grunnlagListe.single().skatteforhold.id }.toSet().single().shouldNotBeNull()
     }
 
     @Test
@@ -313,7 +353,8 @@ class TrygdeavgiftsperiodeGrunnlagIT(
         behandling: Behandling,
         antallGrunnlag: Int = 1,
         begrenset: Boolean = false,
-        beregningsregelOverride: Avgiftsberegningsregel? = null
+        beregningsregelOverride: Avgiftsberegningsregel? = null,
+        periode: ClosedRange<LocalDate> = PERIODE_2025,
     ): Behandlingsresultat {
         val br = Behandlingsresultat().apply {
             this.behandling = behandling
@@ -324,8 +365,8 @@ class TrygdeavgiftsperiodeGrunnlagIT(
         val medlemskapsperiode = Medlemskapsperiode().apply {
             behandlingsresultat = br
             innvilgelsesresultat = InnvilgelsesResultat.INNVILGET
-            fom = LocalDate.of(2025, 1, 1)
-            tom = LocalDate.of(2025, 12, 31)
+            fom = periode.start
+            tom = periode.endInclusive
             medlemskapstype = Medlemskapstyper.FRIVILLIG
             trygdedekning = Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_HELSE_PENSJON
             bestemmelse = Folketrygdloven_kap2_bestemmelser.FTRL_KAP2_2_8_FØRSTE_LEDD_A
@@ -334,13 +375,13 @@ class TrygdeavgiftsperiodeGrunnlagIT(
 
         val defaultBeregningsregel = if (begrenset) Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL else Avgiftsberegningsregel.ORDINÆR
         val tap = Trygdeavgiftsperiode(
-            periodeFra = LocalDate.of(2025, 1, 1),
-            periodeTil = LocalDate.of(2025, 12, 31),
+            periodeFra = periode.start,
+            periodeTil = periode.endInclusive,
             trygdeavgiftsbeløpMd = Penger(BigDecimal("1500.00")),
             trygdesats = if (begrenset) null else BigDecimal("6.80"),
             grunnlagMedlemskapsperiode = medlemskapsperiode,
-            grunnlagInntekstperiode = lagInntektsperiode(1),
-            grunnlagSkatteforholdTilNorge = lagSkatteforhold(),
+            grunnlagInntekstperiode = lagInntektsperiode(1, periode),
+            grunnlagSkatteforholdTilNorge = lagSkatteforhold(periode),
             beregningsregel = beregningsregelOverride ?: defaultBeregningsregel,
         )
 
@@ -349,8 +390,8 @@ class TrygdeavgiftsperiodeGrunnlagIT(
             val grunnlag = TrygdeavgiftsperiodeGrunnlag(
                 trygdeavgiftsperiode = tap,
                 medlemskapsperiode = medlemskapsperiode,
-                inntektsperiode = if (i == 1) tap.grunnlagInntekstperiode!! else lagInntektsperiode(i),
-                skatteforhold = if (i == 1) tap.grunnlagSkatteforholdTilNorge!! else lagSkatteforhold(),
+                inntektsperiode = if (i == 1) tap.grunnlagInntekstperiode!! else lagInntektsperiode(i, periode),
+                skatteforhold = if (i == 1) tap.grunnlagSkatteforholdTilNorge!! else lagSkatteforhold(periode),
             )
             tap.leggTilGrunnlag(grunnlag)
         }
@@ -360,17 +401,17 @@ class TrygdeavgiftsperiodeGrunnlagIT(
         return br
     }
 
-    private fun lagInntektsperiode(nr: Int) = Inntektsperiode().apply {
-        fomDato = LocalDate.of(2025, 1, 1)
-        tomDato = LocalDate.of(2025, 12, 31)
+    private fun lagInntektsperiode(nr: Int, periode: ClosedRange<LocalDate> = PERIODE_2025) = Inntektsperiode().apply {
+        fomDato = periode.start
+        tomDato = periode.endInclusive
         type = Inntektskildetype.INNTEKT_FRA_UTLANDET
         avgiftspliktigMndInntekt = Penger(BigDecimal("${15000 + nr * 5000}.00"))
         isArbeidsgiversavgiftBetalesTilSkatt = false
     }
 
-    private fun lagSkatteforhold() = SkatteforholdTilNorge().apply {
-        fomDato = LocalDate.of(2025, 1, 1)
-        tomDato = LocalDate.of(2025, 12, 31)
+    private fun lagSkatteforhold(periode: ClosedRange<LocalDate> = PERIODE_2025) = SkatteforholdTilNorge().apply {
+        fomDato = periode.start
+        tomDato = periode.endInclusive
         skatteplikttype = Skatteplikttype.IKKE_SKATTEPLIKTIG
     }
 
@@ -378,5 +419,9 @@ class TrygdeavgiftsperiodeGrunnlagIT(
         registrertDato = Instant.now()
         endretDato = Instant.now()
         endretAv = "test"
+    }
+
+    companion object {
+        private val PERIODE_2025 = LocalDate.of(2025, 1, 1)..LocalDate.of(2025, 12, 31)
     }
 }

@@ -239,29 +239,33 @@ class ReplikerBehandlingsresultatService(
         val avgiftspliktigePerioderReplika = behandlingsresultatReplika.finnAvgiftspliktigPerioder()
 
         trygdeavgiftsperioderTilReplikering.forEach { trygdeavgiftsperiodeOriginal ->
-            val trygdeavgiftsperiodeReplika = trygdeavgiftsperiodeOriginal.copyEntity(
-                id = trygdeavgiftsperiodeOriginal.id,
-                grunnlagInntekstperiode = inntektMap[trygdeavgiftsperiodeOriginal.grunnlagInntekstperiode?.id],
-                grunnlagSkatteforholdTilNorge = skatteforholdMap[trygdeavgiftsperiodeOriginal.grunnlagSkatteforholdTilNorge?.id]
-                    ?: throw IllegalStateException("SkatteforholdTilNorge ikke funnet"),
-                grunnlagMedlemskapsperiode = null,
-                grunnlagLovvalgsPeriode = null,
-                grunnlagHelseutgiftDekkesPeriode = null
-            )
-
             val originalGrunnlagId = trygdeavgiftsperiodeOriginal.hentGrunnlagAvgiftsperiode().hentId()
             val grunnlag = avgiftspliktigePerioderReplika
                 .find { it.hentId() == originalGrunnlagId }
                 ?: error("Grunnlagsperiode med id $originalGrunnlagId ikke funnet")
 
-            trygdeavgiftsperiodeReplika.addGrunnlag(grunnlag)
-            grunnlag.addTrygdeavgiftsperiode(trygdeavgiftsperiodeReplika)
+            delPåÅrForReplikering(trygdeavgiftsperiodeOriginal).forEach { årsperiode ->
+                val trygdeavgiftsperiodeReplika = trygdeavgiftsperiodeOriginal.copyEntity(
+                    id = null,
+                    periodeFra = årsperiode.start,
+                    periodeTil = årsperiode.endInclusive,
+                    grunnlagInntekstperiode = inntektMap[trygdeavgiftsperiodeOriginal.grunnlagInntekstperiode?.id],
+                    grunnlagSkatteforholdTilNorge = skatteforholdMap[trygdeavgiftsperiodeOriginal.grunnlagSkatteforholdTilNorge?.id]
+                        ?: throw IllegalStateException("SkatteforholdTilNorge ikke funnet"),
+                    grunnlagMedlemskapsperiode = null,
+                    grunnlagLovvalgsPeriode = null,
+                    grunnlagHelseutgiftDekkesPeriode = null
+                )
 
-            deepCopyGrunnlagListe(
-                trygdeavgiftsperiodeOriginal, trygdeavgiftsperiodeReplika,
-                inntektMap, skatteforholdMap,
-                avgiftspliktigePerioderReplika
-            )
+                trygdeavgiftsperiodeReplika.addGrunnlag(grunnlag)
+                grunnlag.addTrygdeavgiftsperiode(trygdeavgiftsperiodeReplika)
+
+                deepCopyGrunnlagListe(
+                    trygdeavgiftsperiodeOriginal, trygdeavgiftsperiodeReplika,
+                    inntektMap, skatteforholdMap,
+                    avgiftspliktigePerioderReplika
+                )
+            }
         }
 
         behandlingsresultatReplika.trygdeavgiftsperioder.forEach { trygdeavgiftsperiodeReplika ->
@@ -309,21 +313,25 @@ class ReplikerBehandlingsresultatService(
             val replikaHelseutgiftPeriode = origTilReplikaHelseutgiftMap[origHelseutgiftPeriodeId]
                 ?: throw IllegalStateException("Helseutgift dekkes periode ikke funnet for original id $origHelseutgiftPeriodeId")
 
-            val trygdeavgiftsperiodeReplika = trygdeavgiftsperiodeOriginal.copyEntity(
-                id = trygdeavgiftsperiodeOriginal.id,
-                grunnlagHelseutgiftDekkesPeriode = replikaHelseutgiftPeriode,
-                grunnlagInntekstperiode = inntektMap[trygdeavgiftsperiodeOriginal.grunnlagInntekstperiode?.id],
-                grunnlagSkatteforholdTilNorge = skatteforholdMap[trygdeavgiftsperiodeOriginal.grunnlagSkatteforholdTilNorge?.id]
-                    ?: throw IllegalStateException("SkatteforholdTilNorge ikke funnet"),
-            )
+            delPåÅrForReplikering(trygdeavgiftsperiodeOriginal).forEach { årsperiode ->
+                val trygdeavgiftsperiodeReplika = trygdeavgiftsperiodeOriginal.copyEntity(
+                    id = null,
+                    periodeFra = årsperiode.start,
+                    periodeTil = årsperiode.endInclusive,
+                    grunnlagHelseutgiftDekkesPeriode = replikaHelseutgiftPeriode,
+                    grunnlagInntekstperiode = inntektMap[trygdeavgiftsperiodeOriginal.grunnlagInntekstperiode?.id],
+                    grunnlagSkatteforholdTilNorge = skatteforholdMap[trygdeavgiftsperiodeOriginal.grunnlagSkatteforholdTilNorge?.id]
+                        ?: throw IllegalStateException("SkatteforholdTilNorge ikke funnet"),
+                )
 
-            replikaHelseutgiftPeriode.trygdeavgiftsperioder.add(trygdeavgiftsperiodeReplika)
+                replikaHelseutgiftPeriode.trygdeavgiftsperioder.add(trygdeavgiftsperiodeReplika)
 
-            deepCopyGrunnlagListe(
-                trygdeavgiftsperiodeOriginal, trygdeavgiftsperiodeReplika,
-                inntektMap, skatteforholdMap,
-                helseutgiftDekkesPeriodeReplika = replikaHelseutgiftPeriode
-            )
+                deepCopyGrunnlagListe(
+                    trygdeavgiftsperiodeOriginal, trygdeavgiftsperiodeReplika,
+                    inntektMap, skatteforholdMap,
+                    helseutgiftDekkesPeriodeReplika = replikaHelseutgiftPeriode
+                )
+            }
         }
 
         behandlingsresultatReplika.helseutgiftDekkesPerioder.flatMap { it.trygdeavgiftsperioder }.forEach { trygdeavgiftsperiodeReplika ->
@@ -346,9 +354,6 @@ class ReplikerBehandlingsresultatService(
         return unleash.isEnabled(ToggleName.MELOSYS_FAKTURERINGSKOMPONENTEN_IKKE_TIDLIGERE_PERIODER)
     }
 
-    /**
-     * Filtrerer og avkorter trygdeavgiftsperioder basert på årfiltrering-toggle
-     */
     private fun deepCopyGrunnlagListe(
         original: Trygdeavgiftsperiode,
         replika: Trygdeavgiftsperiode,
@@ -377,15 +382,12 @@ class ReplikerBehandlingsresultatService(
         }
     }
 
+    /**
+     * Når årfiltrering-togglen er på, replikeres ikke trygdeavgiftsperioder som slutter før inneværende år.
+     */
     internal fun filtrerTrygdeavgiftsperioder(trygdeavgiftsperioder: Collection<Trygdeavgiftsperiode>): List<Trygdeavgiftsperiode> {
         return if (skalBrukeNyÅrfiltrering()) {
             val inneværendeÅr = LocalDate.now().year
-
-            trygdeavgiftsperioder.forEach {
-                if (it.periodeFra.year != it.periodeTil.year) {
-                    throw IllegalStateException("Trygdeavgiftsperiode ${it.id} går over flere år (${it.periodeFra} - ${it.periodeTil})")
-                }
-            }
 
             trygdeavgiftsperioder.filter { trygdeavgiftsperiode ->
                 // Kun perioder som overlapper med inneværende år og fremover
@@ -394,6 +396,24 @@ class ReplikerBehandlingsresultatService(
 
         } else {
             trygdeavgiftsperioder.toList()
+        }
+    }
+
+    /**
+     * Trygdeavgiftsperioder vedtatt før årsdelingen kan gå over et årsskifte. Når årfiltrering-togglen er på,
+     * deles de per kalenderår og år før inneværende år replikeres ikke, siden de gjøres opp i årsavregningen.
+     */
+    private fun delPåÅrForReplikering(trygdeavgiftsperiode: Trygdeavgiftsperiode): List<ClosedRange<LocalDate>> {
+        val fom = trygdeavgiftsperiode.periodeFra
+        val tom = trygdeavgiftsperiode.periodeTil
+        if (!skalBrukeNyÅrfiltrering()) return listOf(fom..tom)
+
+        val førsteÅr = maxOf(fom.year, LocalDate.now().year)
+        return (førsteÅr..tom.year).map { år ->
+            val førsteDagIÅret = LocalDate.of(år, 1, 1)
+            val sisteDagIÅret = LocalDate.of(år, 12, 31)
+            // Den delen av perioden som faller innenfor dette kalenderåret
+            maxOf(fom, førsteDagIÅret)..minOf(tom, sisteDagIÅret)
         }
     }
 
