@@ -18,6 +18,7 @@ permissions:
   contents: read
   packages: read
   id-token: write
+  actions: read
 
 concurrency:
   group: rebygg-og-deploy
@@ -35,6 +36,8 @@ jobs:
         nais/vars-q2.json
         nais/vars-q1.json
       prod-cluster: prod-fss
+      dev-deploy-workflow: deploy-dev.yaml
+      prod-deploy-workflow: deploy-prod.yaml
       # Planlagt kjøring har ingen inputs, og skal deploye til prod.
       prod: ${{ github.event_name == 'schedule' || inputs.prod }}
     secrets:
