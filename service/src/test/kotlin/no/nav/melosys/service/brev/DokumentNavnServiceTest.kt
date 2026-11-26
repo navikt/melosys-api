@@ -1,11 +1,13 @@
 package no.nav.melosys.service.brev
 
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
 import no.nav.melosys.domain.Behandling
 import no.nav.melosys.domain.Lovvalgsperiode
+import no.nav.melosys.domain.brev.FritekstbrevBrevbestilling
 import no.nav.melosys.domain.brev.Mottaker
 import no.nav.melosys.domain.forTest
 import no.nav.melosys.domain.kodeverk.LovvalgBestemmelse
@@ -13,10 +15,12 @@ import no.nav.melosys.domain.kodeverk.Mottakerroller
 import no.nav.melosys.domain.kodeverk.Mottakerroller.*
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingstyper.FØRSTEGANG
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingstyper.NY_VURDERING
+import no.nav.melosys.domain.kodeverk.brev.Produserbaredokumenter.GENERELT_FRITEKSTBREV_BRUKER
 import no.nav.melosys.domain.kodeverk.brev.Produserbaredokumenter.INNVILGELSE_FOLKETRYGDLOVEN
 import no.nav.melosys.domain.kodeverk.brev.Produserbaredokumenter.TRYGDEAVTALE_GB
 import no.nav.melosys.domain.kodeverk.lovvalgsbestemmelser.trygdeavtale.Lovvalgsbestemmelser_trygdeavtale_gb.UK_ART6_1
 import no.nav.melosys.domain.kodeverk.lovvalgsbestemmelser.trygdeavtale.Lovvalgsbestemmelser_trygdeavtale_gb.UK_ART8_2
+import no.nav.melosys.exception.FunksjonellException
 import no.nav.melosys.service.LovvalgsperiodeService
 import no.nav.melosys.service.dokument.BrevmottakerService
 import no.nav.melosys.service.dokument.DokgenService
@@ -29,6 +33,8 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.NullAndEmptySource
+import org.junit.jupiter.params.provider.ValueSource
 
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -147,6 +153,42 @@ class DokumentNavnServiceTest {
 
         dokumentNavn shouldBe forventetTittel
     }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = [" "])
+    fun `utledTittel fritekstbrev uten dokumentTittel skal bruke fritekstTittel`(dokumentTittel: String?) {
+        val brevbestilling = FritekstbrevBrevbestilling.Builder()
+            .medDokumentTittel(dokumentTittel)
+            .medFritekstTittel("Orientering om vår beslutning")
+            .build()
+
+
+        val tittel = utledTittelFritekstbrev(brevbestilling)
+
+
+        tittel shouldBe "Orientering om vår beslutning"
+    }
+
+    @Test
+    fun `utledTittel fritekstbrev uten dokumentTittel og fritekstTittel skal kaste feil`() {
+        val brevbestilling = FritekstbrevBrevbestilling.Builder()
+            .medBehandlingId(1L)
+            .medDokumentTittel("")
+            .medFritekstTittel(" ")
+            .build()
+
+
+        shouldThrow<FunksjonellException> { utledTittelFritekstbrev(brevbestilling) }
+            .message shouldBe "Tittel til fritekstbrev mangler, behandlingId:1"
+    }
+
+    private fun utledTittelFritekstbrev(brevbestilling: FritekstbrevBrevbestilling) = dokumentNavnService.utledTittel(
+        behandling = lagBehandling(),
+        produserbartdokument = GENERELT_FRITEKSTBREV_BRUKER,
+        dokumentproduksjonsInfo = dokumentproduksjonsInfoMapper.hentDokumentproduksjonsInfo(GENERELT_FRITEKSTBREV_BRUKER),
+        brevbestilling = brevbestilling,
+    )
 
     private fun lagBehandling(): Behandling = Behandling.forTest {
         id = 1L
