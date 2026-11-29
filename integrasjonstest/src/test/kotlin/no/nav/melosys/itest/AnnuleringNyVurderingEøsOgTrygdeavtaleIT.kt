@@ -59,7 +59,7 @@ class AnnuleringNyVurderingEøsOgTrygdeavtaleIT(
             type = sakstype
             tema = Sakstemaer.MEDLEMSKAP_LOVVALG
             status = Saksstatuser.OPPRETTET
-            medBruker { aktørId = "1111111111111" }
+            medBruker { aktørId = "1010101010101" }
         }.also {
             fagsakRepository.save(it)
         }

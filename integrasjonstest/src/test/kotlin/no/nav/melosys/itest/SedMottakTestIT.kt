@@ -765,7 +765,7 @@ class SedMottakTestIT(
                 "journalpostId": "$journalpostId",
                 "dokumentId": null,
                 "gsakSaksnummer": null,
-                "aktoerId": "1111111111111",
+                "aktoerId": "1010101010101",
                 "statsborgerskap": [
                     {
                         "landkode": "NL"

@@ -12,7 +12,7 @@ class EessiMeldingTestDataFactory(
     @Autowired private val joarkFasade: JoarkFasade,
 ) {
     fun melosysEessiMelding(block: MelosysEessiMelding.() -> Unit): MelosysEessiMelding = MelosysEessiMelding().apply {
-        aktoerId = "1111111111111"
+        aktoerId = "1010101010101"
         anmodningUnntak = null
         arbeidssteder = emptyList()
         arbeidsland = emptyList()
