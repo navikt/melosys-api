@@ -50,7 +50,7 @@ jobs:
         env:
           TOKEN: ${{ steps.app-token.outputs.token }}
           BLACKOUT_PERIODS: 'Sat,Sun,Dec 24-Jan 2'
-          SEMVER_FILTER: 'patch,minor'
+          SEMVER_FILTER: 'patch,minor,major'
         run: |
           cp ../.github/scripts/dependabot-enqueue.mjs .
           node dependabot-enqueue.mjs
