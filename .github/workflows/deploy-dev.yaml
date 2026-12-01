@@ -51,7 +51,7 @@ jobs:
         run: ./mvnw clean package --threads=8 -B -e -U --settings .github/settings.xml
       - name: Build and publish Docker images (multi-arch)
         id: docker-push
-        uses: nais/docker-build-push@v0
+        uses: nais/docker-build-push@v1
         with:
           team: teammelosys
           tag: |

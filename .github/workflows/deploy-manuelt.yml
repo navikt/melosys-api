@@ -74,7 +74,7 @@ jobs:
       - name: Build and test
         run: ./mvnw clean verify --threads=8 ${{github.event.inputs.environment != 'prod' && '-DskipTests' || ''}} -B -e -U --settings .github/settings.xml
       - name: Build and publish Docker image
-        uses: nais/docker-build-push@v0
+        uses: nais/docker-build-push@v1
         with:
           team: teammelosys
           tag: |
