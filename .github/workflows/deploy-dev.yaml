@@ -37,7 +37,7 @@ jobs:
             ${{ runner.os }}-maven-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}-
             ${{ runner.os }}-maven-
       - name: Set up JDK 21
-        uses: actions/setup-java@v6.2.0
+        uses: actions/setup-java@v6.3.0
         with:
           java-version: '21'
           distribution: 'temurin'
@@ -195,7 +195,7 @@ jobs:
             run: echo "COMMIT_MSG=$(git log --format=%s -n 1)" >> $GITHUB_ENV
         -   name: Get Melosys CI token
             id: app-token
-            uses: actions/create-github-app-token@v3.3.0
+            uses: actions/create-github-app-token@v3.4.0
             with:
                 client-id: ${{ vars.MELOSYS_CI_CLIENT_ID }}
                 private-key: ${{ secrets.MELOSYS_CI_PRIVATE_KEY }}
