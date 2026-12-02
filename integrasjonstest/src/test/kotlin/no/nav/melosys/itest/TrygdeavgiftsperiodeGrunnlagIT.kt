@@ -92,6 +92,29 @@ class TrygdeavgiftsperiodeGrunnlagIT(
     }
 
     @Test
+    fun `beregningsdetaljer persisteres, lastes og replikeres`() {
+        val (original, replika) = lagFagsakMedBehandlinger()
+        val beregningsdetaljer = Beregningsdetaljer(
+            satser = listOf(
+                Beregningsdetaljer.Sats(BigDecimal("6.8"), Avgiftsdel.HELSE, Beregningsdetaljer.Grunnlag("HELSE_UTEN_SYKEPENGER", Beregningsdetaljer.Periode(LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31)), Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE, Skatteplikttype.IKKE_SKATTEPLIKTIG, true)),
+                Beregningsdetaljer.Sats(BigDecimal("19.4"), Avgiftsdel.PENSJON, Beregningsdetaljer.Grunnlag("PENSJON_UTEN_YRKESSKADETRYGD", Beregningsdetaljer.Periode(LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31)), Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE, Skatteplikttype.IKKE_SKATTEPLIKTIG, true)),
+            )
+        )
+        val br = lagBehandlingsresultatMedTrygdeavgift(original, beregningsdetaljer = beregningsdetaljer)
+        behandlingsresultatRepository.saveAndFlush(br)
+        entityManager.clear()
+
+        behandlingsresultatRepository.findById(original.id).get()
+            .trygdeavgiftsperioder.single().beregningsdetaljer shouldBe beregningsdetaljer
+
+        replikerBehandlingsresultatService.replikerBehandlingsresultat(original, replika)
+        entityManager.clear()
+
+        behandlingsresultatRepository.findById(replika.id).get()
+            .trygdeavgiftsperioder.single().beregningsdetaljer shouldBe beregningsdetaljer
+    }
+
+    @Test
     fun `trygdeavgiftsperiode med MINSTEBELØP persisteres korrekt`() {
         val (original, _) = lagFagsakMedBehandlinger()
         val br = lagBehandlingsresultatMedTrygdeavgift(
@@ -355,6 +378,7 @@ class TrygdeavgiftsperiodeGrunnlagIT(
         begrenset: Boolean = false,
         beregningsregelOverride: Avgiftsberegningsregel? = null,
         periode: ClosedRange<LocalDate> = PERIODE_2025,
+        beregningsdetaljer: Beregningsdetaljer? = null,
     ): Behandlingsresultat {
         val br = Behandlingsresultat().apply {
             this.behandling = behandling
@@ -383,6 +407,7 @@ class TrygdeavgiftsperiodeGrunnlagIT(
             grunnlagInntekstperiode = lagInntektsperiode(1, periode),
             grunnlagSkatteforholdTilNorge = lagSkatteforhold(periode),
             beregningsregel = beregningsregelOverride ?: defaultBeregningsregel,
+            beregningsdetaljer = beregningsdetaljer,
         )
 
         // Legg til N grunnlag i grunnlagListe

@@ -209,6 +209,82 @@ internal class TrygdeavgiftsberegningServiceTest {
             }
 
             @Test
+            fun `satsene per dekning og inntektskilde lagres som beregningsdetaljer`() {
+                val behandlingsresultat = defaultBehandlingsresultat {
+                    medlemskapsperiode {
+                        id = 1L
+                        fom = FOM
+                        tom = TOM
+                        trygdedekning = Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_HELSE_PENSJON
+                        innvilgelsesresultat = InnvilgelsesResultat.INNVILGET
+                        medlemskapstype = Medlemskapstyper.FRIVILLIG
+                        bestemmelse = Folketrygdloven_kap2_bestemmelser.FTRL_KAP2_2_8
+                    }
+                }
+                val grunnlag = TrygdeavgiftsgrunnlagDto(
+                    idToUUid(behandlingsresultat.finnAvgiftspliktigPerioder().first().hentId()), SKATTEFORHOLD_UUID, INNTEKT_UUID
+                )
+                val response = TrygdeavgiftsberegningResponse(
+                    TrygdeavgiftsperiodeDto(DatoPeriodeDto(FOM, TOM), null, PengerDto(BigDecimal.valueOf(2191), NOK)),
+                    grunnlag,
+                    grunnlagListe = listOf(grunnlag),
+                    beregningsregel = Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL,
+                    avgiftsdel = "PENSJON",
+                    satser = listOf(
+                        SatsDto(BigDecimal("19.4"), Avgiftsdel.PENSJON, SatsgrunnlagDto("PENSJON_UTEN_YRKESSKADETRYGD", DatoPeriodeDto(FOM, TOM), Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE, Skatteplikttype.IKKE_SKATTEPLIKTIG, true)),
+                        SatsDto(BigDecimal("0.0"), Avgiftsdel.PENSJON, SatsgrunnlagDto("TILLEGG_YRKESSKADETRYGD", DatoPeriodeDto(FOM, TOM), Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE, Skatteplikttype.IKKE_SKATTEPLIKTIG, true)),
+                    ),
+                )
+
+                val trygdeavgiftsperiode = trygdeavgiftsberegningService.lagTrygdeavgiftsperiode(
+                    response,
+                    listOf(SKATTEFORHOLD_UUID to skatteforhold { skatteplikttype = Skatteplikttype.IKKE_SKATTEPLIKTIG }),
+                    listOf(INNTEKT_UUID to inntekt { type = Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE }),
+                    behandlingsresultat,
+                )
+
+                trygdeavgiftsperiode.trygdesats.shouldBeNull()
+                trygdeavgiftsperiode.beregningsdetaljer shouldBe Beregningsdetaljer(
+                    satser = listOf(
+                        Beregningsdetaljer.Sats(BigDecimal("19.4"), Avgiftsdel.PENSJON, Beregningsdetaljer.Grunnlag("PENSJON_UTEN_YRKESSKADETRYGD", Beregningsdetaljer.Periode(FOM, TOM), Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE, Skatteplikttype.IKKE_SKATTEPLIKTIG, true)),
+                        Beregningsdetaljer.Sats(BigDecimal("0.0"), Avgiftsdel.PENSJON, Beregningsdetaljer.Grunnlag("TILLEGG_YRKESSKADETRYGD", Beregningsdetaljer.Periode(FOM, TOM), Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE, Skatteplikttype.IKKE_SKATTEPLIKTIG, true)),
+                    )
+                )
+            }
+
+            @Test
+            fun `respons uten satser per dekning gir ingen beregningsdetaljer`() {
+                val behandlingsresultat = defaultBehandlingsresultat {
+                    medlemskapsperiode {
+                        id = 1L
+                        fom = FOM
+                        tom = TOM
+                        trygdedekning = Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_HELSE_PENSJON
+                        innvilgelsesresultat = InnvilgelsesResultat.INNVILGET
+                        medlemskapstype = Medlemskapstyper.FRIVILLIG
+                        bestemmelse = Folketrygdloven_kap2_bestemmelser.FTRL_KAP2_2_8
+                    }
+                }
+                val grunnlag = TrygdeavgiftsgrunnlagDto(
+                    idToUUid(behandlingsresultat.finnAvgiftspliktigPerioder().first().hentId()), SKATTEFORHOLD_UUID, INNTEKT_UUID
+                )
+
+                val trygdeavgiftsperiode = trygdeavgiftsberegningService.lagTrygdeavgiftsperiode(
+                    TrygdeavgiftsberegningResponse(
+                        TrygdeavgiftsperiodeDto(DatoPeriodeDto(FOM, TOM), BigDecimal("26.2"), PengerDto(BigDecimal.valueOf(2620), NOK)),
+                        grunnlag,
+                        grunnlagListe = listOf(grunnlag),
+                        beregningsregel = Avgiftsberegningsregel.ORDINÆR,
+                    ),
+                    listOf(SKATTEFORHOLD_UUID to skatteforhold { skatteplikttype = Skatteplikttype.IKKE_SKATTEPLIKTIG }),
+                    listOf(INNTEKT_UUID to inntekt { type = Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE }),
+                    behandlingsresultat,
+                )
+
+                trygdeavgiftsperiode.beregningsdetaljer.shouldBeNull()
+            }
+
+            @Test
             fun `beregningsforklaring fra responsen skal samles distinkt på PUT-resultatet`() {
                 val notSoRandomUuid = UUID.randomUUID()
                 mockkStatic(UUID::class)
@@ -2705,6 +2781,7 @@ internal class TrygdeavgiftsberegningServiceTest {
         private const val FULLMEKTIG_ORG_NAVN: String = "Aksjeselskap AS"
         private const val BRUKER_NAVN: String = "Bruker Etternavn"
         private val FØDSELSDATO: LocalDate = LocalDate.of(2020, 1, 1)
-
+        private val SKATTEFORHOLD_UUID: UUID = UUID.fromString("00000000-0000-0000-0000-000000000001")
+        private val INNTEKT_UUID: UUID = UUID.fromString("00000000-0000-0000-0000-000000000002")
     }
 }
