@@ -1,0 +1,21 @@
+name: fnr-guard
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  fnr-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: navikt/fnr-guard@614292a675257b039a29a02d0ba92df0d6dc4aa1 # v1.1.0
