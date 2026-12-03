@@ -9,20 +9,8 @@ data class TrygdeavgiftsgrunnlagDto(
 ) {
 
     constructor(trygdeavgiftsperioder: Set<Trygdeavgiftsperiode>) : this(
-        trygdeavgiftsperioder.flatMap { periode ->
-            if (periode.grunnlagListe.isNotEmpty()) {
-                periode.grunnlagListe.map { SkatteforholdTilNorgeDto(it.skatteforhold) }
-            } else {
-                listOfNotNull(periode.grunnlagSkatteforholdTilNorge?.let { SkatteforholdTilNorgeDto(it) })
-            }
-        }.distinct(),
-        trygdeavgiftsperioder.flatMap { periode ->
-            if (periode.grunnlagListe.isNotEmpty()) {
-                periode.grunnlagListe.map { InntektskildeDto(it.inntektsperiode) }
-            } else {
-                listOfNotNull(periode.grunnlagInntekstperiode?.let { InntektskildeDto(it) })
-            }
-        }.distinct()
+        trygdeavgiftsperioder.flatMap { it.alleSkatteforhold() }.map { SkatteforholdTilNorgeDto(it) }.distinct(),
+        trygdeavgiftsperioder.flatMap { it.alleInntektsperioder() }.map { InntektskildeDto(it) }.distinct()
     )
 
     constructor(grunnlagModel: TrygdeavgiftsgrunnlagModel) : this(

@@ -81,6 +81,7 @@ internal class InnvilgelseFtrlYrkesaktivMapperTest {
             trygdeavgiftMottakerService,
             trygdeavgiftsberegningService,
             minstebeløpService,
+            TrygdeavgiftsgrunnlagVedleggMapper(unleash),
             unleash
         )
     }

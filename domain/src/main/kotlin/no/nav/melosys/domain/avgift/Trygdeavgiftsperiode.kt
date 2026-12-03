@@ -31,6 +31,7 @@ class Trygdeavgiftsperiode(
     @Column(name = "trygdesats")
     val trygdesats: BigDecimal?,
 
+    // Peker bare på det siste grunnlaget når inntekter er slått sammen. Bruk alleInntektsperioder().
     @ManyToOne(cascade = [CascadeType.PERSIST, CascadeType.MERGE])
     @JoinColumn(name = "inntektsperiode_id")
     val grunnlagInntekstperiode: Inntektsperiode? = null,
@@ -47,6 +48,7 @@ class Trygdeavgiftsperiode(
     @JoinColumn(name = "lovvalg_periode_id")
     var grunnlagLovvalgsPeriode: Lovvalgsperiode? = null,
 
+    // Peker bare på det siste grunnlaget når inntekter er slått sammen. Bruk alleSkatteforhold().
     @ManyToOne(cascade = [CascadeType.PERSIST, CascadeType.MERGE])
     @JoinColumn(name = "skatteforhold_id")
     val grunnlagSkatteforholdTilNorge: SkatteforholdTilNorge? = null,
@@ -79,6 +81,12 @@ class Trygdeavgiftsperiode(
 
     fun hentGrunnlagSkatteforholdTilNorge(): SkatteforholdTilNorge =
         grunnlagSkatteforholdTilNorge ?: error("grunnlagSkatteforholdTilNorge er påkrevd for Trygdeavgiftsperiode")
+
+    fun alleInntektsperioder(): List<Inntektsperiode> =
+        grunnlagListe.map { it.inntektsperiode }.ifEmpty { listOfNotNull(grunnlagInntekstperiode) }
+
+    fun alleSkatteforhold(): List<SkatteforholdTilNorge> =
+        grunnlagListe.map { it.skatteforhold }.ifEmpty { listOfNotNull(grunnlagSkatteforholdTilNorge) }
 
     /** Samme inntekt kan gi flere grunnlag fordi beregningen periodiserer på skatteforhold og årsskifte. */
     val harSammenslåtteInntektskilder: Boolean

@@ -13,7 +13,6 @@ import no.nav.melosys.integrasjon.skattehendelser.SkattehendelserClient
 import no.nav.melosys.service.avgift.aarsavregning.SkalBetalesTilNavGrunn
 import no.nav.melosys.service.avgift.aarsavregning.SkattepliktigAarsavregningOpprettelseService
 import no.nav.melosys.service.avgift.aarsavregning.ikkeskattepliktig.ÅrsavregningIkkeSkattepliktigeFinner
-import no.nav.melosys.service.avgift.alleSkatteforhold
 import no.nav.melosys.service.behandling.BehandlingsresultatService
 import no.nav.melosys.service.persondata.PersondataService
 import no.nav.melosys.service.sak.FagsakService

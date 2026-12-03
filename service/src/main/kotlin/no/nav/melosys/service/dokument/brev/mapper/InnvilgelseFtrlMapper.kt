@@ -38,6 +38,7 @@ class InnvilgelseFtrlMapper(
     private val trygdeavgiftMottakerService: TrygdeavgiftMottakerService,
     private val trygdeavgiftsberegningService: TrygdeavgiftsberegningService,
     private val minstebeløpService: MinstebeløpService,
+    private val trygdeavgiftsgrunnlagVedleggMapper: TrygdeavgiftsgrunnlagVedleggMapper,
     private val unleash: Unleash
 ) {
 
@@ -55,6 +56,7 @@ class InnvilgelseFtrlMapper(
         val ukjentSluttdatoMedlemskapsperiode = hentUkjentSluttdatoMedlemskapsperiodeAvklartFakta(behandlingsresultat.hentBehandling().id)
         val bestemmelse = behandlingsresultat.medlemskapsperioder.filter { it.erInnvilget() }.sortedBy { it.fom }.first().hentBestemmelse()
         val minstebelop = minstebeløpService.finnMinstebeløp(behandlingsresultat.trygdeavgiftsperioder)
+        val trygdeavgiftMottaker = utledTrygdeavgiftsmottaker(behandlingsresultat)
         return InnvilgelseFtrlPensjonistFrivillig(
             brevbestilling = brevbestilling,
             behandlingstype = behandlingsresultat.hentBehandling().type,
@@ -69,7 +71,7 @@ class InnvilgelseFtrlMapper(
                 Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_B_PENSJON,
             ).contains(trygdedekning) && avslåttMedlemskapsIPensjonsdel,
             avslåttMedlemskapsperiodeFørMottaksdatoHelsedel = avslåttMedlemskapsperiodeFørMottaksdatoHelsedel,
-            trygdeavgiftMottaker = utledTrygdeavgiftsmottaker(behandlingsresultat),
+            trygdeavgiftMottaker = trygdeavgiftMottaker,
             fullmektigTrygdeavgift = finnFullmektigTrygdeavgift(behandlingsresultat.hentBehandling()),
             begrunnelse = hentBegrunnelse(behandlingsresultat.vilkaarsresultater),
             begrunnelseAnnenGrunnFritekst = hentSaerligBegrunnelseFritekst(behandlingsresultat.vilkaarsresultater),
@@ -86,7 +88,8 @@ class InnvilgelseFtrlMapper(
             minstebelopVerdi = minstebelop?.beloep,
             minstebelopAar = minstebelop?.aar,
             harMinstebelopPeriode = behandlingsresultat.trygdeavgiftsperioder.harPeriodeMedBeregningsregel(Avgiftsberegningsregel.MINSTEBELØP),
-            har25ProsentRegelPeriode = behandlingsresultat.trygdeavgiftsperioder.harPeriodeMedBeregningsregel(Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL)
+            har25ProsentRegelPeriode = behandlingsresultat.trygdeavgiftsperioder.harPeriodeMedBeregningsregel(Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL),
+            trygdeavgiftsgrunnlag = mapTrygdeavgiftsgrunnlag(behandlingsresultat, trygdeavgiftMottaker),
         )
     }
 
@@ -97,6 +100,7 @@ class InnvilgelseFtrlMapper(
         val medlemskapsperiode = behandlingsresultat.medlemskapsperioder.single()
         val ukjentSluttdatoMedlemskapsperiode = hentUkjentSluttdatoMedlemskapsperiodeAvklartFakta(behandlingsresultat.hentBehandling().id)
         val minstebelop = minstebeløpService.finnMinstebeløp(behandlingsresultat.trygdeavgiftsperioder)
+        val trygdeavgiftMottaker = utledTrygdeavgiftsmottaker(behandlingsresultat)
 
         return InnvilgelsePensjonistPliktigFtrl(
             brevbestilling = brevbestilling,
@@ -104,7 +108,7 @@ class InnvilgelseFtrlMapper(
             avgiftsperioder = mapAvgiftsperioderPensjonist(behandlingsresultat),
             medlemskapsperiode = mapMedlemskapsPerioder(behandlingsresultat).single(),
             bestemmelse = medlemskapsperiode.hentBestemmelse(),
-            trygdeavgiftMottaker = utledTrygdeavgiftsmottaker(behandlingsresultat),
+            trygdeavgiftMottaker = trygdeavgiftMottaker,
             fullmektigTrygdeavgift = finnFullmektigTrygdeavgift(behandling),
             begrunnelse = hentBegrunnelse(behandlingsresultat.vilkaarsresultater),
             begrunnelseAnnenGrunnFritekst = hentSaerligBegrunnelseFritekst(behandlingsresultat.vilkaarsresultater),
@@ -123,9 +127,13 @@ class InnvilgelseFtrlMapper(
             minstebelopVerdi = minstebelop?.beloep,
             minstebelopAar = minstebelop?.aar,
             harMinstebelopPeriode = behandlingsresultat.trygdeavgiftsperioder.harPeriodeMedBeregningsregel(Avgiftsberegningsregel.MINSTEBELØP),
-            har25ProsentRegelPeriode = behandlingsresultat.trygdeavgiftsperioder.harPeriodeMedBeregningsregel(Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL)
+            har25ProsentRegelPeriode = behandlingsresultat.trygdeavgiftsperioder.harPeriodeMedBeregningsregel(Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL),
+            trygdeavgiftsgrunnlag = mapTrygdeavgiftsgrunnlag(behandlingsresultat, trygdeavgiftMottaker),
         )
     }
+
+    private fun mapTrygdeavgiftsgrunnlag(behandlingsresultat: Behandlingsresultat, trygdeavgiftMottaker: Trygdeavgiftmottaker?) =
+        trygdeavgiftsgrunnlagVedleggMapper.mapNårAvgiftBetalesTilNav(behandlingsresultat.trygdeavgiftsperioder, trygdeavgiftMottaker)
 
     private fun utledTrygdeavgiftsmottaker(behandlingsresultat: Behandlingsresultat): Trygdeavgiftmottaker? {
         if (unleash.isEnabled(ToggleName.MELOSYS_FAKTURERINGSKOMPONENTEN_IKKE_TIDLIGERE_PERIODER) && behandlingsresultat.trygdeavgiftsperioder.isEmpty()) {
@@ -145,6 +153,7 @@ class InnvilgelseFtrlMapper(
             mapAvslåttMedlemskapsperiodeFørMottaksdatoFullDekning(behandlingsresultat, brevbestilling.forsendelseMottattNonNull())
         val ukjentSluttdatoMedlemskapsperiode = hentUkjentSluttdatoMedlemskapsperiodeAvklartFakta(behandlingsresultat.hentBehandling().id)
         val minstebelop = minstebeløpService.finnMinstebeløp(behandlingsresultat.trygdeavgiftsperioder)
+        val trygdeavgiftMottaker = utledTrygdeavgiftsmottaker(behandlingsresultat)
 
         return InnvilgelseFtrlYrkesaktivFrivillig(
             brevbestilling = brevbestilling,
@@ -154,7 +163,7 @@ class InnvilgelseFtrlMapper(
             bestemmelse = behandlingsresultat.medlemskapsperioder.filter { it.erInnvilget() }.sortedBy { it.fom }.first().hentBestemmelse(),
             avslåttMedlemskapsperiodeFørMottaksdatoHelsedel = avslåttMedlemskapsperiodeFørMottaksdatoHelsedel,
             avslåttMedlemskapsperiodeFørMottaksdatoFullDekning = avslåttMedlemskapsperiodeFørMottaksdatoFullDekning,
-            trygdeavgiftMottaker = utledTrygdeavgiftsmottaker(behandlingsresultat),
+            trygdeavgiftMottaker = trygdeavgiftMottaker,
             fullmektigTrygdeavgift = finnFullmektigTrygdeavgift(behandlingsresultat.hentBehandling()),
             skatteplikttype = behandlingsresultat.utledSkatteplikttype(),
             begrunnelse = hentBegrunnelse(behandlingsresultat.vilkaarsresultater),
@@ -174,7 +183,8 @@ class InnvilgelseFtrlMapper(
             minstebelopVerdi = minstebelop?.beloep,
             minstebelopAar = minstebelop?.aar,
             harMinstebelopPeriode = behandlingsresultat.trygdeavgiftsperioder.harPeriodeMedBeregningsregel(Avgiftsberegningsregel.MINSTEBELØP),
-            har25ProsentRegelPeriode = behandlingsresultat.trygdeavgiftsperioder.harPeriodeMedBeregningsregel(Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL)
+            har25ProsentRegelPeriode = behandlingsresultat.trygdeavgiftsperioder.harPeriodeMedBeregningsregel(Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL),
+            trygdeavgiftsgrunnlag = mapTrygdeavgiftsgrunnlag(behandlingsresultat, trygdeavgiftMottaker),
         )
     }
 
@@ -264,6 +274,7 @@ class InnvilgelseFtrlMapper(
             }
         val ukjentSluttdatoMedlemskapsperiode = hentUkjentSluttdatoMedlemskapsperiodeAvklartFakta(behandlingsresultat.hentBehandling().id)
         val minstebelop = minstebeløpService.finnMinstebeløp(behandlingsresultat.trygdeavgiftsperioder)
+        val trygdeavgiftMottaker = utledTrygdeavgiftsmottaker(behandlingsresultat)
 
         return InnvilgelseYrkesaktivPliktigFtrl(
             brevbestilling = brevbestilling,
@@ -273,7 +284,7 @@ class InnvilgelseFtrlMapper(
             bestemmelse = medlemskapsperiode.hentBestemmelse(),
             harLavSatsPgaAlder = harLavSatsPgaAlder,
             arbeidssituasjontype = hentAvklartFakta(behandlingsresultat, Avklartefaktatyper.ARBEIDSSITUASJON),
-            trygdeavgiftMottaker = utledTrygdeavgiftsmottaker(behandlingsresultat),
+            trygdeavgiftMottaker = trygdeavgiftMottaker,
             fullmektigTrygdeavgift = finnFullmektigTrygdeavgift(behandling),
             skatteplikttype = behandlingsresultat.utledSkatteplikttype(),
             begrunnelse = hentBegrunnelse(behandlingsresultat.vilkaarsresultater),
@@ -293,7 +304,8 @@ class InnvilgelseFtrlMapper(
             minstebelopVerdi = minstebelop?.beloep,
             minstebelopAar = minstebelop?.aar,
             harMinstebelopPeriode = behandlingsresultat.trygdeavgiftsperioder.harPeriodeMedBeregningsregel(Avgiftsberegningsregel.MINSTEBELØP),
-            har25ProsentRegelPeriode = behandlingsresultat.trygdeavgiftsperioder.harPeriodeMedBeregningsregel(Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL)
+            har25ProsentRegelPeriode = behandlingsresultat.trygdeavgiftsperioder.harPeriodeMedBeregningsregel(Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL),
+            trygdeavgiftsgrunnlag = mapTrygdeavgiftsgrunnlag(behandlingsresultat, trygdeavgiftMottaker),
         )
     }
 
