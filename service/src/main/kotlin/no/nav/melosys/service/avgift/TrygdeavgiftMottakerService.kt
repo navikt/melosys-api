@@ -62,6 +62,3 @@ class TrygdeavgiftMottakerService(private val behandlingsresultatService: Behand
 
     private fun erMisjonær(inntektskildetype: Inntektskildetype): Boolean = inntektskildetype == Inntektskildetype.MISJONÆR
 }
-
-fun Trygdeavgiftmottaker.skalBetalesTilNav(): Boolean =
-    this == Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV || this == Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV_OG_SKATT
