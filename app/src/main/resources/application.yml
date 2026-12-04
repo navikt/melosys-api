@@ -177,6 +177,10 @@ management:
 server:
   forward-headers-strategy: native
   shutdown: graceful
+  tomcat:
+    # Tomcat avviser requester med flere enn 10 språk i Accept-Language med 500. Nettleserens header kan bli
+    # videresendt uendret av frontend.
+    max-locale-count: 100
 spring:
   cache:
     cache-names: aktoerID,folkeregisterIdent,kodeverk,tilgangsmaskinen,minstebeloep,saksbehandlerNavn

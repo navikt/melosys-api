@@ -49,10 +49,11 @@ jobs:
           distribution: 'temurin'
       # Alle *Test-klasser, og ArchUnit-testen, som er en *IT uten Docker. Failsafe i
       # integrasjonstest finner ingen klasse som matcher, og starter ingen containere.
+      # Failsafe 3.6 feiler på tom kjøring selv med failIfNoSpecifiedTests=false, derfor it.failIfNoTests=false.
       - name: Build and test
         run: >-
           ./mvnw clean verify --threads=4 -B -e -U -V --settings .github/settings.xml
-          -Dit.test=ArkitekturTestIT -Dfailsafe.failIfNoSpecifiedTests=false
+          -Dit.test=ArkitekturTestIT -Dfailsafe.failIfNoSpecifiedTests=false -Dit.failIfNoTests=false
 
       - name: Upload test reports
         if: success() || failure()
