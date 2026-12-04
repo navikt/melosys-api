@@ -99,6 +99,16 @@ class OppgaveService(
         }
     }
 
+    fun finnÅpenBehandlingsoppgaveIkkeÅrsavregningMedFagsaksnummer(saksnummer: String): Optional<Oppgave> {
+        val oppgaver = finnÅpneBehandlingsoppgaverMedFagsaksnummer(saksnummer)
+            .filterNot { it.erÅrsavregning() }
+        return when (oppgaver.size) {
+            0 -> Optional.empty()
+            1 -> Optional.of(oppgaver.first())
+            else -> throw TekniskException("Det finnes flere aktive behandlingsoppgaver for sak $saksnummer")
+        }
+    }
+
     fun finnÅpneBehandlingsoppgaverMedFagsaksnummer(saksnummer: String): List<Oppgave> {
         return oppgaveFasade.finnÅpneBehandlingsoppgaverMedSaksnummer(saksnummer)
             .filter { filtrerUtAvgiftsoppgaver(it) }
