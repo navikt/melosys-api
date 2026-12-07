@@ -57,6 +57,7 @@ data class Beregningsdetaljer(
         val arbeidsgiverBetalerAvgift: Boolean?,
     )
 
+    /** Én sats per avgiftsdel og grunnlag. */
     fun satserPerAvgiftsdel(): List<SatsForAvgiftsdel> =
         satser
             .groupBy { with(it.grunnlag) { listOf(it.avgiftsdel, periode, inntektskilde, skatteplikt, arbeidsgiverBetalerAvgift) } }

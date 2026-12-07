@@ -80,7 +80,7 @@ class DokgenObjectMapperTest {
     @Test
     fun `året for trygdeavgiftssatsene i vedlegget TrygdeavgiftsgrunnlagVedlegg serialiseres som år`() {
         val json = objectMapper.writeValueAsString(
-            TrygdeavgiftsgrunnlagVedlegg.Trygdeavgiftssatser(2026, emptyList(), visDekning = true, visSkatteplikt = false, visArbeidsgiveravgift = false)
+            TrygdeavgiftsgrunnlagVedlegg.TrygdeavgiftssatserForÅr(2026, emptyList(), visDekning = true, visSkatteplikt = false, visArbeidsgiveravgift = false)
         )
 
         json shouldContain """"år":2026"""

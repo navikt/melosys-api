@@ -1,10 +1,12 @@
 package no.nav.melosys.service.dokument.brev.mapper
 
 import io.getunleash.Unleash
+import no.nav.melosys.domain.avgift.Beregningsdetaljer
 import no.nav.melosys.domain.avgift.Trygdeavgiftsperiode
 import no.nav.melosys.domain.kodeverk.Inntektskildetype
 import no.nav.melosys.domain.kodeverk.Skatteplikttype
 import no.nav.melosys.domain.kodeverk.Trygdeavgiftmottaker
+import no.nav.melosys.domain.kodeverk.Trygdedekninger
 import no.nav.melosys.featuretoggle.ToggleName
 import no.nav.melosys.integrasjon.dokgen.dto.TrygdeavgiftsgrunnlagVedlegg
 import no.nav.melosys.service.avgift.model.InntektsperiodeModel
@@ -39,60 +41,77 @@ class TrygdeavgiftsgrunnlagVedleggMapper(private val unleash: Unleash) {
             inntektsperioder = inntektsperioder
                 .map { tilInntektsperiode(it, erSkattepliktigIHelePerioden) }
                 .sortedWith(compareBy({ it.fom }, { it.tom })),
-            trygdeavgiftssatser = trygdeavgiftssatser(trygdeavgiftsperioder),
+            trygdeavgiftssatser = trygdeavgiftssatserForÅr(trygdeavgiftsperioder),
         )
     }
 
     /**
-     * Satsene fra periodene i inneværende år. Ligger alle periodene frem i tid, brukes første år, som er beregnet med
-     * satsene for inneværende år, og overskriften sier inneværende år. Inntektskilder som først kommer i et senere år, tas med med satsen fra det første året
-     * de finnes, siden et senere år beregnes med de siste satsene vi har. Satsene for en avgiftsdel summeres per
-     * grunnlagsperiode, så tilleggene for sykepenger og yrkesskadetrygd regnes inn i delen. Satser på 0 % vises ikke,
-     * fordi det da ikke betales avgift til Nav.
+     * Ligger alle periodene frem i tid, er de beregnet med satsene for inneværende år, så overskriften sier inneværende
+     * år. Satser på 0 % vises ikke, fordi det da ikke betales avgift til Nav.
      */
-    private fun trygdeavgiftssatser(trygdeavgiftsperioder: Collection<Trygdeavgiftsperiode>): TrygdeavgiftsgrunnlagVedlegg.Trygdeavgiftssatser? {
-        val satserPerAvgiftsdel = trygdeavgiftsperioder.flatMap { periode ->
-            val trygdedekning = periode.grunnlagMedlemskapsperiode?.hentTrygdedekning()?.name
-            periode.beregningsdetaljer?.satserPerAvgiftsdel().orEmpty().map { it to trygdedekning }
+    private fun trygdeavgiftssatserForÅr(
+        trygdeavgiftsperioder: Collection<Trygdeavgiftsperiode>,
+    ): TrygdeavgiftsgrunnlagVedlegg.TrygdeavgiftssatserForÅr? {
+        val iÅr = LocalDate.now().year
+        val satserMedTrygdeavgiftsperiode = trygdeavgiftsperioder.flatMap { trygdeavgiftsperiode ->
+            trygdeavgiftsperiode.beregningsdetaljer?.satserPerAvgiftsdel().orEmpty().map { trygdeavgiftsperiode to it }
         }
-        val år = satserPerAvgiftsdel.map { (sats, _) -> sats.periode.fom.year }.toSet().let { år ->
-            LocalDate.now().year.takeIf { it in år } ?: år.minOrNull()
-        } ?: return null
+        val årMedSatser = satserMedTrygdeavgiftsperiode.map { (_, satsForAvgiftsdel) -> satsForAvgiftsdel.periode.fom.year }.toSet()
+        val valgtÅr = iÅr.takeIf { it in årMedSatser } ?: årMedSatser.minOrNull() ?: return null
 
-        val raderPerÅr = satserPerAvgiftsdel
-            .filter { (sats, _) -> sats.sats.signum() != 0 }
+        val raderPerÅr = satserMedTrygdeavgiftsperiode
+            .filter { (_, satsForAvgiftsdel) -> satsForAvgiftsdel.sats.signum() != 0 }
             .groupBy(
-                { (sats, _) -> sats.periode.fom.year },
-                { (sats, trygdedekning) ->
-                    TrygdeavgiftsgrunnlagVedlegg.Trygdeavgiftssats(
-                        inntektskildetype = sats.inntektskilde,
-                        skatteplikttype = sats.skatteplikt,
-                        arbeidsgiverBetalerAvgift = sats.arbeidsgiverBetalerAvgift,
-                        avgiftsdel = sats.avgiftsdel,
-                        trygdedekning = trygdedekning.takeIf { sats.avgiftsdel != null },
-                        sats = sats.sats.normalisert(),
-                    )
-                },
+                { (_, satsForAvgiftsdel) -> satsForAvgiftsdel.periode.fom.year },
+                { (trygdeavgiftsperiode, satsForAvgiftsdel) -> tilTrygdeavgiftssats(trygdeavgiftsperiode, satsForAvgiftsdel) },
             )
             .toSortedMap()
-        val raderIÅr = raderPerÅr[år].orEmpty()
-        val nyeInntektskilderSenere = raderPerÅr.filterKeys { it > år }.values.flatten()
-            .filter { senere -> raderIÅr.none { it.copy(sats = senere.sats) == senere } }
-            .distinctBy { it.copy(sats = BigDecimal.ZERO) }
-        val satser = (raderIÅr + nyeInntektskilderSenere)
+        val raderIValgtÅr = raderPerÅr[valgtÅr].orEmpty()
+        // Senere år beregnes med de siste satsene vi har. Det er satsene for valgt år bare når valgt år ikke er passert.
+        val raderBareISenereÅr = if (valgtÅr < iÅr) emptyList() else raderPerÅr.filterKeys { it > valgtÅr }.values.flatten()
+            .filter { senere -> raderIValgtÅr.none { it.utenAvgiftssats() == senere.utenAvgiftssats() } }
+            .distinctBy { it.utenAvgiftssats() }
+        val rader = (raderIValgtÅr + raderBareISenereÅr)
             .distinct()
-            .sortedWith(compareBy({ it.inntektskildetype }, { it.avgiftsdel }, { it.skatteplikttype }, { it.arbeidsgiverBetalerAvgift }))
-        if (satser.isEmpty()) return null
+            .sortedWith(compareBy({ it.inntektskildetype }, { it.avgiftsdel }, { it.skatteplikttype }, { it.arbeidsgiversavgiftBetalesTilSkatt }))
+        if (rader.isEmpty()) return null
 
-        val satserPerInntektskildeOgDel = satser.groupBy { it.inntektskildetype to it.avgiftsdel }.values
-        return TrygdeavgiftsgrunnlagVedlegg.Trygdeavgiftssatser(
-            år = minOf(år, LocalDate.now().year),
-            satser = satser,
-            visDekning = satser.any { it.avgiftsdel != null },
-            visSkatteplikt = satserPerInntektskildeOgDel.any { rader -> rader.map { it.skatteplikttype }.distinct().size > 1 },
-            visArbeidsgiveravgift = satserPerInntektskildeOgDel.any { rader -> rader.map { it.arbeidsgiverBetalerAvgift }.distinct().size > 1 },
+        val raderPerInntektskildeOgAvgiftsdel = rader.groupBy { it.inntektskildetype to it.avgiftsdel }.values
+        return TrygdeavgiftsgrunnlagVedlegg.TrygdeavgiftssatserForÅr(
+            år = minOf(valgtÅr, iÅr),
+            satser = rader,
+            visDekning = rader.any { it.avgiftsdel != null },
+            visSkatteplikt = raderPerInntektskildeOgAvgiftsdel.any { raderMedSammeKildeOgDel ->
+                raderMedSammeKildeOgDel.map { it.skatteplikttype }.distinct().size > 1
+            },
+            visArbeidsgiveravgift = raderPerInntektskildeOgAvgiftsdel.any { raderMedSammeKildeOgDel ->
+                raderMedSammeKildeOgDel.map { it.arbeidsgiversavgiftBetalesTilSkatt }.distinct().size > 1
+            },
         )
     }
+
+    private fun tilTrygdeavgiftssats(
+        trygdeavgiftsperiode: Trygdeavgiftsperiode,
+        satsForAvgiftsdel: Beregningsdetaljer.SatsForAvgiftsdel,
+    ) = TrygdeavgiftsgrunnlagVedlegg.Trygdeavgiftssats(
+        inntektskildetype = satsForAvgiftsdel.inntektskilde,
+        skatteplikttype = satsForAvgiftsdel.skatteplikt,
+        arbeidsgiversavgiftBetalesTilSkatt = satsForAvgiftsdel.arbeidsgiverBetalerAvgift,
+        avgiftsdel = satsForAvgiftsdel.avgiftsdel,
+        trygdedekning = satsForAvgiftsdel.avgiftsdel?.let { trygdeavgiftsperiode.trygdedekningPå(satsForAvgiftsdel.periode.fom) },
+        avgiftssats = satsForAvgiftsdel.sats.normalisert(),
+    )
+
+    /** Etter 25 %-regelen kan én trygdeavgiftsperiode dekke flere medlemskapsperioder med ulik dekning. */
+    private fun Trygdeavgiftsperiode.trygdedekningPå(dato: LocalDate): Trygdedekninger =
+        grunnlagListe.map { it.hentAvgiftspliktigperiode() }
+            .filter { it.inkluderer(dato) }
+            .map { it.hentTrygdedekning() }
+            .distinct()
+            .singleOrNull()
+            ?: hentGrunnlagAvgiftsperiode().hentTrygdedekning()
+
+    private fun TrygdeavgiftsgrunnlagVedlegg.Trygdeavgiftssats.utenAvgiftssats() = copy(avgiftssats = BigDecimal.ZERO)
 
     private fun tilInntektsperiode(
         inntektsperiode: InntektsperiodeModel,
