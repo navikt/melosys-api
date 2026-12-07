@@ -743,68 +743,101 @@ internal class InnvilgelseFtrlYrkesaktivMapperTest {
         every { mockAvklartUkjentSluttdatoMedlemskapsperiodeService.hentUkjentSluttdatoMedlemskapsperiode(any()) } returns true
     }
 
-    @Test
-    fun `mapYrkesaktivPliktig med MINSTEBELØP beregningsregel mapper beregningsregel til DTO`() {
-        val behandlingsresultat = lagPliktigBehandlingsresultatMedBeregningsregel(Avgiftsberegningsregel.MINSTEBELØP)
+    @ParameterizedTest
+    @EnumSource(Avgiftsberegningsregel::class)
+    fun `mapYrkesaktivPliktig sender beregningsregelen for visning av året`(regel: Avgiftsberegningsregel) {
+        val behandlingsresultat = lagPliktigBehandlingsresultatMedBeregningsregel(regel)
         mockHappyCase(Case.paragraf_2_8, behandlingsresultat)
         every { mockDokgenMapperDatahenter.hentPersondata(any()) } returns DokgenTestData.lagPersondata(LocalDate.of(1980, 1, 1))
 
-        innvilgelseFtrlMapper.mapYrkesaktivPliktig(lagBrevbestilling()).apply {
-            avgiftsperioder.shouldNotBeEmpty()
-            avgiftsperioder.any { it.beregningsregel == Avgiftsberegningsregel.MINSTEBELØP }.shouldBeTrue()
-        }
+        innvilgelseFtrlMapper.mapYrkesaktivPliktig(lagBrevbestilling()).trygdeavgiftFørsteÅr.shouldNotBeNull()
+            .beregningsregelForVisning shouldBe regel
     }
 
     @Test
-    fun `mapYrkesaktivPliktig med TJUEFEM_PROSENT_REGEL beregningsregel mapper beregningsregel til DTO`() {
-        val behandlingsresultat = lagPliktigBehandlingsresultatMedBeregningsregel(Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL)
-        mockHappyCase(Case.paragraf_2_8, behandlingsresultat)
-        every { mockDokgenMapperDatahenter.hentPersondata(any()) } returns DokgenTestData.lagPersondata(LocalDate.of(1980, 1, 1))
-
-        innvilgelseFtrlMapper.mapYrkesaktivPliktig(lagBrevbestilling()).apply {
-            avgiftsperioder.shouldNotBeEmpty()
-            avgiftsperioder.any { it.beregningsregel == Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL }.shouldBeTrue()
-        }
-    }
-
-    @Test
-    fun `mapYrkesaktivPliktig med ORDINÆR beregningsregel mapper ORDINÆR som beregningsregel`() {
-        val behandlingsresultat = lagPliktigBehandlingsresultatMedBeregningsregel(Avgiftsberegningsregel.ORDINÆR)
-        mockHappyCase(Case.paragraf_2_8, behandlingsresultat)
-        every { mockDokgenMapperDatahenter.hentPersondata(any()) } returns DokgenTestData.lagPersondata(LocalDate.of(1980, 1, 1))
-
-        innvilgelseFtrlMapper.mapYrkesaktivPliktig(lagBrevbestilling()).apply {
-            avgiftsperioder.shouldNotBeEmpty()
-            avgiftsperioder.all { it.beregningsregel == Avgiftsberegningsregel.ORDINÆR }.shouldBeTrue()
-        }
-    }
-
-    @Test
-    fun `mapYrkesaktivPliktig skattepliktig uten inntekt gir tomme avgiftsperioder og feiler ikke`() {
+    fun `mapYrkesaktivPliktig skattepliktig uten inntekt gir ingen trygdeavgift per år og feiler ikke`() {
         val behandlingsresultat = lagPliktigSkattepliktigBehandlingsresultatUtenInntekt()
         mockHappyCase(Case.paragraf_2_8, behandlingsresultat)
         every { mockDokgenMapperDatahenter.hentPersondata(any()) } returns DokgenTestData.lagPersondata(LocalDate.of(1980, 1, 1))
 
         innvilgelseFtrlMapper.mapYrkesaktivPliktig(lagBrevbestilling()).apply {
-            avgiftsperioder.shouldBeEmpty()
+            trygdeavgiftFørsteÅr.shouldBeNull()
             trygdeavgiftMottaker shouldBe Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_SKATT
             skatteplikttype shouldBe Skatteplikttype.SKATTEPLIKTIG
-            betalerArbeidsgiveravgift.shouldBeTrue()
-            harMinstebelopPeriode.shouldBeFalse()
-            har25ProsentRegelPeriode.shouldBeFalse()
         }
     }
 
     @Test
-    fun `mapYrkesaktivPliktig skattepliktig uten inntekt gir tomme avgiftsperioder og feiler ikke TOGGLE på`() {
+    fun `mapYrkesaktivPliktig skattepliktig uten inntekt gir ingen trygdeavgift per år og feiler ikke TOGGLE på`() {
         unleash.enableAll()
         val behandlingsresultat = lagPliktigSkattepliktigBehandlingsresultatUtenInntekt()
         mockHappyCase(Case.paragraf_2_8, behandlingsresultat)
         every { mockDokgenMapperDatahenter.hentPersondata(any()) } returns DokgenTestData.lagPersondata(LocalDate.of(1980, 1, 1))
 
         innvilgelseFtrlMapper.mapYrkesaktivPliktig(lagBrevbestilling()).apply {
-            avgiftsperioder.shouldBeEmpty()
+            trygdeavgiftFørsteÅr.shouldBeNull()
             trygdeavgiftMottaker shouldBe Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_SKATT
+        }
+    }
+
+    @Test
+    fun `mapYrkesaktivPliktig tar med inneværende år og året etter, og minstebeløpet for inneværende år`() {
+        unleash.enableAll()
+        val iÅr = LocalDate.now().year
+        every { minstebeløpService.hentMinstebeløp(iÅr) } returns MinstebeløpResponse(iÅr, BigDecimal(99650))
+        every { mockDokgenMapperDatahenter.hentPersondata(any()) } returns DokgenTestData.lagPersondata(LocalDate.of(1980, 1, 1))
+        val behandlingsresultat = Behandlingsresultat.forTest {
+            id = 1L
+            nyVurderingBakgrunn = "NYE_OPPLYSNINGER"
+            behandling {
+                fagsak = DokgenTestData.lagFagsak()
+                mottatteOpplysninger { soeknad { landkoder("AT") } }
+            }
+            medlemskapsperiode {
+                fom = LocalDate.of(iÅr, 10, 1)
+                tom = LocalDate.of(iÅr + 2, 12, 31)
+                innvilgelsesresultat = InnvilgelsesResultat.INNVILGET
+                medlemskapstype = Medlemskapstyper.PLIKTIG
+                trygdedekning = Trygdedekninger.FULL_DEKNING
+                bestemmelse = Folketrygdloven_kap2_bestemmelser.FTRL_KAP2_2_8
+                trygdeavgiftsperiode {
+                    periodeFra = LocalDate.of(iÅr, 10, 1)
+                    periodeTil = LocalDate.of(iÅr, 12, 31)
+                    trygdesats = null
+                    trygdeavgiftsbeløpMd = BigDecimal(700)
+                    beregningsregel = Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL
+                }
+                listOf(iÅr + 1, iÅr + 2).forEach { år ->
+                    trygdeavgiftsperiode {
+                        periodeFra = LocalDate.of(år, 1, 1)
+                        periodeTil = LocalDate.of(år, 12, 31)
+                        trygdesats = BigDecimal("8.2")
+                        trygdeavgiftsbeløpMd = BigDecimal(3000 + år)
+                    }
+                }
+            }
+            vilkaarsresultat {
+                vilkaar = Vilkaar.FTRL_2_8_NÆR_TILKNYTNING_NORGE
+                begrunnelse(Ftrl_2_8_naer_tilknytning_norge_begrunnelser.ANNEN_GRUNN.kode)
+            }
+        }
+        mockHappyCase(Case.paragraf_2_8, behandlingsresultat)
+
+        innvilgelseFtrlMapper.mapYrkesaktivPliktig(lagBrevbestilling()).apply {
+            minstebelopAar shouldBe iÅr
+            trygdeavgiftFørsteÅr.shouldNotBeNull().run {
+                år shouldBe iÅr
+                beregningsregelForVisning shouldBe Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL
+                avgiftPerAvgiftsdel.single().run {
+                    avgiftsdel shouldBe null
+                    avgiftPerMd shouldBe BigDecimal(700)
+                }
+            }
+            trygdeavgiftAndreÅr.shouldNotBeNull().run {
+                år shouldBe iÅr + 1
+                beregningsregelForVisning shouldBe Avgiftsberegningsregel.ORDINÆR
+                avgiftsperioder.map { it.fom.year } shouldContainExactly listOf(iÅr + 1)
+            }
         }
     }
 

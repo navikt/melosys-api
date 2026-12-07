@@ -7,8 +7,8 @@ import tools.jackson.databind.ext.javatime.ser.LocalDateSerializer
 import no.nav.melosys.domain.brev.DokgenBrevbestilling
 import no.nav.melosys.domain.kodeverk.*
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingstyper
-import no.nav.melosys.integrasjon.dokgen.dto.innvilgelseftrl.AvgiftsperiodeDto
 import no.nav.melosys.integrasjon.dokgen.dto.innvilgelseftrl.MedlemskapsperiodeDto
+import no.nav.melosys.integrasjon.dokgen.dto.innvilgelseftrl.TrygdeavgiftForÅrDto
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -18,8 +18,6 @@ class InnvilgelseYrkesaktivPliktigFtrl(
     @JsonSerialize(using = LocalDateSerializer::class)
     @JsonFormat(shape = JsonFormat.Shape.STRING)
     val datoMottatt: LocalDate?,
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    val avgiftsperioder: List<AvgiftsperiodeDto>,
     @JsonInclude(JsonInclude.Include.NON_NULL)
     val medlemskapsperiode: MedlemskapsperiodeDto,
     val bestemmelse: Bestemmelse?,
@@ -38,23 +36,21 @@ class InnvilgelseYrkesaktivPliktigFtrl(
     val land: List<String>,
     @JsonInclude(JsonInclude.Include.NON_NULL)
     val trygdeavtaleLand: List<String>,
-    val betalerArbeidsgiveravgift: Boolean,
     val harLavSatsPgaAlder: Boolean,
     val arbeidssituasjontype: String?,
     val ukjentSluttdatoMedlemskapsperiode: Boolean,
     val harMedlemskapsperioderIForegåendeÅr: Boolean,
     val minstebelopVerdi: BigDecimal? = null,
     val minstebelopAar: Int? = null,
-    val harMinstebelopPeriode: Boolean = false,
-    val har25ProsentRegelPeriode: Boolean = false,
     val harKunMedlemskapsperioderIForegåendeÅr: Boolean = false,
     val trygdeavgiftsgrunnlag: TrygdeavgiftsgrunnlagVedlegg? = null,
+    val trygdeavgiftFørsteÅr: TrygdeavgiftForÅrDto? = null,
+    val trygdeavgiftAndreÅr: TrygdeavgiftForÅrDto? = null,
 ) : DokgenDto(brevbestilling, Mottakerroller.BRUKER) {
 
     constructor(
         brevbestilling: DokgenBrevbestilling,
         behandlingstype: Behandlingstyper,
-        avgiftsperioder: List<AvgiftsperiodeDto>,
         medlemskapsperiode: MedlemskapsperiodeDto,
         bestemmelse: Bestemmelse?,
         trygdeavgiftMottaker: Trygdeavgiftmottaker?,
@@ -70,22 +66,20 @@ class InnvilgelseYrkesaktivPliktigFtrl(
         flereLandUkjentHvilke: Boolean,
         land: List<String>,
         trygdeavtaleLand: List<String>,
-        betalerArbeidsgiveravgift: Boolean,
         harLavSatsPgaAlder: Boolean,
         arbeidssituasjontype: String?,
         ukjentSluttdatoMedlemskapsperiode: Boolean,
         harMedlemskapsperioderIForegåendeÅr: Boolean,
         minstebelopVerdi: BigDecimal? = null,
         minstebelopAar: Int? = null,
-        harMinstebelopPeriode: Boolean = false,
-        har25ProsentRegelPeriode: Boolean = false,
         harKunMedlemskapsperioderIForegåendeÅr: Boolean = false,
         trygdeavgiftsgrunnlag: TrygdeavgiftsgrunnlagVedlegg? = null,
+        trygdeavgiftFørsteÅr: TrygdeavgiftForÅrDto? = null,
+        trygdeavgiftAndreÅr: TrygdeavgiftForÅrDto? = null,
     ) : this(
         brevbestilling,
         behandlingstype,
         datoMottatt = instantTilLocalDate(brevbestilling.forsendelseMottatt),
-        avgiftsperioder,
         medlemskapsperiode,
         bestemmelse,
         trygdeavgiftMottaker,
@@ -101,16 +95,15 @@ class InnvilgelseYrkesaktivPliktigFtrl(
         flereLandUkjentHvilke,
         land,
         trygdeavtaleLand,
-        betalerArbeidsgiveravgift,
         harLavSatsPgaAlder,
         arbeidssituasjontype,
         ukjentSluttdatoMedlemskapsperiode,
         harMedlemskapsperioderIForegåendeÅr,
         minstebelopVerdi,
         minstebelopAar,
-        harMinstebelopPeriode,
-        har25ProsentRegelPeriode,
         harKunMedlemskapsperioderIForegåendeÅr,
         trygdeavgiftsgrunnlag,
+        trygdeavgiftFørsteÅr,
+        trygdeavgiftAndreÅr,
     )
 }
