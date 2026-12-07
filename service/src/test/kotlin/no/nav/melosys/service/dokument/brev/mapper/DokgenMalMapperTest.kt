@@ -696,7 +696,6 @@ internal class DokgenMalMapperTest {
         return InnvilgelseFtrlYrkesaktivFrivillig(
             brevbestilling = lagInnvilgelseFtrlYrkesaktivFrivilligBrevbestilling(),
             behandlingstype = Behandlingstyper.FØRSTEGANG,
-            avgiftsperioder = emptyList(),
             medlemskapsperioder = emptyList(),
             bestemmelse = Folketrygdloven_kap2_bestemmelser.FTRL_KAP2_2_8,
             avslåttMedlemskapsperiodeFørMottaksdatoHelsedel = false,
@@ -714,7 +713,6 @@ internal class DokgenMalMapperTest {
             flereLandUkjentHvilke = false,
             land = listOf(Land_iso2.US.kode),
             trygdeavtaleLand = emptyList(),
-            betalerArbeidsgiveravgift = true,
             ukjentSluttdatoMedlemskapsperiode = true,
             harMedlemskapsperioderIForegåendeÅr = false
 

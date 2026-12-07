@@ -23,6 +23,7 @@ import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingstyper
 import no.nav.melosys.domain.kodeverk.yrker.Yrkesaktivitetstyper
 import no.nav.melosys.domain.mottatteopplysninger.data.Soeknadsland
 import no.nav.melosys.domain.mottatteopplysninger.soeknad
+import no.nav.melosys.integrasjon.dokgen.dto.InnvilgelseFtrlYrkesaktivFrivillig
 import no.nav.melosys.integrasjon.dokgen.dto.felles.SaksinfoBruker
 import no.nav.melosys.integrasjon.trygdeavgift.dto.MinstebeløpResponse
 import no.nav.melosys.service.avgift.MinstebeløpService
@@ -37,6 +38,8 @@ import no.nav.melosys.service.dokument.brev.BrevDataTestUtils
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -73,6 +76,7 @@ internal class InnvilgelseFtrlYrkesaktivMapperTest {
     fun setup() {
         unleash.resetAll()
         every { minstebeløpService.finnMinstebeløp(any()) } returns MinstebeløpResponse(2024, BigDecimal(7000))
+        every { minstebeløpService.hentMinstebeløp(any()) } returns MinstebeløpResponse(2024, BigDecimal(7000))
         trygdeavgiftMottakerService = TrygdeavgiftMottakerService(mockBehandlingsresultatService)
         innvilgelseFtrlMapper = InnvilgelseFtrlMapper(
             mockAvklarteVirksomheterService,
@@ -111,7 +115,7 @@ internal class InnvilgelseFtrlYrkesaktivMapperTest {
                 innledningFritekst.shouldBeNull()
                 begrunnelseFritekst.shouldBe(BEGRUNNELSE_FRITEKST)
                 trygdeavgiftFritekst.shouldBe(TRYGDEAVGIFT_FRITEKST)
-                avgiftsperioder.shouldHaveSize(2)
+                avgiftsperioderIBrevet.shouldHaveSize(2)
                 medlemskapsperioder.shouldHaveSize(1).first().apply {
                     innvilgelsesResultat.shouldBe(InnvilgelsesResultat.INNVILGET)
                 }
@@ -125,7 +129,6 @@ internal class InnvilgelseFtrlYrkesaktivMapperTest {
                 flereLandUkjentHvilke.shouldBeFalse()
                 land.shouldContainOnly(Landkoder.AT.beskrivelse)
                 trygdeavtaleLand.shouldBeEmpty()
-                betalerArbeidsgiveravgift.shouldBeTrue()
                 ukjentSluttdatoMedlemskapsperiode.shouldBeTrue()
             }
     }
@@ -201,7 +204,7 @@ internal class InnvilgelseFtrlYrkesaktivMapperTest {
             innledningFritekst.shouldBeNull()
             begrunnelseFritekst.shouldBe(BEGRUNNELSE_FRITEKST)
             trygdeavgiftFritekst.shouldBe(TRYGDEAVGIFT_FRITEKST)
-            avgiftsperioder.shouldHaveSize(1)
+            avgiftsperioderIBrevet.shouldHaveSize(1)
             medlemskapsperioder.shouldHaveSize(1).first().apply {
                 innvilgelsesResultat.shouldBe(InnvilgelsesResultat.INNVILGET)
             }
@@ -215,7 +218,6 @@ internal class InnvilgelseFtrlYrkesaktivMapperTest {
             flereLandUkjentHvilke.shouldBeFalse()
             land.shouldContainOnly(Landkoder.AT.beskrivelse)
             trygdeavtaleLand.shouldBeEmpty()
-            betalerArbeidsgiveravgift.shouldBeTrue()
             ukjentSluttdatoMedlemskapsperiode.shouldBeTrue()
             harMedlemskapsperioderIForegåendeÅr.shouldBeTrue()
             harKunMedlemskapsperioderIForegåendeÅr.shouldBeFalse()
@@ -269,7 +271,7 @@ internal class InnvilgelseFtrlYrkesaktivMapperTest {
             innledningFritekst.shouldBeNull()
             begrunnelseFritekst.shouldBe(BEGRUNNELSE_FRITEKST)
             trygdeavgiftFritekst.shouldBe(TRYGDEAVGIFT_FRITEKST)
-            avgiftsperioder.shouldHaveSize(0)
+            avgiftsperioderIBrevet.shouldHaveSize(0)
             medlemskapsperioder.shouldHaveSize(1).first().apply {
                 innvilgelsesResultat.shouldBe(InnvilgelsesResultat.INNVILGET)
             }
@@ -284,7 +286,6 @@ internal class InnvilgelseFtrlYrkesaktivMapperTest {
             flereLandUkjentHvilke.shouldBeFalse()
             land.shouldContainOnly(Landkoder.AT.beskrivelse)
             trygdeavtaleLand.shouldBeEmpty()
-            betalerArbeidsgiveravgift.shouldBeTrue()
             ukjentSluttdatoMedlemskapsperiode.shouldBeTrue()
             harMedlemskapsperioderIForegåendeÅr.shouldBeTrue()
         }
@@ -352,7 +353,7 @@ internal class InnvilgelseFtrlYrkesaktivMapperTest {
                 innledningFritekst.shouldBeNull()
                 begrunnelseFritekst.shouldBe(BEGRUNNELSE_FRITEKST)
                 trygdeavgiftFritekst.shouldBe(TRYGDEAVGIFT_FRITEKST)
-                avgiftsperioder.shouldHaveSize(2)
+                avgiftsperioderIBrevet.shouldHaveSize(2)
                 medlemskapsperioder.shouldHaveSize(2).first().apply {
                     innvilgelsesResultat.shouldBe(InnvilgelsesResultat.INNVILGET)
                 }
@@ -369,7 +370,6 @@ internal class InnvilgelseFtrlYrkesaktivMapperTest {
                 flereLandUkjentHvilke.shouldBeFalse()
                 land.shouldContainOnly(Landkoder.AT.beskrivelse)
                 trygdeavtaleLand.shouldBeEmpty()
-                betalerArbeidsgiveravgift.shouldBeTrue()
                 ukjentSluttdatoMedlemskapsperiode.shouldBeTrue()
             }
     }
@@ -405,7 +405,7 @@ internal class InnvilgelseFtrlYrkesaktivMapperTest {
         }
 
         innvilgelseFtrlMapper.mapYrkesaktivFrivillig(lagBrevbestilling()).apply {
-            avgiftsperioder.shouldHaveSize(1)
+            avgiftsperioderIBrevet.shouldHaveSize(1)
             medlemskapsperioder.shouldHaveSize(1)
                 .map { it.innvilgelsesResultat }
                 .shouldContainExactlyInAnyOrder(InnvilgelsesResultat.INNVILGET)
@@ -437,7 +437,7 @@ internal class InnvilgelseFtrlYrkesaktivMapperTest {
                 innledningFritekst.shouldBeNull()
                 begrunnelseFritekst.shouldBe(BEGRUNNELSE_FRITEKST)
                 trygdeavgiftFritekst.shouldBe(TRYGDEAVGIFT_FRITEKST)
-                avgiftsperioder.shouldHaveSize(2)
+                avgiftsperioderIBrevet.shouldHaveSize(2)
                 medlemskapsperioder.shouldHaveSize(1).first().apply {
                     innvilgelsesResultat.shouldBe(InnvilgelsesResultat.INNVILGET)
                 }
@@ -451,7 +451,6 @@ internal class InnvilgelseFtrlYrkesaktivMapperTest {
                 flereLandUkjentHvilke.shouldBeFalse()
                 land.shouldContainOnly(Landkoder.AT.beskrivelse)
                 trygdeavtaleLand.shouldBeEmpty()
-                betalerArbeidsgiveravgift.shouldBeTrue()
                 ukjentSluttdatoMedlemskapsperiode.shouldBeTrue()
             }
     }
@@ -745,38 +744,6 @@ internal class InnvilgelseFtrlYrkesaktivMapperTest {
     }
 
     @Test
-    fun `mapYrkesaktivFrivillig med MINSTEBELØP beregningsregel mapper beregningsregel til DTO`() {
-        val behandlingsresultat = lagBehandlingsresultatMedBeregningsregel(Avgiftsberegningsregel.MINSTEBELØP)
-        mockHappyCase(Case.paragraf_2_8, behandlingsresultat)
-
-        innvilgelseFtrlMapper.mapYrkesaktivFrivillig(lagBrevbestilling()).apply {
-            avgiftsperioder.shouldNotBeEmpty()
-            avgiftsperioder.any { it.beregningsregel == Avgiftsberegningsregel.MINSTEBELØP }.shouldBeTrue()
-        }
-    }
-
-    @Test
-    fun `mapYrkesaktivFrivillig med TJUEFEM_PROSENT_REGEL beregningsregel mapper beregningsregel til DTO`() {
-        val behandlingsresultat = lagBehandlingsresultatMedBeregningsregel(Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL)
-        mockHappyCase(Case.paragraf_2_8, behandlingsresultat)
-
-        innvilgelseFtrlMapper.mapYrkesaktivFrivillig(lagBrevbestilling()).apply {
-            avgiftsperioder.shouldNotBeEmpty()
-            avgiftsperioder.any { it.beregningsregel == Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL }.shouldBeTrue()
-        }
-    }
-
-    @Test
-    fun `mapYrkesaktivFrivillig med ORDINÆR beregningsregel mapper ORDINÆR som beregningsregel`() {
-        mockHappyCase(Case.paragraf_2_8)
-
-        innvilgelseFtrlMapper.mapYrkesaktivFrivillig(lagBrevbestilling()).apply {
-            avgiftsperioder.shouldNotBeEmpty()
-            avgiftsperioder.all { it.beregningsregel == Avgiftsberegningsregel.ORDINÆR }.shouldBeTrue()
-        }
-    }
-
-    @Test
     fun `mapYrkesaktivPliktig med MINSTEBELØP beregningsregel mapper beregningsregel til DTO`() {
         val behandlingsresultat = lagPliktigBehandlingsresultatMedBeregningsregel(Avgiftsberegningsregel.MINSTEBELØP)
         mockHappyCase(Case.paragraf_2_8, behandlingsresultat)
@@ -918,8 +885,158 @@ internal class InnvilgelseFtrlYrkesaktivMapperTest {
         mockHappyCase(Case.paragraf_2_8, behandlingsresultat)
 
         innvilgelseFtrlMapper.mapYrkesaktivFrivillig(lagBrevbestilling()).apply {
-            avgiftsperioder.map { it.avgiftsdel }.shouldContainExactlyInAnyOrder(Avgiftsdel.HELSE, Avgiftsdel.PENSJON)
-            avgiftsperioder.map { it.trygdedekning }.shouldContainOnly(Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_HELSE_PENSJON.name)
+            trygdeavgiftFørsteÅr.shouldNotBeNull().avgiftsperioder.run {
+                map { it.avgiftsdel }.shouldContainExactlyInAnyOrder(Avgiftsdel.HELSE, Avgiftsdel.PENSJON)
+                map { it.trygdedekning }.shouldContainOnly(Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_HELSE_PENSJON)
+            }
+        }
+    }
+
+    @Test
+    fun `mapYrkesaktivFrivillig tar med inneværende år og året etter, og minstebeløpet for inneværende år`() {
+        unleash.enableAll()
+        val iÅr = LocalDate.now().year
+        every { minstebeløpService.hentMinstebeløp(iÅr) } returns MinstebeløpResponse(iÅr, BigDecimal(99650))
+        val behandlingsresultat = Behandlingsresultat.forTest {
+            id = 1L
+            nyVurderingBakgrunn = "NYE_OPPLYSNINGER"
+            behandling {
+                fagsak = DokgenTestData.lagFagsak()
+                mottatteOpplysninger { soeknad { landkoder("AT") } }
+            }
+            medlemskapsperiode {
+                fom = LocalDate.of(iÅr, 10, 1)
+                tom = LocalDate.of(iÅr + 2, 12, 31)
+                innvilgelsesresultat = InnvilgelsesResultat.INNVILGET
+                medlemskapstype = Medlemskapstyper.FRIVILLIG
+                trygdedekning = Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_HELSE_PENSJON
+                bestemmelse = Folketrygdloven_kap2_bestemmelser.FTRL_KAP2_2_8
+                trygdeavgiftsperiode {
+                    periodeFra = LocalDate.of(iÅr, 10, 1)
+                    periodeTil = LocalDate.of(iÅr, 12, 31)
+                    trygdesats = null
+                    trygdeavgiftsbeløpMd = BigDecimal(700)
+                    beregningsregel = Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL
+                }
+                listOf(iÅr + 1, iÅr + 2).forEach { år ->
+                    trygdeavgiftsperiode {
+                        periodeFra = LocalDate.of(år, 1, 1)
+                        periodeTil = LocalDate.of(år, 12, 31)
+                        trygdesats = BigDecimal("26.2")
+                        trygdeavgiftsbeløpMd = BigDecimal(3000 + år)
+                    }
+                }
+            }
+            vilkaarsresultat {
+                vilkaar = Vilkaar.FTRL_2_8_NÆR_TILKNYTNING_NORGE
+                begrunnelse(Ftrl_2_8_naer_tilknytning_norge_begrunnelser.ANNEN_GRUNN.kode)
+            }
+        }
+        mockHappyCase(Case.paragraf_2_8, behandlingsresultat)
+
+        innvilgelseFtrlMapper.mapYrkesaktivFrivillig(lagBrevbestilling()).apply {
+            minstebelopVerdi shouldBe BigDecimal(99650)
+            minstebelopAar shouldBe iÅr
+            trygdeavgiftFørsteÅr.shouldNotBeNull().run {
+                år shouldBe iÅr
+                beregningsregelForVisning shouldBe Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL
+            }
+            trygdeavgiftAndreÅr.shouldNotBeNull().run {
+                år shouldBe iÅr + 1
+                beregningsregelForVisning shouldBe Avgiftsberegningsregel.ORDINÆR
+                avgiftsperioder.map { it.fom.year } shouldContainExactly listOf(iÅr + 1)
+            }
+        }
+    }
+
+    @Test
+    fun `mapYrkesaktivFrivillig henter minstebeløpet for inneværende år når alle periodene er frem i tid`() {
+        unleash.enableAll()
+        val iÅr = LocalDate.now().year
+        every { minstebeløpService.hentMinstebeløp(iÅr) } returns MinstebeløpResponse(iÅr, BigDecimal(99650))
+        val behandlingsresultat = Behandlingsresultat.forTest {
+            id = 1L
+            nyVurderingBakgrunn = "NYE_OPPLYSNINGER"
+            behandling {
+                fagsak = DokgenTestData.lagFagsak()
+                mottatteOpplysninger { soeknad { landkoder("AT") } }
+            }
+            medlemskapsperiode {
+                fom = LocalDate.of(iÅr + 1, 1, 1)
+                tom = LocalDate.of(iÅr + 2, 12, 31)
+                innvilgelsesresultat = InnvilgelsesResultat.INNVILGET
+                medlemskapstype = Medlemskapstyper.FRIVILLIG
+                trygdedekning = Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_HELSE_PENSJON
+                bestemmelse = Folketrygdloven_kap2_bestemmelser.FTRL_KAP2_2_8
+                trygdeavgiftsperiode {
+                    periodeFra = LocalDate.of(iÅr + 1, 1, 1)
+                    periodeTil = LocalDate.of(iÅr + 1, 12, 31)
+                    trygdesats = BigDecimal("26.2")
+                    trygdeavgiftsbeløpMd = BigDecimal(11790)
+                }
+                trygdeavgiftsperiode {
+                    periodeFra = LocalDate.of(iÅr + 2, 1, 1)
+                    periodeTil = LocalDate.of(iÅr + 2, 12, 31)
+                    trygdesats = null
+                    trygdeavgiftsbeløpMd = BigDecimal(700)
+                    beregningsregel = Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL
+                }
+            }
+            vilkaarsresultat {
+                vilkaar = Vilkaar.FTRL_2_8_NÆR_TILKNYTNING_NORGE
+                begrunnelse(Ftrl_2_8_naer_tilknytning_norge_begrunnelser.ANNEN_GRUNN.kode)
+            }
+        }
+        mockHappyCase(Case.paragraf_2_8, behandlingsresultat)
+
+        innvilgelseFtrlMapper.mapYrkesaktivFrivillig(lagBrevbestilling()).apply {
+            minstebelopAar shouldBe iÅr
+            trygdeavgiftFørsteÅr.shouldNotBeNull().år shouldBe iÅr + 1
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Avgiftsberegningsregel::class)
+    fun `mapYrkesaktivFrivillig tar bare med inneværende år når begge årene beregnes etter samme regel`(regel: Avgiftsberegningsregel) {
+        unleash.enableAll()
+        val iÅr = LocalDate.now().year
+        val behandlingsresultat = Behandlingsresultat.forTest {
+            id = 1L
+            nyVurderingBakgrunn = "NYE_OPPLYSNINGER"
+            behandling {
+                fagsak = DokgenTestData.lagFagsak()
+                mottatteOpplysninger { soeknad { landkoder("AT") } }
+            }
+            medlemskapsperiode {
+                fom = LocalDate.of(iÅr, 1, 1)
+                tom = LocalDate.of(iÅr + 1, 12, 31)
+                innvilgelsesresultat = InnvilgelsesResultat.INNVILGET
+                medlemskapstype = Medlemskapstyper.FRIVILLIG
+                trygdedekning = Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_HELSE_PENSJON
+                bestemmelse = Folketrygdloven_kap2_bestemmelser.FTRL_KAP2_2_8
+                listOf(iÅr, iÅr + 1).forEach { år ->
+                    trygdeavgiftsperiode {
+                        periodeFra = LocalDate.of(år, 1, 1)
+                        periodeTil = LocalDate.of(år, 12, 31)
+                        trygdesats = if (regel == Avgiftsberegningsregel.ORDINÆR) BigDecimal("26.2") else null
+                        trygdeavgiftsbeløpMd = if (regel == Avgiftsberegningsregel.MINSTEBELØP) BigDecimal.ZERO else BigDecimal(3000 + år)
+                        beregningsregel = regel
+                    }
+                }
+            }
+            vilkaarsresultat {
+                vilkaar = Vilkaar.FTRL_2_8_NÆR_TILKNYTNING_NORGE
+                begrunnelse(Ftrl_2_8_naer_tilknytning_norge_begrunnelser.ANNEN_GRUNN.kode)
+            }
+        }
+        mockHappyCase(Case.paragraf_2_8, behandlingsresultat)
+
+        innvilgelseFtrlMapper.mapYrkesaktivFrivillig(lagBrevbestilling()).apply {
+            trygdeavgiftFørsteÅr.shouldNotBeNull().run {
+                beregningsregelForVisning shouldBe regel
+                avgiftsperioder.map { it.fom.year } shouldContainExactly listOf(iÅr)
+            }
+            trygdeavgiftAndreÅr.shouldBeNull()
         }
     }
 
@@ -978,4 +1095,7 @@ internal class InnvilgelseFtrlYrkesaktivMapperTest {
             paragraf_2_8
         }
     }
+
+    private val InnvilgelseFtrlYrkesaktivFrivillig.avgiftsperioderIBrevet
+        get() = trygdeavgiftFørsteÅr?.avgiftsperioder.orEmpty() + trygdeavgiftAndreÅr?.avgiftsperioder.orEmpty()
 }
