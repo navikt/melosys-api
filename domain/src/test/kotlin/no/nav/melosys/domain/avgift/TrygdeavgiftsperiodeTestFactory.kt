@@ -75,6 +75,7 @@ object TrygdeavgiftsperiodeTestFactory {
         var beregningsregel: Avgiftsberegningsregel = Avgiftsberegningsregel.ORDINÆR
         var medlemskapsperiode: Medlemskapsperiode? = null
         var avgiftsdel: Avgiftsdel? = null
+        var beregningsdetaljer: Beregningsdetaljer? = null
 
         private val skatteforholdBuilder = SkatteforholdTilNorgeBuilder()
         private val inntektsperiodeBuilder = InntektsperiodeBuilder()
@@ -109,6 +110,7 @@ object TrygdeavgiftsperiodeTestFactory {
                 grunnlagMedlemskapsperiode = medlemskapsperiode,
                 beregningsregel = beregningsregel,
                 avgiftsdel = avgiftsdel,
+                beregningsdetaljer = beregningsdetaljer,
             )
         }
     }

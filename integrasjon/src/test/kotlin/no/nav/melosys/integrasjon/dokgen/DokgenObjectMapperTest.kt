@@ -7,6 +7,7 @@ import io.kotest.matchers.string.shouldNotContain
 import no.nav.melosys.domain.Behandlingsmaate
 import no.nav.melosys.domain.avgift.Avgiftsberegningsregel
 import no.nav.melosys.domain.kodeverk.Trygdedekninger
+import no.nav.melosys.integrasjon.dokgen.dto.TrygdeavgiftsgrunnlagVedlegg
 import no.nav.melosys.integrasjon.dokgen.dto.innvilgelseftrl.AvgiftPerAvgiftsdelDto
 import no.nav.melosys.integrasjon.dokgen.dto.innvilgelseftrl.AvgiftssatsDto
 import no.nav.melosys.integrasjon.dokgen.dto.innvilgelseftrl.TrygdeavgiftForÅrDto
@@ -74,6 +75,15 @@ class DokgenObjectMapperTest {
         json shouldContain "eøsEllerTrygdeavtale"
         json shouldContain "avslåttMedlemskapsIPensjonsdel"
         json shouldContain "avslåttMedlemskapsperiodeFørMottaksdatoHelsedel"
+    }
+
+    @Test
+    fun `året for trygdeavgiftssatsene i vedlegget TrygdeavgiftsgrunnlagVedlegg serialiseres som år`() {
+        val json = objectMapper.writeValueAsString(
+            TrygdeavgiftsgrunnlagVedlegg.Trygdeavgiftssatser(2026, emptyList(), visDekning = true, visSkatteplikt = false, visArbeidsgiveravgift = false)
+        )
+
+        json shouldContain """"år":2026"""
     }
 
     @Test

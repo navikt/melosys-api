@@ -1,5 +1,7 @@
 package no.nav.melosys.integrasjon.dokgen.dto
 
+import com.fasterxml.jackson.annotation.JsonProperty
+import no.nav.melosys.domain.avgift.Avgiftsdel
 import no.nav.melosys.domain.kodeverk.Inntektskildetype
 import no.nav.melosys.domain.kodeverk.Skatteplikttype
 import tools.jackson.databind.annotation.JsonSerialize
@@ -10,6 +12,7 @@ import java.time.LocalDate
 data class TrygdeavgiftsgrunnlagVedlegg(
     val skatteforholdsperioder: List<Skatteforholdsperiode>,
     val inntektsperioder: List<Inntektsperiode>,
+    val trygdeavgiftssatser: Trygdeavgiftssatser?,
 ) {
     data class Skatteforholdsperiode(
         @JsonSerialize(using = LocalDateSerializer::class) val fom: LocalDate,
@@ -24,5 +27,29 @@ data class TrygdeavgiftsgrunnlagVedlegg(
         val arbeidsgiversavgiftBetalesTilSkatt: Boolean,
         val avgiftspliktigInntekt: BigDecimal?,
         val erMaanedsbelop: Boolean,
+    )
+
+    /**
+     * Satsene uten begrensning etter 25 %-regelen eller minstebeløpet, for ett år. Skatteplikt og arbeidsgiveravgift
+     * vises bare når de skiller rader med samme inntektskilde og avgiftsdel, f.eks. når skatteplikten endres i løpet
+     * av året.
+     */
+    data class Trygdeavgiftssatser(
+        @JsonProperty("år")
+        val år: Int,
+        val satser: List<Trygdeavgiftssats>,
+        val visDekning: Boolean,
+        val visSkatteplikt: Boolean,
+        val visArbeidsgiveravgift: Boolean,
+    )
+
+    /** [avgiftsdel] og [trygdedekning] er bare satt for frivillig medlemskap, der satsen avhenger av dekningen. */
+    data class Trygdeavgiftssats(
+        val inntektskildetype: Inntektskildetype,
+        val skatteplikttype: Skatteplikttype,
+        val arbeidsgiverBetalerAvgift: Boolean?,
+        val avgiftsdel: Avgiftsdel?,
+        val trygdedekning: String?,
+        val sats: BigDecimal,
     )
 }
