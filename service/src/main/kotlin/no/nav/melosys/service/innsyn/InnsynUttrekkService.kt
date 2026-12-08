@@ -333,7 +333,7 @@ class InnsynUttrekkService(private val repository: InnsynRepository) {
 
     private data class AktørRad(val id: Long, val saksnummer: String)
 
-    /** Nåværende aktørrader for henne i saker der hun ikke er bruker (D10). */
+    /** Nåværende aktørrader for henne i saker der hun ikke er bruker. */
     private fun finnRollerIAndreSaker(identer: Personidenter, brukersaker: List<String>, grense: Uttrekksgrense): List<AktørRad> =
         repository.hent(AKTOER, listOf("person_ident" to identer.folkeregisteridenter, "aktoer_id" to identer.aktørIder), grense)
             .map { AktørRad(it.getValue("id") as Long, it.getValue("saksnummer") as String) }

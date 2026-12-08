@@ -26,9 +26,10 @@ import kotlin.time.toKotlinDuration
 private val log = KotlinLogging.logger { }
 
 /**
- * Innsynsuttrekket for NKS (MELOSYS-8462): alt Melosys har lagret om én person. Rekkefølgen er bestemt i planen:
- * først sjekkes forespørselen og auditloggen skrives (D32), så slås personen opp i PDL (D25), så sjekker
- * Tilgangsmaskinen den som tar uttrekket (D16). Fødselsnummeret står aldri i loggen eller i en feilmelding.
+ * Innsynsuttrekket for NKS: alt Melosys har lagret om én person. Auditloggen skrives før noe annet slås opp, så også
+ * et uttrekk som stopper senere er logget. Identene hentes fra PDL før Tilgangsmaskinen spørres, fordi tilgangen
+ * sjekkes mot den gjeldende folkeregisteridenten, som kan være en annen enn identen i forespørselen.
+ * Fødselsnummeret står aldri i loggen eller i en feilmelding.
  */
 @Service
 class InnsynService(
@@ -92,7 +93,7 @@ class InnsynService(
         )
     }
 
-    /** D31: et maskintoken fra konsollen slipper gjennom `AdminTilgangInterceptor` uten driftsgruppen. */
+    /** Et maskintoken fra konsollen slipper gjennom `AdminTilgangInterceptor` uten driftsgruppen. */
     private fun avvisMaskintoken() {
         if (SubjectHandler.getInstance().tokenIdType == IDTYP_MASKIN) {
             throw SikkerhetsbegrensningException("Innsynsuttrekket må tas av en innlogget person i driftsgruppen, ikke med maskintoken")

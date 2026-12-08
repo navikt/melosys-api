@@ -22,7 +22,7 @@ import kotlin.time.DurationUnit
 /** En rad med databasens kolonnenavn. */
 typealias Rad = Map<String, Any?>
 
-/** Innholdet i en CLOB, som legges inn som JSON når det kan leses som JSON (D21). */
+/** Innholdet i en CLOB, som legges inn som JSON når det kan leses som JSON, så det ikke står som escapet tekst i svaret. */
 class Tekstdokument(val tekst: String) {
     override fun toString() = "Tekstdokument(${tekst.length} tegn)"
 }
@@ -94,7 +94,7 @@ class InnsynRepository(private val jdbc: NamedParameterJdbcTemplate) {
 
     /**
      * Rader der en av identene står i CLOB-en [kolonne]. `dbms_lob.instr` treffer også delstrenger, så treffene må
-     * sjekkes etterpå. Ett kall til `dbms_lob.instr` per ident, fordi hvert leser CLOB-en på nytt (Q-2 i planen).
+     * sjekkes etterpå. Ett kall til `dbms_lob.instr` per ident, fordi hvert leser CLOB-en på nytt.
      * Hele CLOB-en leses for å finne hvor identen står, så den teller med i [grense] selv om bare stien er med i svaret.
      */
     fun søkICLob(

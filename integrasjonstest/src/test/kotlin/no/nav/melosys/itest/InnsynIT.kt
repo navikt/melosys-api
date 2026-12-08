@@ -105,7 +105,7 @@ import java.time.Instant
 import java.time.LocalDate
 
 /**
- * Innsynsuttrekket (MELOSYS-8462) gjennom HTTP-laget, mot ekte database og ekte token-veksling, med Tilgangsmaskinen
+ * Innsynsuttrekket gjennom HTTP-laget, mot ekte database og ekte token-veksling, med Tilgangsmaskinen
  * i WireMock. Personen har d-nummer og fødselsnummer, er bruker på én sak, har vært fullmektig på en annen, er
  * fullmektig på en tredje og står i andres søknader.
  */
@@ -140,17 +140,27 @@ class InnsynIT(
 
     private val transaksjon = TransactionTemplate(transactionManager)
 
-    /** OracleTestContainerBase tømmer ikke DVH- og versjonstabellene, så rader fra en tidligere kjøring mot samme database fjernes. */
+    /**
+     * OracleTestContainerBase tømmer ikke DVH- og versjonstabellene, så rader fra en tidligere kjøring mot samme database
+     * fjernes. Bare radene til testens egne saker, så historikken i en lokal database ellers blir stående.
+     */
     @BeforeEach
     fun fjernHistorikkFraTidligereKjøringer() {
         val saker = listOf(BRUKERS_SAK, FJERNET_FULLMEKTIG_SAK, FULLMEKTIG_SAK, SØKNAD_SAK, SØKNAD_MED_LENGRE_TALL_SAK)
         val plassholdere = saker.joinToString { "?" }
+        val behandlingIder = "select behandling_id from behandling_dvh where fagsak_id in ($plassholdere)"
+        val aktørIder = "select id from aktor_dvh where saksnummer in ($plassholdere) " +
+            "union select id from aktoer_aud where saksnummer in ($plassholdere)"
+        jdbcTemplate.update(
+            "delete from feillogg_dvh where (kilde_tabell = 'BEHANDLING' and kilde_pk in ($behandlingIder)) " +
+                "or (kilde_tabell = 'AKTOER' and kilde_pk in ($aktørIder))",
+            *(saker + saker + saker).toTypedArray(),
+        )
+        jdbcTemplate.update("delete from fullmakt_aud where aktoer_id in ($aktørIder)", *(saker + saker).toTypedArray())
+        jdbcTemplate.update("delete from aktoer_aud where saksnummer in ($plassholdere)", *saker.toTypedArray())
         jdbcTemplate.update("delete from fagsak_dvh where fagsak_id in ($plassholdere)", *saker.toTypedArray())
         jdbcTemplate.update("delete from behandling_dvh where fagsak_id in ($plassholdere)", *saker.toTypedArray())
         jdbcTemplate.update("delete from aktor_dvh where saksnummer in ($plassholdere)", *saker.toTypedArray())
-        jdbcTemplate.update("delete from feillogg_dvh")
-        jdbcTemplate.update("delete from fullmakt_aud")
-        jdbcTemplate.update("delete from aktoer_aud")
         jdbcTemplate.execute("alter table aktor_dvh read write")
     }
 
@@ -276,6 +286,36 @@ class InnsynIT(
 
         uttrekkService.hent(identer, Long.MAX_VALUE).treffIAndresSøknader.map { it.saksnummer } shouldBe listOf(SØKNAD_SAK)
         shouldThrow<UttrekketErForStortException> { uttrekkService.hent(identer, egneTegn + 1_000) }
+    }
+
+    @Test
+    fun `opprydningen før hver test lar historikken til andre saker stå`() {
+        val nå = Timestamp.from(Instant.now())
+        try {
+            settInn("revinfo", mapOf("rev" to ANNEN_SAKS_RAD, "revtstmp" to nå.time), id = false)
+            settInn("aktoer_aud", mapOf("id" to ANNEN_SAKS_RAD, "rev" to ANNEN_SAKS_RAD, "revtype" to 0, "saksnummer" to ANNEN_SAK), id = false)
+            settInn("fullmakt_aud", mapOf("id" to ANNEN_SAKS_RAD, "rev" to ANNEN_SAKS_RAD, "revtype" to 0, "aktoer_id" to ANNEN_SAKS_RAD), id = false)
+            settInn(
+                "feillogg_dvh",
+                mapOf("trans_tid" to nå, "kilde_tabell" to "AKTOER", "kilde_pk" to ANNEN_SAKS_RAD, "dml_flagg" to "U"),
+                id = false,
+            )
+
+            fjernHistorikkFraTidligereKjøringer()
+
+            assertSoftly {
+                listOf("aktoer_aud" to "id", "fullmakt_aud" to "id", "feillogg_dvh" to "kilde_pk").forEach { (tabell, kolonne) ->
+                    withClue(tabell) {
+                        jdbcTemplate.queryForObject("select count(*) from $tabell where $kolonne = ?", Int::class.java, ANNEN_SAKS_RAD) shouldBe 1
+                    }
+                }
+            }
+        } finally {
+            jdbcTemplate.update("delete from feillogg_dvh where kilde_pk = ?", ANNEN_SAKS_RAD)
+            jdbcTemplate.update("delete from fullmakt_aud where id = ?", ANNEN_SAKS_RAD)
+            jdbcTemplate.update("delete from aktoer_aud where id = ?", ANNEN_SAKS_RAD)
+            jdbcTemplate.update("delete from revinfo where rev = ?", ANNEN_SAKS_RAD)
+        }
     }
 
     private fun sjekkOmUttrekket(om: JsonNode) {
@@ -522,7 +562,7 @@ class InnsynIT(
             mapOf(
                 "behandling_id" to jdbcTemplate.queryForObject("select id from behandling where saksnummer = ?", Long::class.java, saksnummer),
                 "versjon" to "1", "type" to "ANMODNING_ELLER_ATTEST", "registrert_dato" to nå, "endret_dato" to nå,
-                // data søkes ikke i andres saker (D38), så identen her gir ikke treff.
+                // I andres saker søkes bare søknaden slik den kom inn, ikke data, så identen her gir ikke treff.
                 "data" to """{"fullmektig": "$FNR"}""",
                 "original_data" to originalData,
             ),
@@ -746,6 +786,8 @@ class InnsynIT(
         private const val FULLMEKTIG_SAK = "MEL-1003"
         private const val SØKNAD_SAK = "MEL-1004"
         private const val SØKNAD_MED_LENGRE_TALL_SAK = "MEL-1005"
+        private const val ANNEN_SAK = "MEL-9999"
+        private const val ANNEN_SAKS_RAD = 999_999_001L
 
         private val tilgangsmaskinen = WireMockServer(WireMockConfiguration.wireMockConfig().dynamicPort()).apply { start() }
 

@@ -9,7 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.JdbcTemplate
 
 /**
- * D26 i planen for MELOSYS-8462: en ny tabell eller kolonne skal verken falle stille ut av innsynsuttrekket eller
+ * En ny tabell eller kolonne skal verken falle stille ut av innsynsuttrekket eller
  * komme med uten at noen har tatt stilling til den. Står den ikke i [InnsynTabeller], feiler testen.
  */
 class InnsynSkjemaIT(@Autowired private val jdbcTemplate: JdbcTemplate) : DataJpaTestBase() {

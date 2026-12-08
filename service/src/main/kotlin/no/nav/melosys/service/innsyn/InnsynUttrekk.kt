@@ -38,7 +38,7 @@ data class OmUttrekket(
             "begrensninger=${begrensninger.size}, andrePersoner=$andrePersoner)"
 }
 
-/** En annen person i uttrekket, for eksempel familie i søknaden eller en fullmektig (D36). */
+/** En annen person i uttrekket, for eksempel familie i søknaden eller en fullmektig. */
 data class AnnenPerson(
     val ident: String,
     val funnetI: List<String>,
@@ -94,7 +94,7 @@ data class InnsynBehandling(
     val prosessinstanser: List<Uttrekksrad>,
 )
 
-/** Radene per endring: DVH-tabellene (D9, D22) og versjonene av aktører og fullmakter (D19). */
+/** Radene per endring: DVH-tabellene og versjonene av aktører og fullmakter. */
 data class Sakshistorikk(
     val fagsak: List<Uttrekksrad>,
     val behandlinger: List<Uttrekksrad>,
@@ -104,7 +104,7 @@ data class Sakshistorikk(
     val fullmaktVersjoner: List<Uttrekksrad>,
 )
 
-/** En sak der personen ikke er bruker, men er eller har vært fullmektig, representant eller bruker (D10, D19). */
+/** En sak der personen ikke er bruker, men er eller har vært fullmektig, representant eller bruker. */
 data class RolleIAnnenSak(
     val saksnummer: String,
     val aktører: List<Uttrekksrad>,
@@ -115,7 +115,7 @@ data class RolleIAnnenSak(
     val feiledeHistorikkrader: List<Uttrekksrad>,
 )
 
-/** Identen står i en søknad i en annen persons sak (D20, D38). Bare hvor, ikke innholdet. */
+/** Identen står i en søknad i en annen persons sak. Bare hvor, ikke innholdet, som gjelder den andre personen. */
 data class SøknadTreff(
     val saksnummer: String,
     val tabell: String,

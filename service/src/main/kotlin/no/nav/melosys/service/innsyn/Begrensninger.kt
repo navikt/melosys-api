@@ -1,6 +1,6 @@
 package no.nav.melosys.service.innsyn
 
-/** Det Melosys ikke kan svare på (D12). Står i «Om uttrekket», så et tomt felt ikke leses som «ingen har endret dette». */
+/** Det Melosys ikke kan svare på. Står i «Om uttrekket», så et tomt felt ikke leses som «ingen har endret dette». */
 internal object Begrensninger {
     val faste: List<String> = listOf(
         "Endringer: De fleste tabellene lagrer ikke hvem som endret dem. De ni som gjør det, har bare hvem som registrerte " +
@@ -19,6 +19,9 @@ internal object Begrensninger {
             "feiledeHistorikkrader som sier at behandlingen eller vedtaksresultatet ble slettet, og når. " +
             "En slettet rad viser når den ble slettet (slettet), men ikke hvem som slettet den (slettetAv er ukjent): " +
             "funksjonellAv og endretAv er den som endret raden sist.",
+        "Eldre inntekt og skatteforhold: Inntekt og skatteforhold til Norge som ble registrert før en ny beregning av " +
+            "trygdeavgift, kan fortsatt være lagret. De kan ikke knyttes til personen og er ikke med i uttrekket. Uttrekket " +
+            "har bare inntekt og skatteforhold som de lagrede trygdeavgiftsperiodene er beregnet av.",
         "Endringer som mangler i historikken: Når historikken ikke fikk lagret en endring av en behandling, et " +
             "vedtaksresultat eller en aktør, står bare hva slags endring det var og når (feiledeHistorikkrader), ikke hva " +
             "som ble endret. For en behandling skiller ikke Melosys mellom endringer av behandlingen og av vedtaksresultatet.",

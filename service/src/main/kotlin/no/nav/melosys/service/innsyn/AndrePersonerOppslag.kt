@@ -16,7 +16,7 @@ private val log = KotlinLogging.logger { }
 
 /**
  * Finner andre personer i uttrekket, som familie i søknaden og fullmektiger, og slår dem opp i PDL for
- * adressebeskyttelse (D36). PDLClient har ikke bolkoppslag, så det er ett kall per person, høyst [MAKS_OPPSLAG] og
+ * adressebeskyttelse, så NKS vet hvem de må vurdere før noe sendes brukeren. PDLClient har ikke bolkoppslag, så det er ett kall per person, høyst [MAKS_OPPSLAG] og
  * innenfor [MAKS_TID] til sammen. Hvert kall får bare tiden som er igjen av den og av fristen for hele uttrekket, og
  * prøves ikke på nytt. Kallene går på tråden til forespørselen, fordi tokenet til PDL hentes derfra.
  */
