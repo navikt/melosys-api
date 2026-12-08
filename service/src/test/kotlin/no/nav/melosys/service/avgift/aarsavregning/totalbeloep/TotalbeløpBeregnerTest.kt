@@ -1,6 +1,16 @@
 package no.nav.melosys.service.avgift.aarsavregning.totalbeloep
 
+import io.kotest.matchers.comparables.shouldBeEqualComparingTo
 import io.kotest.matchers.shouldBe
+import no.nav.melosys.domain.avgift.Penger
+import no.nav.melosys.domain.avgift.Trygdeavgiftsperiode
+import no.nav.melosys.domain.avgift.TrygdeavgiftsperiodeGrunnlag
+import no.nav.melosys.domain.avgift.forTest
+import no.nav.melosys.domain.avgift.inntektForTest
+import no.nav.melosys.domain.avgift.skatteforholdForTest
+import no.nav.melosys.domain.kodeverk.Inntektskildetype
+import no.nav.melosys.domain.kodeverk.Skatteplikttype
+import no.nav.melosys.integrasjon.trygdeavgift.dto.NOK
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -166,4 +176,49 @@ class TotalbeløpBeregnerTest {
         val forventetBeløp = BigDecimal("12285.00")
         result.shouldBe(forventetBeløp)
     }
+
+    @Test
+    fun `avgiftspliktigInntektForPeriode teller en sammenslått inntektskilde bare fra den starter`() {
+        val heleÅret = lagTrygdeavgiftsperiode(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 12, 31))
+        heleÅret.leggTilInntekt(id = 1, månedsinntekt = 10_000, fom = LocalDate.of(2024, 1, 1), tom = LocalDate.of(2024, 12, 31))
+        heleÅret.leggTilInntekt(id = 2, månedsinntekt = 5_000, fom = LocalDate.of(2024, 7, 1), tom = LocalDate.of(2024, 12, 31))
+
+        TotalbeløpBeregner.avgiftspliktigInntektForPeriode(heleÅret) shouldBeEqualComparingTo
+            BigDecimal(10_000 * 12 + 5_000 * 6) // ikke 5 000 × 12 for inntekten som starter i juli
+    }
+
+    @Test
+    fun `avgiftspliktigInntektForPeriode teller bare dagene i måneden perioden starter i`() {
+        val fraMidtenAvMars = lagTrygdeavgiftsperiode(LocalDate.of(2024, 3, 15), LocalDate.of(2024, 12, 31))
+        fraMidtenAvMars.leggTilInntekt(id = 1, månedsinntekt = 10_000, fom = LocalDate.of(2024, 1, 1), tom = LocalDate.of(2024, 12, 31))
+
+        val antallMåneder = BigDecimal("0.55") + BigDecimal(9) // 17 av 31 dager i mars, april–desember
+        TotalbeløpBeregner.avgiftspliktigInntektForPeriode(fraMidtenAvMars) shouldBeEqualComparingTo
+            BigDecimal(10_000) * antallMåneder
+    }
+
+    private fun lagTrygdeavgiftsperiode(fom: LocalDate, tom: LocalDate) = Trygdeavgiftsperiode.forTest {
+        periodeFra = fom
+        periodeTil = tom
+    }
+
+    private fun Trygdeavgiftsperiode.leggTilInntekt(id: Long, månedsinntekt: Int, fom: LocalDate, tom: LocalDate) =
+        leggTilGrunnlag(
+            TrygdeavgiftsperiodeGrunnlag(
+                trygdeavgiftsperiode = this,
+                inntektsperiode = inntektForTest {
+                    this.id = id
+                    fomDato = fom
+                    tomDato = tom
+                    type = Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE
+                    avgiftspliktigMndInntekt = Penger(BigDecimal(månedsinntekt), NOK.kode)
+                },
+                skatteforhold = skatteforholdForTest {
+                    this.id = 10
+                    fomDato = periodeFra
+                    tomDato = periodeTil
+                    skatteplikttype = Skatteplikttype.IKKE_SKATTEPLIKTIG
+                },
+            )
+        )
 }
