@@ -73,6 +73,13 @@ class OAuthMockServer(
         azureMockServer.stop()
     }
 
+    fun tokenforespørsler(): List<String> =
+        azureMockServer.findAll(WireMock.postRequestedFor(WireMock.urlEqualTo("/oauth2/v2.0/token"))).map { it.bodyAsString }
+
+    fun nullstillForespørsler() {
+        azureMockServer.resetRequests()
+    }
+
     private fun tokenValidationContext(): TokenValidationContext {
         val expiry = LocalDateTime.now().atZone(ZoneId.systemDefault()).plusSeconds(60).toInstant()
         val jwt: JWT = PlainJWT(
