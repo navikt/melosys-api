@@ -1,65 +1,69 @@
 name: Maven Test
 
+# Unit-testene og integrasjonstestene kjører i hver sin jobb på 4-kjerners runner: repoet er
+# privat, og der har ubuntu-latest bare 2 CPU og 8 GB, som gjorde kjøringen ca. 50 % tregere.
+# Branch protection krever sjekkene «Unit Tests» og «Integration Tests»; det er samlejobbene nederst,
+# som feiler når en testjobb feilet eller ingen tester kjørte.
+# Plan: melosys-kode-wiki plans/2026-10-31-melosys-api-ci-sharding.mdx
+
 on:
   pull_request:
   merge_group:
     types: [checks_requested]
 
+permissions:
+  contents: read
+  packages: read
+
+env:
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  PASSWORD: ${{ secrets.READER_TOKEN }}
+
 jobs:
-  build:
-    runs-on: ubuntu-latest-8-cores
+  unit:
+    runs-on: ubuntu-latest-4-cores
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: read
       pull-requests: write
-      checks: write
-      id-token: write
-    env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      PASSWORD: ${{ secrets.READER_TOKEN }}
-      REGISTRY: ghcr.io
-
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
+      # Alle workflows bygger med Maven Wrapper og deler denne cachen. Med ulik Maven-versjon
+      # på runnerne sjekket Maven hver artefakt i cachen mot nettet på nytt (1–3 min per jobb).
       - name: Setup Maven
         uses: actions/cache@v6
         with:
-          path: ~/.m2/repository
-          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: ${{ runner.os }}-maven-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
+            ${{ runner.os }}-maven-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}-
             ${{ runner.os }}-maven-
       - name: Set up JDK 21
-        uses: actions/setup-java@v6.1.0
+        uses: actions/setup-java@v6.3.0
         with:
           java-version: '21'
           distribution: 'temurin'
-      - name: Authenticate with Google Artifact Registry
-        uses: nais/login@v0
-        with:
-          team: teammelosys
-      - name: Log in to the Container registry
-        uses: docker/login-action@v4.6.0
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.READER_TOKEN }}
+      # Alle *Test-klasser, og ArchUnit-testen, som er en *IT uten Docker. Failsafe i
+      # integrasjonstest finner ingen klasse som matcher, og starter ingen containere.
+      # Failsafe 3.6 feiler på tom kjøring selv med failIfNoSpecifiedTests=false, derfor it.failIfNoTests=false.
       - name: Build and test
-        run: mvn clean verify --threads=8 -B -e -U --settings .github/settings.xml
+        run: >-
+          ./mvnw clean verify --threads=4 -B -e -U -V --settings .github/settings.xml
+          -Dit.test=ArkitekturTestIT -Dfailsafe.failIfNoSpecifiedTests=false -Dit.failIfNoTests=false
 
-      - name: Integration Test Report
-        uses: mikepenz/action-junit-report@v6.6.1
+      - name: Upload test reports
         if: success() || failure()
+        uses: actions/upload-artifact@v7
         with:
-          check_name: 'Integration Tests'
-          report_paths: '**/target/failsafe-reports/TEST-*.xml'
-
-      - name: Unit Test Report
-        uses: mikepenz/action-junit-report@v6.6.1
-        if: success() || failure()
-        with:
-          check_name: 'Unit Tests'
-          report_paths: '**/target/surefire-reports/TEST-*.xml'
+          name: unit-reports
+          overwrite: true
+          path: |
+            **/target/surefire-reports/TEST-*.xml
+            **/target/failsafe-reports/TEST-*.xml
 
       # Kommenterer i PR-en, så den trenger en PR. Merge queue har ingen.
       - name: Code Coverage Report
@@ -120,4 +124,240 @@ jobs:
             total_line_pct=$(awk "BEGIN {printf \"%.1f\", ($total_line_covered / ($total_line_covered + $total_line_missed)) * 100}")
             total_branch_pct=$(awk "BEGIN {printf \"%.1f\", ($total_branch_covered / ($total_branch_covered + $total_branch_missed)) * 100}")
             echo "| **TOTAL** | **${total_line_pct}%** | **${total_branch_pct}%** |" >> $GITHUB_STEP_SUMMARY
+          fi
+
+  # Fordeler IT-klassene på shards etter tidene fra de siste grønne kjøringene i merge queue.
+  # «Maven Test» kjører ikke på push til master, så køen er der tidene finnes.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      plan: ${{ steps.plan.outputs.plan }}
+    env:
+      IT_SHARDS: 3
+      TIDSKJORINGER: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+      - name: Fetch timings from the last green queue runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/tider"
+          antall=0
+          kjoringer=
+          for id in $(gh run list -R "$GITHUB_REPOSITORY" --workflow pull-request.yml --event merge_group \
+              --status success -L 20 --json databaseId --jq '.[].databaseId'); do
+            if gh run download "$id" -R "$GITHUB_REPOSITORY" -n it-timings -D "$RUNNER_TEMP/nedlastet/$id" 2>/dev/null; then
+              cp "$RUNNER_TEMP/nedlastet/$id/it-timings.json" "$RUNNER_TEMP/tider/$id.json"
+              kjoringer+="- [$id]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id)"$'\n'
+              antall=$((antall + 1))
+              if [ "$antall" -ge "$TIDSKJORINGER" ]; then break; fi
+            fi
+          done
+          if [ "$antall" -gt 0 ]; then
+            printf 'Tider fra kjøringene:\n%s' "$kjoringer" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Distribute the IT classes
+        id: plan
+        run: |
+          node .github/scripts/it-shard-plan.mjs integrasjonstest/src/test "$RUNNER_TEMP/tider" "$IT_SHARDS" > "$RUNNER_TEMP/plan.json"
+          echo "plan=$(jq -c . "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
+          echo "shards=$(jq -c '[.shards[].shard]' "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
+
+  # Ikke «Integration Tests»: det navnet har samlejobben, som branch protection krever.
+  it-shard:
+    needs: plan
+    runs-on: ubuntu-latest-4-cores
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+      # Mock-imaget ligger i GAR, Oracle-imaget i ghcr.
+      - name: Authenticate with Google Artifact Registry
+        uses: nais/login@v0
+        with:
+          team: teammelosys
+      - name: Log in to the Container registry
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.READER_TOKEN }}
+      # Containerne startes før Maven, så pull og oppstart skjer mens Maven kompilerer.
+      - name: Start Oracle and mock in the background
+        run: nohup .github/scripts/it-containere.sh start > "$RUNNER_TEMP/containere.log" 2>&1 &
+      # Bare restore: unit-jobben lagrer cachen, og install under legger melosys-modulene i ~/.m2.
+      - name: Setup Maven
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: ${{ runner.os }}-maven-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}-
+            ${{ runner.os }}-maven-
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6.3.0
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      # Kompilerer mens containerne starter. JaCoCo er av fordi dekningsrapporten lages i unit-jobben.
+      - name: Build
+        run: >-
+          ./mvnw clean install -pl integrasjonstest -am --threads=4 -B -e -U -V --settings .github/settings.xml
+          -DskipTests -Djacoco.skip=true
+      - name: Wait for Oracle and mock
+        run: .github/scripts/it-containere.sh vent
+      - name: Integration tests
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+          SHARD: ${{ matrix.shard }}
+          USE_LOCAL_DB: 'true'
+          USE_TEST_CONTAINER: 'false'
+        run: |
+          IT_TEST=$(jq -r --argjson shard "$SHARD" '.shards[] | select(.shard == $shard) | .itTest // empty' <<< "$PLAN")
+          if [ -z "$IT_TEST" ]; then
+            echo "::error::Shard $SHARD har ingen klasser i planen."
+            exit 1
+          fi
+          echo "Shard $SHARD: -Dit.test=$IT_TEST"
+          ./mvnw failsafe:integration-test failsafe:verify -pl integrasjonstest -B -e -V --settings .github/settings.xml \
+            -Dit.test="$IT_TEST"
+      - name: Container log
+        if: always()
+        run: |
+          cat "$RUNNER_TEMP/containere.log"
+          docker ps -a
+          if [ "${{ job.status }}" = "failure" ]; then
+            docker logs --tail 200 oracle || true
+            docker logs --tail 200 mock || true
+          fi
+
+      # Rapportene ligger i en mappe med shardets navn inne i artefaktet, så samlejobben ser
+      # hvilket shard en klasse kjørte i, også når bare ett shard har lastet opp.
+      - name: Collect test reports
+        if: success() || failure()
+        env:
+          SHARD_MAPPE: shard-reports/it-reports-shard-${{ matrix.shard }}
+        run: |
+          mkdir -p "$SHARD_MAPPE"
+          find integrasjonstest/target/failsafe-reports -name 'TEST-*.xml' -exec cp {} "$SHARD_MAPPE" \; 2>/dev/null || true
+      - name: Upload test reports
+        if: success() || failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: it-reports-shard-${{ matrix.shard }}
+          overwrite: true
+          path: shard-reports/
+
+  unit-tests:
+    name: Unit Tests
+    needs: unit
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download test reports
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: unit-reports
+          path: unit-reports
+      - name: Test report
+        id: rapport
+        uses: mikepenz/action-junit-report@v6.7.1
+        with:
+          annotate_only: true
+          require_tests: true
+          fail_on_failure: true
+          report_paths: 'unit-reports/**/TEST-*.xml'
+      # Bestått-kravet står her og ikke som require_passed_tests i rapportsteget: der stopper
+      # det rapporten før annotasjonene, så feilende tester ikke vises når ingen består.
+      - name: Result of the unit job
+        if: success() || failure()
+        env:
+          UNIT: ${{ needs.unit.result }}
+          BESTATT: ${{ steps.rapport.outputs.passed }}
+        run: |
+          if [ "$UNIT" != "success" ]; then
+            echo "::error::Unit-jobben endte med $UNIT."
+            exit 1
+          fi
+          if [ "${BESTATT:-0}" -lt 1 ]; then
+            echo "::error::Ingen test besto i rapportene."
+            exit 1
+          fi
+
+  integration-tests:
+    name: Integration Tests
+    needs: [plan, it-shard]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+      # Hvert artefakt har sin shard-mappe inne i seg, så de kan pakkes ut i samme mappe.
+      - name: Download test reports
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          pattern: it-reports-shard-*
+          merge-multiple: true
+          path: it-reports
+      - name: Test the report and plan scripts
+        run: node --test .github/scripts/it-rapport.test.mjs .github/scripts/it-shard-plan.test.mjs
+      - name: Test report
+        id: rapport
+        uses: mikepenz/action-junit-report@v6.7.1
+        with:
+          annotate_only: true
+          require_tests: true
+          fail_on_failure: true
+          report_paths: 'it-reports/**/TEST-*.xml'
+      - name: Every IT class in exactly one shard
+        if: success() || failure()
+        run: |
+          mkdir -p it-reports
+          node .github/scripts/it-rapport.mjs integrasjonstest/src/test it-reports it-timings.json
+      # Tidene per klasse, som fordelingen på shards leser i neste kjøring.
+      - name: Upload timings
+        if: success() || failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: it-timings
+          overwrite: true
+          path: it-timings.json
+      - name: Result of the shards
+        if: success() || failure()
+        env:
+          PLAN: ${{ needs.plan.result }}
+          SHARDS: ${{ needs.it-shard.result }}
+          BESTATT: ${{ steps.rapport.outputs.passed }}
+        run: |
+          if [ "$PLAN" != "success" ]; then
+            echo "::error::Plan-jobben endte med $PLAN."
+            exit 1
+          fi
+          if [ "$SHARDS" != "success" ]; then
+            echo "::error::IT-shardene endte med $SHARDS."
+            exit 1
+          fi
+          if [ "${BESTATT:-0}" -lt 1 ]; then
+            echo "::error::Ingen test besto i rapportene."
+            exit 1
           fi

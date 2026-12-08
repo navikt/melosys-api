@@ -5,6 +5,7 @@ import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.any
 import com.github.tomakehurst.wiremock.client.WireMock.anyUrl
 import com.github.tomakehurst.wiremock.client.WireMock.containing
+import com.github.tomakehurst.wiremock.client.WireMock.equalTo
 import com.github.tomakehurst.wiremock.client.WireMock.equalToJson
 import com.github.tomakehurst.wiremock.client.WireMock.matching
 import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
@@ -28,6 +29,12 @@ import no.nav.melosys.integrasjon.pdl.dto.identer.IdentGruppe.AKTORID
 import no.nav.melosys.integrasjon.pdl.dto.identer.IdentGruppe.FOLKEREGISTERIDENT
 import no.nav.melosys.integrasjon.pdl.dto.person.Familierelasjonsrolle
 import no.nav.melosys.integrasjon.pdl.dto.person.KjoennType
+import no.nav.melosys.integrasjon.pdl.dto.person.KontaktinformasjonForDoedsbo
+import no.nav.melosys.integrasjon.pdl.dto.person.KontaktinformasjonForDoedsbo.AdvokatSomKontakt
+import no.nav.melosys.integrasjon.pdl.dto.person.KontaktinformasjonForDoedsbo.OrganisasjonSomKontakt
+import no.nav.melosys.integrasjon.pdl.dto.person.KontaktinformasjonForDoedsbo.PersonSomKontakt
+import no.nav.melosys.integrasjon.pdl.dto.person.KontaktinformasjonForDoedsbo.Personnavn
+import no.nav.melosys.integrasjon.pdl.dto.person.Query
 import no.nav.melosys.integrasjon.pdl.dto.person.Sivilstandstype
 import no.nav.melosys.integrasjon.pdl.dto.person.Statsborgerskap
 import no.nav.melosys.integrasjon.pdl.dto.person.adresse.PostadresseIFrittFormat
@@ -48,6 +55,7 @@ import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.ContextConfiguration
+import tools.jackson.databind.json.JsonMapper
 import java.io.IOException
 import java.net.URISyntaxException
 import java.nio.file.Files
@@ -132,9 +140,39 @@ class PDLClientImplTest(
         )
 
         pdlClient.hentIdenter("123").identer() shouldContainExactly listOf(
-            Ident("99026522600", FOLKEREGISTERIDENT),
-            Ident("9834873315250", AKTORID)
+            Ident("99026522600", FOLKEREGISTERIDENT, null),
+            Ident("9834873315250", AKTORID, null)
         )
+    }
+
+    @Test
+    fun `hentIdenterMedHistorikk ber om historikk og feltet historisk, og mapper det`() {
+        mockServer.stubFor(
+            any(anyUrl()).willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                    .withBody(
+                        """
+                        {"data": {"hentIdenter": {"identer": [
+                          {"ident": "99026522600", "gruppe": "FOLKEREGISTERIDENT", "historisk": false},
+                          {"ident": "41026522600", "gruppe": "FOLKEREGISTERIDENT", "historisk": true},
+                          {"ident": "9834873315250", "gruppe": "AKTORID", "historisk": false}
+                        ]}}}
+                        """.trimIndent()
+                    )
+            )
+        )
+
+        val identer = pdlClient.hentIdenterMedHistorikk("9834873315250").identer()
+
+        identer shouldContainExactly listOf(
+            Ident("99026522600", FOLKEREGISTERIDENT, false),
+            Ident("41026522600", FOLKEREGISTERIDENT, true),
+            Ident("9834873315250", AKTORID, false),
+        )
+        val expectedJson = """{"query":"query(${'$'}ident: ID!) {\n  hentIdenter(ident: ${'$'}ident, historikk: true) {\n      identer {\n          ident,\n          gruppe,\n          historisk\n      }\n  }\n}\n","variables":{"ident":"9834873315250"}}"""
+        mockServer.verify(postRequestedFor(urlEqualTo("/graphql")).withRequestBody(equalToJson(expectedJson, true, false)))
     }
 
     @Test
@@ -467,6 +505,59 @@ class PDLClientImplTest(
                 "ARG"
             )
         }
+    }
+
+    @Test
+    fun `hentDoedsbo mapper dødsfall, status og alle kontakttyper for dødsboet`() {
+        mockServer.stubFor(
+            any(anyUrl()).willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                    .withBody(lastFil("mock/pdl/hentDoedsbo.json"))
+            )
+        )
+
+        val person = pdlClient.hentDoedsbo("123")
+
+        val forventetRequestBody = JsonMapper.builder().build().writeValueAsString(
+            mapOf("query" to Query.HENT_DOEDSBO_QUERY, "variables" to mapOf("ident" to "123", "historikk" to false))
+        )
+        mockServer.verify(
+            postRequestedFor(urlEqualTo("/graphql"))
+                .withHeader(HttpHeaders.CONTENT_TYPE, containing(MediaType.APPLICATION_JSON_VALUE))
+                .withHeader(HttpHeaders.ACCEPT, containing(MediaType.APPLICATION_JSON_VALUE))
+                .withHeader(HttpHeaders.AUTHORIZATION, matching("Bearer .+"))
+                .withHeader("Nav-Consumer-Token", matching("Bearer .+"))
+                .withHeader("behandlingsnummer", equalTo("B272"))
+                .withHeader("Nav-Call-Id", matching("[0-9a-f-]{36}"))
+                .withRequestBody(equalToJson(forventetRequestBody, true, false))
+        )
+        person.doedsfall().single().doedsdato() shouldBe LocalDate.parse("2024-01-01")
+        person.folkeregisterpersonstatus().single().status() shouldBe "doed"
+        person.kontaktinformasjonForDoedsbo().toList() shouldContainExactly listOf(
+            KontaktinformasjonForDoedsbo(
+                LocalDate.parse("2024-01-15"),
+                PersonSomKontakt(Personnavn("Kari", null, "Nordmann"), "12345678901"),
+                null,
+                null,
+                KontaktinformasjonForDoedsbo.Adresse("Gate 1", null, "OSLO", "0010", null)
+            ),
+            KontaktinformasjonForDoedsbo(
+                LocalDate.parse("2024-02-01"),
+                null,
+                AdvokatSomKontakt(Personnavn("Per", "Mellom", "Advokat"), "Advokatfirma AS"),
+                null,
+                KontaktinformasjonForDoedsbo.Adresse("Storgatan 1", "Lgh 2", "STOCKHOLM", "11122", "SWE")
+            ),
+            KontaktinformasjonForDoedsbo(
+                LocalDate.parse("2024-03-01"),
+                null,
+                null,
+                OrganisasjonSomKontakt(Personnavn("Ola", null, "Kontakt"), "Bobestyrer AS"),
+                KontaktinformasjonForDoedsbo.Adresse("Postboks 10", null, "BERGEN", "5003", "NOR")
+            )
+        )
     }
 
     private fun lastFil(filnavn: String): String {

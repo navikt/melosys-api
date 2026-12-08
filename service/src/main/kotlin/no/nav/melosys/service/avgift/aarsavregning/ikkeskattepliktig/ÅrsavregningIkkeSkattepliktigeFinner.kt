@@ -71,7 +71,7 @@ class ÅrsavregningIkkeSkattepliktigeFinner(
      * Sjekker om behandlingsresultatet inneholder minst én trygdeavgiftsperiode med SKATTEPLIKTIG status.
      * Returnerer false hvis behandlingsresultatet er null eller ikke har noen skattepliktige perioder.
      */
-    private fun harSkattepliktigPeriode(behandlingsresultat: no.nav.melosys.domain.Behandlingsresultat?): Boolean {
+    internal fun harSkattepliktigPeriode(behandlingsresultat: no.nav.melosys.domain.Behandlingsresultat?): Boolean {
         return behandlingsresultat?.trygdeavgiftsperioder
             ?.any { it.grunnlagSkatteforholdTilNorge?.skatteplikttype == Skatteplikttype.SKATTEPLIKTIG }
             ?: false

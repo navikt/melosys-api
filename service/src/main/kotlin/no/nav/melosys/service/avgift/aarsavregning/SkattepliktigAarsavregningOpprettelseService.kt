@@ -12,6 +12,7 @@ import no.nav.melosys.service.avgift.TrygdeavgiftMottakerService
 import no.nav.melosys.service.behandling.BehandlingService
 import no.nav.melosys.service.behandling.BehandlingsresultatService
 import no.nav.melosys.service.sak.FagsakService
+import no.nav.melosys.service.sak.FagsakService.UGYLDIGE_SAKSSTATUSER_FOR_TRYGDEAVGIFT
 import org.springframework.stereotype.Service
 import java.util.UUID
 
@@ -37,7 +38,8 @@ class SkattepliktigAarsavregningOpprettelseService(
 ) {
 
     /**
-     * Sakene på aktøren der trygdeavgiften for [år] skal betales til Nav.
+     * Sakene på aktøren der trygdeavgiften for [år] skal betales til Nav, og der det siste vedtaket
+     * med avgiftspliktige perioder har en innvilget periode i [år].
      *
      * @param onSakFeilet kalles når oppslaget på én sak kaster, og saken utelates i stedet for at
      *   hele kallet ryker. Uten callback propagerer kastet.
@@ -61,11 +63,43 @@ class SkattepliktigAarsavregningOpprettelseService(
                 }
             }
 
-    private fun skalBetalesTilNav(fagsak: Fagsak, år: Int): Boolean =
-        årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning(fagsak.saksnummer, år)
-            ?.sisteBehandlingsresultatMedAvgift
-            ?.let { trygdeavgiftMottakerService.skalBetalesTilNav(it) }
-            ?: false
+    private fun skalBetalesTilNav(fagsak: Fagsak, år: Int): Boolean {
+        val vurdering = vurderSkalBetalesTilNav(fagsak, år)
+        if (vurdering.grunn == SkalBetalesTilNavGrunn.SISTE_VEDTAK_DEKKER_IKKE_AARET) {
+            log.info {
+                "Sak ${fagsak.saksnummer} velges ikke for $år: siste vedtak med avgiftspliktige perioder " +
+                    "(behandling ${vurdering.gjeldende?.sisteBehandlingsresultatMedAvgiftspliktigPeriode?.behandling?.id}) " +
+                    "har ingen innvilget periode i året"
+            }
+        }
+        return vurdering.grunn == SkalBetalesTilNavGrunn.TIL_NAV
+    }
+
+    /**
+     * Det siste vedtaket med avgiftspliktige perioder, slik
+     * [ÅrsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning] velger det, må dekke året.
+     * Har et nyere vedtak, som et delvis opphør eller en ny vurdering, kuttet perioden før året, skal ikke
+     * et eldre vedtak gi årsavregning for det (MELOSYS-8394).
+     *
+     * Saksstatusen sjekkes her, fordi oppslaget gir null både for en saksstatus som utelukker saken og når
+     * saken ikke har vedtak.
+     */
+    internal fun vurderSkalBetalesTilNav(fagsak: Fagsak, år: Int): SkalBetalesTilNavVurdering {
+        if (fagsak.status in UGYLDIGE_SAKSSTATUSER_FOR_TRYGDEAVGIFT) {
+            return SkalBetalesTilNavVurdering(SkalBetalesTilNavGrunn.SAKSSTATUS_UTELUKKER)
+        }
+        val gjeldende = årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning(fagsak.saksnummer, år)
+            ?: return SkalBetalesTilNavVurdering(SkalBetalesTilNavGrunn.INGEN_VEDTAK_MED_AVGIFT)
+        val sisteMedAvgift = gjeldende.sisteBehandlingsresultatMedAvgift
+            ?: return SkalBetalesTilNavVurdering(SkalBetalesTilNavGrunn.INGEN_VEDTAK_MED_AVGIFT, gjeldende)
+        val sisteMedAvgiftspliktigPeriode = gjeldende.sisteBehandlingsresultatMedAvgiftspliktigPeriode
+        if (sisteMedAvgiftspliktigPeriode?.harInnvilgetAvgiftspliktigPeriodeSomOverlapperMedÅr(år) != true) {
+            return SkalBetalesTilNavVurdering(SkalBetalesTilNavGrunn.SISTE_VEDTAK_DEKKER_IKKE_AARET, gjeldende)
+        }
+        val grunn = if (trygdeavgiftMottakerService.skalBetalesTilNav(sisteMedAvgift)) SkalBetalesTilNavGrunn.TIL_NAV
+        else SkalBetalesTilNavGrunn.IKKE_TIL_NAV
+        return SkalBetalesTilNavVurdering(grunn, gjeldende)
+    }
 
     /**
      * Den aktive årsavregningsbehandlingen for [gjelderÅr], eller null hvis saken ikke har noen.
@@ -95,6 +129,10 @@ class SkattepliktigAarsavregningOpprettelseService(
     /** Teller med alle statuser, også avsluttet. Behandlinger uten år teller ikke. */
     fun harÅrsavregningForÅr(fagsak: Fagsak, gjelderÅr: Int): Boolean =
         fagsak.hentAlleÅrsavregninger().any { årFor(it) == gjelderÅr }
+
+    /** Teller med alle statuser, også avsluttet. Behandlinger uten år er ikke med. */
+    fun finnÅrsavregningerForÅr(fagsak: Fagsak, gjelderÅr: Int): List<Behandling> =
+        fagsak.hentAlleÅrsavregninger().filter { årFor(it) == gjelderÅr }
 
     private fun årFor(årsavregningsbehandling: Behandling): Int? {
         val behandlingsresultat = behandlingsresultatService.hentBehandlingsresultat(årsavregningsbehandling.id)
@@ -145,3 +183,17 @@ class SkattepliktigAarsavregningOpprettelseService(
     /** @property faktiskStatus statusen behandlingen hadde da den ble lest på nytt. */
     data class StatusBumpResultat(val oppdatert: Boolean, val faktiskStatus: Behandlingsstatus)
 }
+
+internal enum class SkalBetalesTilNavGrunn {
+    SAKSSTATUS_UTELUKKER,
+    INGEN_VEDTAK_MED_AVGIFT,
+    SISTE_VEDTAK_DEKKER_IKKE_AARET,
+    IKKE_TIL_NAV,
+    TIL_NAV,
+}
+
+/** [gjeldende] er null når saksstatusen utelukker saken, eller når saken ikke har vedtak. */
+internal data class SkalBetalesTilNavVurdering(
+    val grunn: SkalBetalesTilNavGrunn,
+    val gjeldende: GjeldendeBehandlingsresultaterForÅrsavregning? = null,
+)

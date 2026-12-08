@@ -28,6 +28,8 @@ import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingstema.IKKE_YRKESAKT
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingstema.UTSENDT_ARBEIDSTAKER
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingstyper
 import no.nav.melosys.domain.kodeverk.lovvalgsbestemmelser.Lovvalgbestemmelser_883_2004
+import no.nav.melosys.domain.kodeverk.lovvalgsbestemmelser.trygdeavtale.Lovvalgsbestemmelser_trygdeavtale_us
+import no.nav.melosys.featuretoggle.ToggleName
 import no.nav.melosys.integrasjon.faktureringskomponenten.FaktureringskomponentenClient
 import no.nav.melosys.integrasjon.faktureringskomponenten.NyFakturaserieResponseDto
 import no.nav.melosys.integrasjon.faktureringskomponenten.dto.FakturaserieDto
@@ -35,6 +37,7 @@ import no.nav.melosys.integrasjon.faktureringskomponenten.dto.FaktureringInterva
 import no.nav.melosys.saksflyt.steg.fakturering.OpprettFakturaserie
 import no.nav.melosys.saksflyt.steg.fakturering.DEFAULT_PENSJON_DEKNING_TEKST_HELSEDEL
 import no.nav.melosys.saksflytapi.domain.ProsessDataKey
+import no.nav.melosys.saksflytapi.domain.ProsessType
 import no.nav.melosys.saksflytapi.domain.Prosessinstans
 import no.nav.melosys.saksflytapi.domain.forTest
 import no.nav.melosys.service.avgift.TrygdeavgiftMottakerService
@@ -1923,6 +1926,199 @@ class OpprettFakturaserieTest {
         lagTidligereVedtak(11L, fagsak, IKKE_YRKESAKTIV, vedtaksdato = dagerSiden(30), fakturaserieReferanse = referanseFraIkkeYrkesaktivtVedtak)
 
         forespørselNyFakturaserie(fagsak).referanseTilSerienSomErstattes shouldBe referanseFraIkkeYrkesaktivtVedtak
+    }
+
+    @Test
+    fun `Opprett fakturaserie uten dekning i beskrivelsen for yrkesaktiv i avtaleland`() {
+        val behandlingsresultat = lagAvtalelandBehandlingsresultat(lagAvtalelandFagsak(), Behandlingstema.YRKESAKTIV, medTrygdeavgift = true)
+        every { trygdeavgiftService.harFakturerbarTrygdeavgift(behandlingsresultat) } returns true
+
+        opprettFakturaserie.utfør(lagAvtalelandProsessinstans(behandlingsresultat))
+
+        verify(exactly = 1) { faktureringskomponentenClient.lagFakturaserie(capture(slotFakturaserieDto), eq(SAKSBEHANDLER_IDENT)) }
+        slotFakturaserieDto.captured.run {
+            referanseBruker shouldContain "Vedtak om medlemskap datert "
+            referanseTilSerienSomErstattes.shouldBeNull()
+            intervall shouldBe FaktureringIntervall.KVARTAL
+            perioder.single().beskrivelse shouldBe "Inntekt: 5000.0, Sats: 3.5 %"
+        }
+    }
+
+    @Test
+    fun `Ikke opprett fakturaserie for yrkesaktiv i avtaleland uten trygdeavgift og uten tidligere fakturaserie`() {
+        val behandlingsresultat = lagAvtalelandBehandlingsresultat(lagAvtalelandFagsak(), Behandlingstema.YRKESAKTIV, medTrygdeavgift = false)
+
+        opprettFakturaserie.utfør(lagAvtalelandProsessinstans(behandlingsresultat))
+
+        verify { faktureringskomponentenClient wasNot Called }
+    }
+
+    @Test
+    fun `Send tomme perioder til fakturering når ny vurdering for yrkesaktiv i avtaleland fjerner trygdeavgift med tidligere fakturaserie`() {
+        val fagsak = lagAvtalelandFagsak()
+        val opprinneligBehandlingsresultat = lagAvtalelandBehandlingsresultat(
+            fagsak,
+            Behandlingstema.YRKESAKTIV,
+            medTrygdeavgift = true,
+            behandlingId = OPPRINNELIG_BEHANDLING_ID,
+            behandlingsstatus = Behandlingsstatus.AVSLUTTET,
+            fakturaserieReferanse = FAKTURASERIE_REFERANSE
+        )
+        val behandlingsresultat = lagAvtalelandBehandlingsresultat(
+            fagsak,
+            Behandlingstema.YRKESAKTIV,
+            medTrygdeavgift = false,
+            opprinneligBehandling = opprinneligBehandlingsresultat.hentBehandling()
+        )
+        every { trygdeavgiftService.harFakturerbarTrygdeavgift(opprinneligBehandlingsresultat) } returns true
+
+        opprettFakturaserie.utfør(lagAvtalelandProsessinstans(behandlingsresultat))
+
+        verify(exactly = 1) { faktureringskomponentenClient.lagFakturaserie(capture(slotFakturaserieDto), eq(SAKSBEHANDLER_IDENT)) }
+        slotFakturaserieDto.captured.run {
+            referanseTilSerienSomErstattes shouldBe FAKTURASERIE_REFERANSE
+            perioder.shouldBeEmpty()
+        }
+    }
+
+    @Test
+    fun `Ikke send tomme perioder når ny vurdering for yrkesaktiv i avtaleland fjerner trygdeavgift uten tidligere fakturaserie`() {
+        val fagsak = lagAvtalelandFagsak()
+        val opprinneligBehandlingsresultat = lagAvtalelandBehandlingsresultat(
+            fagsak,
+            Behandlingstema.YRKESAKTIV,
+            medTrygdeavgift = true,
+            behandlingId = OPPRINNELIG_BEHANDLING_ID,
+            behandlingsstatus = Behandlingsstatus.AVSLUTTET
+        )
+        val behandlingsresultat = lagAvtalelandBehandlingsresultat(
+            fagsak,
+            Behandlingstema.YRKESAKTIV,
+            medTrygdeavgift = false,
+            opprinneligBehandling = opprinneligBehandlingsresultat.hentBehandling()
+        )
+        every { trygdeavgiftService.harFakturerbarTrygdeavgift(opprinneligBehandlingsresultat) } returns true
+
+        opprettFakturaserie.utfør(lagAvtalelandProsessinstans(behandlingsresultat))
+
+        verify { faktureringskomponentenClient wasNot Called }
+    }
+
+    @Test
+    fun `Ikke send tomme perioder når ny vurdering for yrkesaktiv i avtaleland har trygdeavgift som ikke faktureres uten tidligere fakturaserie`() {
+        val fagsak = lagAvtalelandFagsak()
+        val opprinneligBehandlingsresultat = lagAvtalelandBehandlingsresultat(
+            fagsak,
+            Behandlingstema.YRKESAKTIV,
+            medTrygdeavgift = true,
+            behandlingId = OPPRINNELIG_BEHANDLING_ID,
+            behandlingsstatus = Behandlingsstatus.AVSLUTTET
+        )
+        val behandlingsresultat = lagAvtalelandBehandlingsresultat(
+            fagsak,
+            Behandlingstema.YRKESAKTIV,
+            medTrygdeavgift = true,
+            opprinneligBehandling = opprinneligBehandlingsresultat.hentBehandling()
+        )
+        every { trygdeavgiftService.harFakturerbarTrygdeavgift(opprinneligBehandlingsresultat) } returns true
+        every { trygdeavgiftService.harFakturerbarTrygdeavgift(behandlingsresultat) } returns false
+
+        opprettFakturaserie.utfør(lagAvtalelandProsessinstans(behandlingsresultat))
+
+        verify { faktureringskomponentenClient wasNot Called }
+    }
+
+    @Test
+    fun `Ikke opprett fakturaserie for yrkesaktiv i avtaleland når forskuddsfakturering er av`() {
+        unleash.enableAllExcept(ToggleName.MELOSYS_AVTALELAND_FORSKUDDSFAKTURERING)
+        val behandlingsresultat = lagAvtalelandBehandlingsresultat(lagAvtalelandFagsak(), Behandlingstema.YRKESAKTIV, medTrygdeavgift = true)
+        every { trygdeavgiftService.harFakturerbarTrygdeavgift(behandlingsresultat) } returns true
+
+        opprettFakturaserie.utfør(lagAvtalelandProsessinstans(behandlingsresultat))
+
+        verify { faktureringskomponentenClient wasNot Called }
+    }
+
+    @Test
+    fun `Ikke opprett fakturaserie i avtaleland når behandlingstema ikke er yrkesaktiv`() {
+        val behandlingsresultat = lagAvtalelandBehandlingsresultat(
+            lagAvtalelandFagsak(),
+            Behandlingstema.ANMODNING_OM_UNNTAK_HOVEDREGEL,
+            medTrygdeavgift = true
+        )
+        every { trygdeavgiftService.harFakturerbarTrygdeavgift(behandlingsresultat) } returns true
+
+        opprettFakturaserie.utfør(lagAvtalelandProsessinstans(behandlingsresultat))
+
+        verify { faktureringskomponentenClient wasNot Called }
+    }
+
+    private fun lagAvtalelandFagsak() = Fagsak.forTest {
+        type = Sakstyper.TRYGDEAVTALE
+        tema = Sakstemaer.MEDLEMSKAP_LOVVALG
+        medBruker()
+    }
+
+    private fun lagAvtalelandBehandlingsresultat(
+        fagsak: Fagsak,
+        behandlingstema: Behandlingstema,
+        medTrygdeavgift: Boolean,
+        behandlingId: Long = BEHANDLING_ID,
+        behandlingsstatus: Behandlingsstatus = Behandlingsstatus.IVERKSETTER_VEDTAK,
+        fakturaserieReferanse: String? = null,
+        opprinneligBehandling: Behandling? = null
+    ): Behandlingsresultat {
+        val behandlingsresultat = Behandlingsresultat.forTest {
+            id = behandlingId
+            type = Behandlingsresultattyper.FASTSATT_LOVVALGSLAND
+            this.fakturaserieReferanse = fakturaserieReferanse
+            lovvalgsperiode {
+                lovvalgsland = Land_iso2.NO
+                dekning = Trygdedekninger.FULL_DEKNING_FTRL
+                innvilgelsesresultat = InnvilgelsesResultat.INNVILGET
+                medlemskapstype = Medlemskapstyper.PLIKTIG
+                fom = LocalDate.of(inneværendeÅr, 1, 1)
+                tom = LocalDate.of(inneværendeÅr, 12, 31)
+                bestemmelse = Lovvalgsbestemmelser_trygdeavtale_us.USA_ART5_1
+                if (medTrygdeavgift) {
+                    trygdeavgiftsperiode {
+                        periodeFra = LocalDate.of(inneværendeÅr, 1, 1)
+                        periodeTil = LocalDate.of(inneværendeÅr, 12, 31)
+                        trygdeavgiftsbeløpMd = BigDecimal(5000.0)
+                        trygdesats = BigDecimal(3.5)
+                        grunnlagInntekstperiode {
+                            avgiftspliktigMndInntekt = Penger(5000.0)
+                        }
+                        grunnlagSkatteforholdTilNorge {
+                            skatteplikttype = Skatteplikttype.SKATTEPLIKTIG
+                        }
+                    }
+                }
+            }
+            vedtakMetadata {
+                vedtakstype = Vedtakstyper.FØRSTEGANGSVEDTAK
+                vedtaksdato = Instant.now()
+            }
+            behandling {
+                id = behandlingId
+                tema = behandlingstema
+                type = if (opprinneligBehandling == null) Behandlingstyper.FØRSTEGANG else Behandlingstyper.NY_VURDERING
+                status = behandlingsstatus
+                this.opprinneligBehandling = opprinneligBehandling
+                this.fagsak = fagsak
+            }
+        }
+        every { behandlingsresultatService.hentBehandlingsresultat(behandlingId) } returns behandlingsresultat
+        every { behandlingService.hentBehandling(behandlingId) } returns behandlingsresultat.hentBehandling()
+        every { pdlService.finnFolkeregisterident(BRUKER_AKTØR_ID) } returns Optional.of(BRUKER_AKTØRID)
+        return behandlingsresultat
+    }
+
+    // Vedtak i avtaleland setter ikke betalingsintervall i prosessdataene
+    private fun lagAvtalelandProsessinstans(behandlingsresultat: Behandlingsresultat) = Prosessinstans.forTest {
+        type = ProsessType.IVERKSETT_VEDTAK_TRYGDEAVTALE
+        medData(ProsessDataKey.SAKSBEHANDLER, SAKSBEHANDLER_IDENT)
+        medBehandling(behandlingsresultat.hentBehandling())
     }
 
     // Feltnavnet i FakturaserieDto sier ikke at referansen gjelder serien som erstattes

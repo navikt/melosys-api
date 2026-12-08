@@ -27,7 +27,7 @@ class TilBrevAdresseService(
         var orgDokument: OrganisasjonDokument? = null
 
         when (mottaker.rolle) {
-            Mottakerroller.BRUKER -> persondata = persondataFasade.hentPerson(behandling.fagsak.hentBrukersAktørID())
+            Mottakerroller.BRUKER -> persondata = persondataFasade.hentPersonMedDødsbo(behandling.fagsak.hentBrukersAktørID())
             Mottakerroller.FULLMEKTIG -> {
                 // Når både orgnr og personIdent er satt går brevet til virksomheten;
                 // personIdent identifiserer da kontaktpersonen, ikke brevmottakeren.
@@ -35,7 +35,7 @@ class TilBrevAdresseService(
                     kontaktopplysning = hentKontaktopplysninger(behandling, mottaker)
                     orgDokument = hentOrganisasjonsDokument(kontaktopplysning, mottaker.orgnrNonNull())
                 } else if (mottaker.personIdent != null) {
-                    persondata = persondataFasade.hentPerson(mottaker.personIdent)
+                    persondata = persondataFasade.hentPersonMedDødsbo(mottaker.personIdent)
                 } else {
                     throw FunksjonellException("Fullmektig-mottaker må ha orgnr eller personIdent")
                 }
@@ -59,7 +59,7 @@ class TilBrevAdresseService(
             adresselinjer = DokgenAdresseMapper.mapAdresselinjer(orgDokument, null, kontaktopplysning, persondata)
                 ?.filterNot { StringUtils.isEmpty(it) },
             postnr = DokgenAdresseMapper.mapPostnr(orgDokument, persondata),
-            poststed = if (orgDokument != null) DokgenAdresseMapper.mapPoststed(orgDokument) else mapPoststed(persondata!!),
+            poststed = DokgenAdresseMapper.mapPoststed(orgDokument, persondata),
             region = DokgenAdresseMapper.mapRegionForAdresse(orgDokument, persondata),
             land = DokgenAdresseMapper.mapLandForAdresse(orgDokument, persondata),
         )
@@ -70,7 +70,7 @@ class TilBrevAdresseService(
         var orgDokument: OrganisasjonDokument? = null
 
         if (personIdent != null) {
-            persondata = persondataFasade.hentPerson(personIdent)
+            persondata = persondataFasade.hentPersonMedDødsbo(personIdent)
                 ?: throw FunksjonellException("Finner ikke persondata for personIdent")
         } else if (organisasjonsnummer != null) {
             orgDokument = hentOrganisasjonsDokument(null, organisasjonsnummer)
@@ -83,7 +83,7 @@ class TilBrevAdresseService(
             orgnr = orgDokument?.orgnummer,
             adresselinjer = DokgenAdresseMapper.mapAdresselinjer(orgDokument, null, null, persondata)?.filterNot { StringUtils.isEmpty(it) },
             postnr = DokgenAdresseMapper.mapPostnr(orgDokument, persondata),
-            poststed = if (orgDokument != null) DokgenAdresseMapper.mapPoststed(orgDokument) else mapPoststed(persondata!!),
+            poststed = DokgenAdresseMapper.mapPoststed(orgDokument, persondata),
             region = DokgenAdresseMapper.mapRegionForAdresse(orgDokument, persondata),
             land = DokgenAdresseMapper.mapLandForAdresse(orgDokument, persondata)
         )
@@ -96,9 +96,5 @@ class TilBrevAdresseService(
     private fun hentOrganisasjonsDokument(kontaktopplysning: Kontaktopplysning?, orgnr: String): OrganisasjonDokument {
         val mottakerOrgnr = kontaktopplysning?.kontaktOrgnr ?: orgnr
         return eregFasade.hentOrganisasjon(mottakerOrgnr).dokument as OrganisasjonDokument
-    }
-
-    private fun mapPoststed(persondata: Persondata): String? {
-        return persondata.hentGjeldendePostadresse()?.poststed
     }
 }

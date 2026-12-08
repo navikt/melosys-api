@@ -77,7 +77,7 @@ open class OracleTestContainerBase {
 
     companion object {
         val oracleContainer = OracleContainer(
-            DockerImageName.parse("ghcr.io/navikt/melosys-legacy-avhengigheter/oracle-xe:18.4.0-slim")
+            DockerImageName.parse(ItContainerImages.oracle)
                 .asCompatibleSubstituteFor("gvenzl/oracle-xe")
         )
         private const val useContainer = true // easy way to switch to run against local docker

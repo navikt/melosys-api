@@ -13,6 +13,7 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.kotest.matchers.types.shouldNotBeSameInstanceAs
 import io.mockk.every
 import io.mockk.just
@@ -25,6 +26,7 @@ import no.nav.melosys.domain.avgift.Inntektsperiode
 import no.nav.melosys.domain.avgift.Penger
 import no.nav.melosys.domain.avgift.SkatteforholdTilNorge
 import no.nav.melosys.domain.avgift.Trygdeavgiftsperiode
+import no.nav.melosys.domain.avgift.TrygdeavgiftsperiodeGrunnlag
 import no.nav.melosys.domain.avgift.forTest
 import no.nav.melosys.domain.avgift.inntektForTest
 import no.nav.melosys.domain.avgift.skatteforholdForTest
@@ -813,31 +815,6 @@ class ReplikerBehandlingsresultatServiceTest {
 
 
     @Test
-    fun `filtrerTrygdeavgiftsperioder med toggle PA - feiler når trygdeavgiftsperiode går over flere år`() {
-        unleash.enable(ToggleName.MELOSYS_FAKTURERINGSKOMPONENTEN_IKKE_TIDLIGERE_PERIODER)
-        val inneværendeÅr = LocalDate.now().year
-
-        val periodeFra = LocalDate.of(inneværendeÅr - 1, 9, 1)
-        val periodeTil = LocalDate.of(inneværendeÅr, 8, 31)
-
-        val trygdeavgiftsperioder = listOf(
-            Trygdeavgiftsperiode(
-                id = 1L,
-                periodeFra = periodeFra,
-                periodeTil = periodeTil,
-                trygdeavgiftsbeløpMd = Penger(1000.0),
-                trygdesats = BigDecimal("7.8")
-            )
-        )
-
-        val exception =
-            shouldThrow<IllegalStateException> { replikerBehandlingsresultatService.filtrerTrygdeavgiftsperioder(trygdeavgiftsperioder) }
-
-        exception.message shouldContain "Trygdeavgiftsperiode 1 går over flere år"
-        exception.message shouldContain "($periodeFra - $periodeTil)"
-    }
-
-    @Test
     fun `filtrerTrygdeavgiftsperioder med toggle PA - filtrerer bort perioder som slutter før inneværende år`() {
         unleash.enable(ToggleName.MELOSYS_FAKTURERINGSKOMPONENTEN_IKKE_TIDLIGERE_PERIODER)
         val inneværendeÅr = LocalDate.now().year
@@ -877,12 +854,9 @@ class ReplikerBehandlingsresultatServiceTest {
     }
 
     @Test
-    fun `replikerTrygdeavgiftForPensjonist med toggle PA - feiler når trygdeavgiftsperioder går over flere år`() {
+    fun `replikerTrygdeavgiftForPensjonist med toggle PA - deler periode som går over årsskiftet og dropper tidligere år`() {
         unleash.enable(ToggleName.MELOSYS_FAKTURERINGSKOMPONENTEN_IKKE_TIDLIGERE_PERIODER)
         val inneværendeÅr = LocalDate.now().year
-
-        val periodeFra = LocalDate.of(inneværendeÅr - 1, 9, 1)
-        val periodeTil = LocalDate.of(inneværendeÅr, 8, 31)
 
         val tidligsteInaktiveBehandling = Behandling.forTest {
             id = 1L
@@ -900,19 +874,19 @@ class ReplikerBehandlingsresultatServiceTest {
         val inntektsperiode = inntektForTest {
             id = 1L
             fomDato = LocalDate.of(inneværendeÅr - 1, 6, 1)
-            tomDato = LocalDate.of(inneværendeÅr, 6, 30)
+            tomDato = LocalDate.of(inneværendeÅr + 1, 6, 30)
         }
 
         val skatteforhold = skatteforholdForTest {
             id = 1L
             fomDato = LocalDate.of(inneværendeÅr - 1, 1, 1)
-            tomDato = LocalDate.of(inneværendeÅr, 12, 31)
+            tomDato = LocalDate.of(inneværendeÅr + 1, 12, 31)
         }
 
         val trygdeavgiftsperiode = Trygdeavgiftsperiode(
             id = 1L,
-            periodeFra = periodeFra, // Starter før inneværende år
-            periodeTil = periodeTil, // Slutter i inneværende år
+            periodeFra = LocalDate.of(inneværendeÅr - 1, 9, 1),
+            periodeTil = LocalDate.of(inneværendeÅr + 1, 2, 28),
             trygdeavgiftsbeløpMd = Penger(1000.0),
             trygdesats = BigDecimal("7.8"),
             grunnlagInntekstperiode = inntektsperiode,
@@ -936,13 +910,20 @@ class ReplikerBehandlingsresultatServiceTest {
         val slot = slot<Behandlingsresultat>()
         every { behandlingsresultatService.lagre(capture(slot)) } returnsArgument 0
 
-        val exception =
-            shouldThrow<IllegalStateException> {
-                replikerBehandlingsresultatService.replikerBehandlingsresultat(tidligsteInaktiveBehandling, behandlingReplika)
-            }
+        replikerBehandlingsresultatService.replikerBehandlingsresultat(tidligsteInaktiveBehandling, behandlingReplika)
 
-        exception.message shouldContain "Trygdeavgiftsperiode 1 går over flere år"
-        exception.message shouldContain "($periodeFra - $periodeTil)"
+        val replikertePerioder = slot.captured.helseutgiftDekkesPerioder.single().trygdeavgiftsperioder.sortedBy { it.periodeFra }
+        replikertePerioder.map { it.periodeFra to it.periodeTil } shouldBe listOf(
+            LocalDate.of(inneværendeÅr, 1, 1) to LocalDate.of(inneværendeÅr, 12, 31),
+            LocalDate.of(inneværendeÅr + 1, 1, 1) to LocalDate.of(inneværendeÅr + 1, 2, 28),
+        )
+        replikertePerioder.forAll {
+            it.trygdeavgiftsbeløpMd shouldBe Penger(1000.0)
+            it.trygdesats shouldBe BigDecimal("7.8")
+            it.grunnlagHelseutgiftDekkesPeriode shouldBeSameInstanceAs slot.captured.helseutgiftDekkesPerioder.single()
+            it.grunnlagInntekstperiode?.fomDato shouldBe LocalDate.of(inneværendeÅr, 1, 1)
+            it.grunnlagSkatteforholdTilNorge?.fomDato shouldBe LocalDate.of(inneværendeÅr, 1, 1)
+        }
     }
 
     @Test
@@ -1465,6 +1446,95 @@ class ReplikerBehandlingsresultatServiceTest {
 
         replisertPeriodeNesteAr.periodeFra shouldBe LocalDate.of(inneværendeÅr + 1, 1, 1)
         replisertPeriodeNesteAr.periodeTil shouldBe LocalDate.of(inneværendeÅr + 1, 12, 31)
+    }
+
+    @Test
+    fun `replikerTrygdeavgift med toggle PA - deler periode som går over årsskiftet og dropper tidligere år`() {
+        unleash.enable(ToggleName.MELOSYS_FAKTURERINGSKOMPONENTEN_IKKE_TIDLIGERE_PERIODER)
+        val inneværendeÅr = LocalDate.now().year
+
+        val tidligsteInaktiveBehandling = Behandling.forTest {
+            type = Behandlingstyper.NY_VURDERING
+            fagsak {
+                type = Sakstyper.FTRL
+                tema = Sakstemaer.MEDLEMSKAP_LOVVALG
+            }
+        }
+        val behandlingsresultatOriginal = lagBehandlingsresultatMedData(tidligsteInaktiveBehandling)
+
+        val medlemskapsperiode = medlemskapsperiodeForTest {
+            id = 1L
+            fom = LocalDate.of(inneværendeÅr - 1, 3, 1)
+            tom = LocalDate.of(inneværendeÅr + 1, 2, 28)
+            innvilgelsesresultat = InnvilgelsesResultat.INNVILGET
+        }
+        behandlingsresultatOriginal.medlemskapsperioder.add(medlemskapsperiode)
+
+        val inntektsperiode = inntektForTest {
+            id = 1L
+            fomDato = LocalDate.of(inneværendeÅr - 1, 3, 1)
+            tomDato = LocalDate.of(inneværendeÅr + 1, 2, 28)
+        }
+        val skatteforhold = skatteforholdForTest {
+            id = 1L
+            fomDato = LocalDate.of(inneværendeÅr - 1, 3, 1)
+            tomDato = LocalDate.of(inneværendeÅr + 1, 2, 28)
+        }
+
+        val trygdeavgiftsperiode = Trygdeavgiftsperiode(
+            id = 1L,
+            periodeFra = LocalDate.of(inneværendeÅr - 1, 3, 1),
+            periodeTil = LocalDate.of(inneværendeÅr + 1, 2, 28),
+            trygdeavgiftsbeløpMd = Penger(2000.0),
+            trygdesats = BigDecimal("8.2"),
+            grunnlagMedlemskapsperiode = medlemskapsperiode,
+            grunnlagInntekstperiode = inntektsperiode,
+            grunnlagSkatteforholdTilNorge = skatteforhold
+        )
+        trygdeavgiftsperiode.leggTilGrunnlag(
+            TrygdeavgiftsperiodeGrunnlag(
+                trygdeavgiftsperiode = trygdeavgiftsperiode,
+                medlemskapsperiode = medlemskapsperiode,
+                inntektsperiode = inntektsperiode,
+                skatteforhold = skatteforhold,
+            )
+        )
+        medlemskapsperiode.trygdeavgiftsperioder.add(trygdeavgiftsperiode)
+
+        val behandlingReplika = Behandling.forTest {
+            id = 2L
+            type = Behandlingstyper.NY_VURDERING
+            fagsak {
+                type = Sakstyper.FTRL
+                tema = Sakstemaer.MEDLEMSKAP_LOVVALG
+            }
+        }
+
+        every { behandlingsresultatService.hentBehandlingsresultat(tidligsteInaktiveBehandling.id) } returns behandlingsresultatOriginal
+        val slot = slot<Behandlingsresultat>()
+        every { behandlingsresultatService.lagre(capture(slot)) } returnsArgument 0
+
+        replikerBehandlingsresultatService.replikerBehandlingsresultat(tidligsteInaktiveBehandling, behandlingReplika)
+
+        val medlemskapsperiodeReplika = slot.captured.medlemskapsperioder.single()
+        medlemskapsperiodeReplika.fom shouldBe LocalDate.of(inneværendeÅr - 1, 3, 1)
+        val replikertePerioder = medlemskapsperiodeReplika.trygdeavgiftsperioder.sortedBy { it.periodeFra }
+        replikertePerioder.map { it.periodeFra to it.periodeTil } shouldBe listOf(
+            LocalDate.of(inneværendeÅr, 1, 1) to LocalDate.of(inneværendeÅr, 12, 31),
+            LocalDate.of(inneværendeÅr + 1, 1, 1) to LocalDate.of(inneværendeÅr + 1, 2, 28),
+        )
+        replikertePerioder.forAll { replika ->
+            replika.trygdeavgiftsbeløpMd shouldBe Penger(2000.0)
+            replika.trygdesats shouldBe BigDecimal("8.2")
+            replika.grunnlagMedlemskapsperiode shouldBeSameInstanceAs medlemskapsperiodeReplika
+            val grunnlag = replika.grunnlagListe.single()
+            grunnlag.trygdeavgiftsperiode shouldBeSameInstanceAs replika
+            grunnlag.medlemskapsperiode shouldBeSameInstanceAs medlemskapsperiodeReplika
+            grunnlag.inntektsperiode shouldNotBeSameInstanceAs inntektsperiode
+            grunnlag.inntektsperiode.fomDato shouldBe LocalDate.of(inneværendeÅr, 1, 1)
+            grunnlag.skatteforhold.fomDato shouldBe LocalDate.of(inneværendeÅr, 1, 1)
+        }
+        replikertePerioder[0].grunnlagListe.single() shouldNotBeSameInstanceAs replikertePerioder[1].grunnlagListe.single()
     }
 
 

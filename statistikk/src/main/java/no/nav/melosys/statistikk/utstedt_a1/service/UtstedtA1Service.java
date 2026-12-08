@@ -37,12 +37,15 @@ public class UtstedtA1Service {
         this.landvelgerService = landvelgerService;
     }
 
+    /**
+     * @return false når vedtaket ikke gir A1 og ingen melding er sendt
+     */
     @Transactional(readOnly = true)
-    public void sendMeldingOmUtstedtA1(Long behandlingID) {
+    public boolean sendMeldingOmUtstedtA1(Long behandlingID) {
         Behandlingsresultat behandlingsresultat = behandlingsresultatService.hentBehandlingsresultat(behandlingID);
         if (!a1Produseres(behandlingsresultat)) {
             log.info("Melding om utstedt A1 blir ikke sendt for behandling {}", behandlingID);
-            return;
+            return false;
         }
 
         var lovvalgsbestemmelse = behandlingsresultat.finnLovvalgsperiode().map(Lovvalgsperiode::getBestemmelse).orElse(null);
@@ -55,6 +58,7 @@ public class UtstedtA1Service {
 
         log.info("Produserer melding om utstedt A1 for behandling {}", behandlingID);
         sendMeldingOmUtstedtA1(behandlingsresultat);
+        return true;
     }
 
     private static boolean a1Produseres(Behandlingsresultat behandlingsresultat) {

@@ -13,6 +13,7 @@ import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
+import io.mockk.verify
 import no.nav.melosys.domain.dokument.felles.Land
 import no.nav.melosys.domain.dokument.person.KjoennsType
 import no.nav.melosys.domain.dokument.person.PersonDokument
@@ -27,6 +28,9 @@ import no.nav.melosys.integrasjon.pdl.dto.identer.IdentGruppe.*
 import no.nav.melosys.integrasjon.pdl.dto.identer.Identliste
 import no.nav.melosys.integrasjon.pdl.dto.person.Adressebeskyttelse
 import no.nav.melosys.integrasjon.pdl.dto.person.AdressebeskyttelseGradering
+import no.nav.melosys.integrasjon.pdl.dto.person.Folkeregisterpersonstatus
+import no.nav.melosys.integrasjon.pdl.dto.person.KontaktinformasjonForDoedsbo
+import no.nav.melosys.integrasjon.pdl.dto.person.Person as PdlPerson
 import no.nav.melosys.service.SaksbehandlingDataFactory
 import no.nav.melosys.service.behandling.BehandlingService
 import no.nav.melosys.service.dokument.DokgenTestData
@@ -98,6 +102,23 @@ class PersondataServiceTest {
 
 
         exception.message shouldContain "Finner ikke aktørID"
+    }
+
+    @Test
+    fun `hentFolkeregisteridenterMedHistorikk gir gjeldende og historiske folkeregisteridenter, uten aktørId og NPID`() {
+        every { pdlClient.hentIdenterMedHistorikk("11111") } returns Identliste(
+            listOf(
+                Ident("11111", AKTORID, false),
+                Ident("22222", FOLKEREGISTERIDENT, false),
+                Ident("44444", FOLKEREGISTERIDENT, true),
+                Ident("33333", NPID, false),
+            )
+        )
+
+        persondataService.hentFolkeregisteridenterMedHistorikk("11111") shouldBe listOf(
+            Ident("22222", FOLKEREGISTERIDENT, false),
+            Ident("44444", FOLKEREGISTERIDENT, true),
+        )
     }
 
     @Test
@@ -176,6 +197,61 @@ class PersondataServiceTest {
             }
         }
     }
+
+    @Test
+    fun `hentPersonMedDødsbo død person henter kontakt for dødsboet`() {
+        every { pdlClient.hentPerson("IdNr") } returns lagPerson()
+        every { pdlClient.hentDoedsbo("IdNr") } returns lagPersonMedDødsbo()
+        every { kodeverkService.dekod(any(), any()) } returns "Mocked value"
+
+
+        val persondata = persondataService.hentPersonMedDødsbo("IdNr")
+
+
+        persondata.finnDødsbo().shouldNotBeNull().run {
+            mottakernavn shouldBe "fornavn mellomnavn etternavn DØDSBO"
+            postadresse.shouldNotBeNull().coAdressenavn shouldBe "C/O Kari Nordmann"
+        }
+    }
+
+    @Test
+    fun `hentPersonMedDødsbo levende person henter ikke kontakt for dødsboet`() {
+        every { pdlClient.hentPerson("IdNr") } returns lagPerson().utenDødsfall()
+        every { kodeverkService.dekod(any(), any()) } returns "Mocked value"
+
+
+        val persondata = persondataService.hentPersonMedDødsbo("IdNr")
+
+
+        persondata.finnDødsbo() shouldBe null
+        verify(exactly = 0) { pdlClient.hentDoedsbo(any()) }
+    }
+
+    private fun lagPersonMedDødsbo() = lagPerson().run {
+        PdlPerson(
+            null, null, doedsfall(), null, null, null,
+            setOf(Folkeregisterpersonstatus("doed", metadata(), PdlObjectFactory.folkeregistermetadata())),
+            null, null, null, null, null, null, null, null, null,
+            setOf(
+                KontaktinformasjonForDoedsbo(
+                    LocalDate.of(2024, 1, 2),
+                    KontaktinformasjonForDoedsbo.PersonSomKontakt(
+                        KontaktinformasjonForDoedsbo.Personnavn("Kari", null, "Nordmann"), null
+                    ),
+                    null,
+                    null,
+                    KontaktinformasjonForDoedsbo.Adresse("Gate 1", null, "OSLO", "0010", null)
+                )
+            )
+        )
+    }
+
+    private fun PdlPerson.utenDødsfall() = PdlPerson(
+        adressebeskyttelse(), bostedsadresse(), emptySet(), foedested(), foedselsdato(),
+        folkeregisteridentifikator(), folkeregisterpersonstatus(), forelderBarnRelasjon(), foreldreansvar(),
+        kjoenn(), kontaktadresse(), navn(), oppholdsadresse(), sivilstand(), statsborgerskap(),
+        utenlandskIdentifikasjonsnummer(), kontaktinformasjonForDoedsbo()
+    )
 
     @Test
     fun `hentPersonMedHistorikk aktiv behandling konvertering ok`() {
@@ -362,9 +438,9 @@ class PersondataServiceTest {
 
     private fun lagIdentliste(): Identliste {
         val identliste = Identliste(hashSetOf())
-        identliste.identer().add(Ident("11111", AKTORID))
-        identliste.identer().add(Ident("22222", FOLKEREGISTERIDENT))
-        identliste.identer().add(Ident("33333", NPID))
+        identliste.identer().add(Ident("11111", AKTORID, null))
+        identliste.identer().add(Ident("22222", FOLKEREGISTERIDENT, null))
+        identliste.identer().add(Ident("33333", NPID, null))
         return identliste
     }
 

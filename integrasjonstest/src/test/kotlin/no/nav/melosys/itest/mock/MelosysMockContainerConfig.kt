@@ -1,6 +1,7 @@
 package no.nav.melosys.itest.mock
 
 import mu.KotlinLogging
+import no.nav.melosys.itest.ItContainerImages
 import org.slf4j.LoggerFactory
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.testcontainers.containers.GenericContainer
@@ -28,7 +29,7 @@ object MelosysMockContainerConfig {
      * Docker-image fra Google Artifact Registry.
      * For lokal utvikling, bygg med samme tag: make release (i melosys-docker-compose/mock)
      */
-    const val IMAGE_NAME = "europe-north1-docker.pkg.dev/nais-management-233d/teammelosys/melosys-docker-compose-mock:latest"
+    private val IMAGE_NAME = ItContainerImages.mock
 
     /**
      * Intern port brukt av melosys-mock (server.port=8083 i containeren).

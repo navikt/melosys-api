@@ -13,6 +13,9 @@ import org.springframework.retry.annotation.Retryable;
 public interface PDLClient {
     Identliste hentIdenter(String ident);
 
+    /** Også historiske identer, for eksempel et d-nummer personen har fått fødselsnummer for. */
+    Identliste hentIdenterMedHistorikk(String ident);
+
     Person hentBarn(String ident);
 
     Person hentForelder(String ident);
@@ -22,6 +25,8 @@ public interface PDLClient {
     Person hentPerson(String ident);
 
     Person hentPersonMedHistorikk(String ident);
+
+    Person hentDoedsbo(String ident);
 
     Person hentEktefelleEllerPartner(String ident);
 

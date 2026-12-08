@@ -15,6 +15,7 @@ import no.nav.melosys.domain.Fagsak
 import no.nav.melosys.domain.FagsakTestFactory
 import no.nav.melosys.domain.behandling
 import no.nav.melosys.domain.forTest
+import no.nav.melosys.domain.medlemskapsperiodeForTest
 import no.nav.melosys.domain.kodeverk.Aktoersroller
 import no.nav.melosys.domain.kodeverk.Saksstatuser
 import no.nav.melosys.domain.kodeverk.Sakstemaer
@@ -46,6 +47,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import tools.jackson.module.kotlin.jacksonObjectMapper
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
@@ -123,7 +125,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
         val behandlingsresultat = Behandlingsresultat.forTest { }
         every { årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning(any(), GJELDER_ÅR) } returns
             GjeldendeBehandlingsresultaterForÅrsavregning(
-                behandlingsresultat,
+                nyesteVedtakSomDekkerÅret,
                 sisteBehandlingsresultatMedAvgift = behandlingsresultat,
                 sisteÅrsavregning = behandlingsresultat,
             )
@@ -212,7 +214,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
         every { behandlingsresultatService.hentBehandlingsresultat(any()) } returns behandlingsresultat
         every { årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning(any(), GJELDER_ÅR) } returns
             GjeldendeBehandlingsresultaterForÅrsavregning(
-                behandlingsresultat,
+                nyesteVedtakSomDekkerÅret,
                 sisteBehandlingsresultatMedAvgift = behandlingsresultat,
                 sisteÅrsavregning = behandlingsresultat,
             )
@@ -233,7 +235,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
     @Test
     fun `ekte kjøring uten maksAntall avvises uten å starte jobben`() {
         val kjoering = mockk<SkattepliktigeAarsavregningKjoering>(relaxed = true)
-        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering)
+        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering, mockk())
 
         val utenTak = controller.run(
             SkattehendelseRunRequest(
@@ -262,7 +264,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
     fun `kjøring som startes mens en annen pågår avvises med 409`() {
         val kjoering = mockk<SkattepliktigeAarsavregningKjoering>(relaxed = true)
         every { kjoering.status() } returns mapOf("isRunning" to true)
-        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering)
+        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering, mockk())
 
         val svar = controller.run(
             SkattehendelseRunRequest(listOf(SkattehendelseItem("2024", AKTØR_ID)), skarp = true, maksAntall = 1)
@@ -275,7 +277,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
     @Test
     fun `simulering uten maksAntall slipper gjennom, og ekte kjøring med tak starter jobben`() {
         val kjoering = mockk<SkattepliktigeAarsavregningKjoering>(relaxed = true)
-        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering)
+        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering, mockk())
         val hendelser = listOf(SkattehendelseItem("2024", AKTØR_ID))
 
         controller.run(SkattehendelseRunRequest(hendelser, skarp = false)).statusCode shouldBe HttpStatus.OK
@@ -288,7 +290,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
     @Test
     fun `gjelderAar starter kjøringen med hendelser fra melosys-skattehendelser`() {
         val kjoering = mockk<SkattepliktigeAarsavregningKjoering>(relaxed = true)
-        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering)
+        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering, mockk())
         val publisertEtter = LocalDateTime.of(2026, 9, 8, 0, 0)
 
         val svar = controller.run(
@@ -319,7 +321,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
     @Test
     fun `liste med publisertEtter avvises, og svaret viser ikke aarFilter for en liste`() {
         val kjoering = mockk<SkattepliktigeAarsavregningKjoering>(relaxed = true)
-        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering)
+        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering, mockk())
         val hendelser = listOf(SkattehendelseItem("2025", AKTØR_ID))
 
         controller.run(
@@ -336,7 +338,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
     @Test
     fun `run avvises når både liste og gjelderAar mangler eller begge er sendt`() {
         val kjoering = mockk<SkattepliktigeAarsavregningKjoering>(relaxed = true)
-        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering)
+        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering, mockk())
 
         controller.run(SkattehendelseRunRequest()).statusCode shouldBe HttpStatus.BAD_REQUEST
         controller.run(
@@ -350,7 +352,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
     @Test
     fun `ekte kjøring med gjelderAar avvises når hoppOverSakerMedAarsavregning er slått av, simulering slipper gjennom`() {
         val kjoering = mockk<SkattepliktigeAarsavregningKjoering>(relaxed = true)
-        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering)
+        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering, mockk())
 
         controller.run(
             SkattehendelseRunRequest(
@@ -393,7 +395,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
     @Test
     fun `ekte kjøring med gjelderAar krever personIder, og personIder krever gjelderAar og minst én id`() {
         val kjoering = mockk<SkattepliktigeAarsavregningKjoering>(relaxed = true)
-        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering)
+        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering, mockk())
 
         controller.run(SkattehendelseRunRequest(gjelderAar = 2025, skarp = true, maksAntall = 10))
             .statusCode shouldBe HttpStatus.BAD_REQUEST
@@ -413,7 +415,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
     @Test
     fun `ekte kjøring med gjelderAar bruker standardverdiene og slipper gjennom uten publisertEtter`() {
         val kjoering = mockk<SkattepliktigeAarsavregningKjoering>(relaxed = true)
-        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering)
+        val controller = SkattepliktigeAarsavregningKjoeringController(kjoering, mockk())
 
         val svar = controller.run(SkattehendelseRunRequest(gjelderAar = 2025, skarp = true, maksAntall = 10, personIder = listOf(7)))
 
@@ -681,9 +683,17 @@ class SkattepliktigeAarsavregningKjoeringTest {
         every { fagsakService.hentFagsakerMedAktør(Aktoersroller.BRUKER, AKTØR_ID) } returns listOf(fagsak)
 
         val behandlingsresultat = Behandlingsresultat.forTest { }
+        val vedtakForBeggeÅr = Behandlingsresultat.forTest {
+            medlemskapsperioder.add(
+                medlemskapsperiodeForTest {
+                    fom = LocalDate.of(2023, 1, 1)
+                    tom = LocalDate.of(2024, 12, 31)
+                }
+            )
+        }
         every { årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning(any(), any()) } returns
             GjeldendeBehandlingsresultaterForÅrsavregning(
-                behandlingsresultat,
+                vedtakForBeggeÅr,
                 sisteBehandlingsresultatMedAvgift = behandlingsresultat,
                 sisteÅrsavregning = behandlingsresultat,
             )
@@ -724,7 +734,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
             RuntimeException("oppslag feilet for MEL-1")
         every { årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning("MEL-2", GJELDER_ÅR) } returns
             GjeldendeBehandlingsresultaterForÅrsavregning(
-                behandlingsresultat,
+                nyesteVedtakSomDekkerÅret,
                 sisteBehandlingsresultatMedAvgift = behandlingsresultat,
                 sisteÅrsavregning = behandlingsresultat,
             )
@@ -790,7 +800,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
         val behandlingsresultat = Behandlingsresultat.forTest { }
         every { årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning(any(), GJELDER_ÅR) } returns
             GjeldendeBehandlingsresultaterForÅrsavregning(
-                behandlingsresultat,
+                nyesteVedtakSomDekkerÅret,
                 sisteBehandlingsresultatMedAvgift = behandlingsresultat,
                 sisteÅrsavregning = behandlingsresultat,
             )
@@ -830,7 +840,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
         val behandlingsresultat = Behandlingsresultat.forTest { }
         every { årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning(any(), any()) } returns
             GjeldendeBehandlingsresultaterForÅrsavregning(
-                behandlingsresultat,
+                nyesteVedtakSomDekkerÅret,
                 sisteBehandlingsresultatMedAvgift = behandlingsresultat,
                 sisteÅrsavregning = behandlingsresultat,
             )
@@ -869,7 +879,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
         val behandlingsresultat = Behandlingsresultat.forTest { }
         every { årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning(any(), any()) } returns
             GjeldendeBehandlingsresultaterForÅrsavregning(
-                behandlingsresultat,
+                nyesteVedtakSomDekkerÅret,
                 sisteBehandlingsresultatMedAvgift = behandlingsresultat,
                 sisteÅrsavregning = behandlingsresultat,
             )
@@ -909,7 +919,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
         val behandlingsresultat = Behandlingsresultat.forTest { }
         every { årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning(any(), any()) } returns
             GjeldendeBehandlingsresultaterForÅrsavregning(
-                behandlingsresultat,
+                nyesteVedtakSomDekkerÅret,
                 sisteBehandlingsresultatMedAvgift = behandlingsresultat,
                 sisteÅrsavregning = behandlingsresultat,
             )
@@ -988,7 +998,7 @@ class SkattepliktigeAarsavregningKjoeringTest {
             listOf(SkattehendelseItem(gjelderPeriode = "2023", identifikator = AKTØR_ID, personId = 7))
         )
 
-        with(jacksonObjectMapper().readTree(SkattepliktigeAarsavregningKjoeringController(service).rapport().body!!).single()) {
+        with(jacksonObjectMapper().readTree(SkattepliktigeAarsavregningKjoeringController(service, mockk()).rapport().body!!).single()) {
             this["saksnummer"].asString() shouldBe "MEL-1"
             this["personId"].asLong() shouldBe 7
             has("identifikator") shouldBe false
@@ -1193,10 +1203,19 @@ class SkattepliktigeAarsavregningKjoeringTest {
             "antallSakerHoppetOverPgaAarsavregning",
         ).sumOf { this[it] as? Int ?: 0 }
 
+    private val nyesteVedtakSomDekkerÅret = Behandlingsresultat.forTest {
+        medlemskapsperioder.add(
+            medlemskapsperiodeForTest {
+                fom = LocalDate.of(GJELDER_ÅR, 1, 1)
+                tom = LocalDate.of(GJELDER_ÅR, 12, 31)
+            }
+        )
+    }
+
     private fun stubTrygdeavgift(behandlingsresultat: Behandlingsresultat) {
         every { årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning(any(), GJELDER_ÅR) } returns
             GjeldendeBehandlingsresultaterForÅrsavregning(
-                behandlingsresultat,
+                nyesteVedtakSomDekkerÅret,
                 sisteBehandlingsresultatMedAvgift = behandlingsresultat,
                 sisteÅrsavregning = behandlingsresultat,
             )

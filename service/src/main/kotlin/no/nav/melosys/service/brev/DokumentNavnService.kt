@@ -15,7 +15,6 @@ import no.nav.melosys.service.dokument.DokumentproduksjonsInfo
 import no.nav.melosys.service.ftrl.medlemskapsperiode.MedlemskapsperiodeService
 import org.springframework.stereotype.Service
 import org.springframework.util.StringUtils
-import org.springframework.util.StringUtils.hasText
 
 
 @Service
@@ -87,11 +86,8 @@ class DokumentNavnService(
             return dokumentproduksjonsInfo.journalføringsTittel
         }
 
-        val tittel = brevbestilling.dokumentTittel ?: brevbestilling.fritekstTittel ?: ""
-
-        if (!hasText(tittel)) {
-            throw FunksjonellException("Tittel til fritekstbrev mangler, behandlingId:" + brevbestilling.behandlingId)
-        }
+        val tittel = listOf(brevbestilling.dokumentTittel, brevbestilling.fritekstTittel).firstOrNull { !it.isNullOrBlank() }
+            ?: throw FunksjonellException("Tittel til fritekstbrev mangler, behandlingId:" + brevbestilling.behandlingId)
 
         if ("Request to remain subject to Norwegian legislation" == tittel) {
             return "Søknad om unntak"

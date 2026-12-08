@@ -10,6 +10,7 @@ import no.nav.melosys.domain.brev.DokgenBrevbestilling;
 import no.nav.melosys.domain.brev.Postadresse;
 import no.nav.melosys.domain.dokument.organisasjon.OrganisasjonDokument;
 import no.nav.melosys.domain.kodeverk.Mottakerroller;
+import no.nav.melosys.domain.person.Dødsbo;
 import no.nav.melosys.domain.person.Persondata;
 import no.nav.melosys.integrasjon.dokgen.dto.felles.Mottaker;
 
@@ -21,7 +22,23 @@ public final class DokgenAdresseMapper {
     }
 
     public static String mapNavn(OrganisasjonDokument org, Persondata persondata) {
-        return org == null ? persondata.getSammensattNavn() : org.getNavn();
+        if (org != null) {
+            return org.getNavn();
+        }
+        Dødsbo dødsbo = finnDødsboMedGyldigKontakt(persondata);
+        return dødsbo != null ? dødsbo.getMottakernavn() : persondata.getSammensattNavn();
+    }
+
+    // Brev til døde personer sendes til kontakten for dødsboet, så brevet skal vise samme adresse (MELOSYS-8392).
+    private static Postadresse hentPostadresse(Persondata persondata) {
+        Dødsbo dødsbo = finnDødsboMedGyldigKontakt(persondata);
+        return dødsbo != null ? dødsbo.getPostadresse() : persondata.hentGjeldendePostadresse();
+    }
+
+    @Nullable
+    private static Dødsbo finnDødsboMedGyldigKontakt(Persondata persondata) {
+        Dødsbo dødsbo = persondata.finnDødsbo();
+        return dødsbo != null && dødsbo.harGyldigKontakt() ? dødsbo : null;
     }
 
     @Nullable
@@ -29,7 +46,7 @@ public final class DokgenAdresseMapper {
                                                 Kontaktopplysning kontaktopplysning, Persondata persondata) {
         List<String> adresselinjer;
         if (org == null) {
-            Postadresse postadresse = persondata.hentGjeldendePostadresse();
+            Postadresse postadresse = hentPostadresse(persondata);
             adresselinjer = postadresse != null ? postadresse.adresselinjer() : null;
         } else {
             StrukturertAdresse orgAdresse = org.hentTilgjengeligAdresse();
@@ -49,7 +66,7 @@ public final class DokgenAdresseMapper {
     public static String mapPostnr(OrganisasjonDokument org, Persondata persondata) {
         String postNr;
         if (org == null) {
-            Postadresse postadresse = persondata.hentGjeldendePostadresse();
+            Postadresse postadresse = hentPostadresse(persondata);
             postNr = postadresse != null ? postadresse.postnr() : null;
         } else {
             StrukturertAdresse orgAdresse = org.hentTilgjengeligAdresse();
@@ -65,7 +82,7 @@ public final class DokgenAdresseMapper {
     public static String mapPoststed(OrganisasjonDokument org, Persondata persondata) {
         String poststed;
         if (org == null) {
-            Postadresse postadresse = persondata.hentGjeldendePostadresse();
+            Postadresse postadresse = hentPostadresse(persondata);
             poststed = postadresse != null ? postadresse.poststed() : null;
         } else {
             StrukturertAdresse orgAdresse = org.hentTilgjengeligAdresse();
@@ -78,7 +95,7 @@ public final class DokgenAdresseMapper {
     public static String mapLandForAdresse(OrganisasjonDokument org, Persondata persondata) {
         String landkode;
         if (org == null) {
-            Postadresse postadresse = persondata.hentGjeldendePostadresse();
+            Postadresse postadresse = hentPostadresse(persondata);
             landkode = postadresse != null ? postadresse.landkode() : null;
         } else {
             StrukturertAdresse orgAdresse = org.hentTilgjengeligAdresse();
@@ -90,7 +107,7 @@ public final class DokgenAdresseMapper {
     public static String mapRegionForAdresse(OrganisasjonDokument org, Persondata persondata) {
         String region;
         if (org == null) {
-            Postadresse postadresse = persondata.hentGjeldendePostadresse();
+            Postadresse postadresse = hentPostadresse(persondata);
             region = postadresse != null ? postadresse.region() : null;
         } else {
             StrukturertAdresse orgAdresse = org.hentTilgjengeligAdresse();

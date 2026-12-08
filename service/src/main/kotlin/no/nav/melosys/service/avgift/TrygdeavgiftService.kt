@@ -2,7 +2,6 @@ package no.nav.melosys.service.avgift
 
 import no.nav.melosys.domain.Behandlingsresultat
 import no.nav.melosys.domain.avgift.Trygdeavgiftsperiode
-import no.nav.melosys.domain.kodeverk.Trygdeavgiftmottaker
 import no.nav.melosys.service.behandling.BehandlingsresultatService
 import no.nav.melosys.service.sak.FagsakService
 import no.nav.melosys.service.sak.FagsakService.UGYLDIGE_SAKSSTATUSER_FOR_TRYGDEAVGIFT
@@ -62,10 +61,8 @@ class TrygdeavgiftService(
         else harTrygdeavgift(resultat, sjekkFakturaserie) && trygdeavgiftMottakerService.skalBetalesTilNav(resultat)
 
     fun harFakturerbarTrygdeavgiftEosPensjonist(resultat: Behandlingsresultat, sjekkFakturaserie: Boolean = false) =
-        harTrygdeavgift(resultat, sjekkFakturaserie) && (listOf(
-            Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV,
-            Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV_OG_SKATT
-        ).contains(trygdeavgiftMottakerService.getTrygdeavgiftMottaker(resultat.hentId())))
+        harTrygdeavgift(resultat, sjekkFakturaserie) &&
+            trygdeavgiftMottakerService.getTrygdeavgiftMottaker(resultat.hentId()).skalBetalesTilNav()
 
     private fun harTrygdeavgift(resultat: Behandlingsresultat, sjekkFakturaserie: Boolean = false) =
         harTrygdeavgift(resultat) && (!sjekkFakturaserie || harBestiltFakturaserie(resultat))

@@ -10,9 +10,12 @@ import org.springframework.stereotype.Service
 class MinstebeløpService(
     private val trygdeavgiftClient: TrygdeavgiftClient
 ) {
+    @Deprecated("Bruk hentMinstebeløp")
     fun finnMinstebeløp(perioder: Collection<Trygdeavgiftsperiode>): MinstebeløpResponse? =
         perioder.filter { it.beregningsregel != Avgiftsberegningsregel.ORDINÆR }.maxByOrNull { it.periodeTil }
             ?.let { trygdeavgiftClient.hentMinstebeløp(it.periodeTil.year) }
+
+    fun hentMinstebeløp(år: Int): MinstebeløpResponse = trygdeavgiftClient.hentMinstebeløp(år)
 }
 
 

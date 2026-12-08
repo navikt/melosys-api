@@ -89,8 +89,8 @@ class DokgenMalMapper(
     internal fun lagIkkeYrkesaktivVedtaksbrev(brevbestilling: IkkeYrkesaktivBrevbestilling): IkkeYrkesaktivVedtaksbrev {
         val behandlingsresultat = dokgenMapperDatahenter.hentBehandlingsresultat(brevbestilling.behandlingNonNull().id)
         val lovvalgsperiode = behandlingsresultat.hentValidertPeriodeOmLovvalg()
-        val mottatteOpplysningerData =
-            behandlingsresultat.hentBehandling().mottatteOpplysninger!!.mottatteOpplysningerData as SøknadIkkeYrkesaktiv
+        val mottatteOpplysningerData = behandlingsresultat.hentBehandling()
+            .hentMottatteOpplysningerDataForBrev(SøknadIkkeYrkesaktiv::class)
         val oppholdsland = Land_iso2.valueOf(mottatteOpplysningerData.soeknadsland.landkoder[0]).beskrivelse
         val bestemmelse = lovvalgsperiode.bestemmelse
         val bestemmelseBeskrivelse = bestemmelse.beskrivelse

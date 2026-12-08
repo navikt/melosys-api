@@ -89,14 +89,14 @@ class DefaultSedRuterTest {
         val fagsak = lagFagsak()
 
         every { fagsakService.finnFagsakFraArkivsakID(GSAK_SAKSNUMMER) } returns Optional.of(fagsak)
-        every { oppgaveService.finnÅpenBehandlingsoppgaveMedFagsaksnummer(SAKSNUMMER) } returns Optional.of(oppgave)
+        every { oppgaveService.finnÅpenBehandlingsoppgaveIkkeÅrsavregningMedFagsaksnummer(SAKSNUMMER) } returns Optional.of(oppgave)
 
         defaultSedRuter.rutSedTilBehandling(prosessinstans, GSAK_SAKSNUMMER)
 
         prosessinstans.behandling shouldNotBe null
         verify { prosessinstansService.opprettProsessinstansSedJournalføring(fagsak.finnAktivBehandlingIkkeÅrsavregning(), melosysEessiMelding) }
         verify { behandlingService.endreStatus(any<Long>(), eq(Behandlingsstatus.VURDER_DOKUMENT)) }
-        verify { oppgaveService.finnÅpenBehandlingsoppgaveMedFagsaksnummer(SAKSNUMMER) }
+        verify { oppgaveService.finnÅpenBehandlingsoppgaveIkkeÅrsavregningMedFagsaksnummer(SAKSNUMMER) }
         verify { oppgaveService.oppdaterOppgave(eq(oppgaveId), any<OppgaveOppdatering>()) }
     }
 
@@ -118,7 +118,7 @@ class DefaultSedRuterTest {
         prosessinstans.behandling shouldNotBe null
         verify { prosessinstansService.opprettProsessinstansSedJournalføring(fagsak.hentSistAktivBehandlingIkkeÅrsavregning(), melosysEessiMelding) }
         verify(exactly = 0) { behandlingService.endreStatus(any<Long>(), any()) }
-        verify(exactly = 0) { oppgaveService.finnÅpenBehandlingsoppgaveMedFagsaksnummer(any()) }
+        verify(exactly = 0) { oppgaveService.finnÅpenBehandlingsoppgaveIkkeÅrsavregningMedFagsaksnummer(any()) }
         verify(exactly = 0) { oppgaveService.opprettJournalføringsoppgave(any(), any()) }
     }
 
@@ -136,7 +136,7 @@ class DefaultSedRuterTest {
         )
         val behandling = fagsak.finnAktivBehandlingIkkeÅrsavregning()!!
         every { fagsakService.finnFagsakFraArkivsakID(GSAK_SAKSNUMMER) } returns Optional.of(fagsak)
-        every { oppgaveService.finnÅpenBehandlingsoppgaveMedFagsaksnummer(any()) } returns Optional.empty()
+        every { oppgaveService.finnÅpenBehandlingsoppgaveIkkeÅrsavregningMedFagsaksnummer(any()) } returns Optional.empty()
         every { oppgaveService.lagBehandlingsoppgave(any()) } returns oppgaveFactory.lagBehandlingsoppgave(
             behandling,
             LocalDate.now(),

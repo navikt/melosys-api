@@ -22,6 +22,7 @@ public record Person(
     Collection<Oppholdsadresse> oppholdsadresse,
     Collection<Sivilstand> sivilstand,
     Collection<Statsborgerskap> statsborgerskap,
-    Collection<UtenlandskIdentifikasjonsnummer> utenlandskIdentifikasjonsnummer
+    Collection<UtenlandskIdentifikasjonsnummer> utenlandskIdentifikasjonsnummer,
+    Collection<KontaktinformasjonForDoedsbo> kontaktinformasjonForDoedsbo
 ) {
 }

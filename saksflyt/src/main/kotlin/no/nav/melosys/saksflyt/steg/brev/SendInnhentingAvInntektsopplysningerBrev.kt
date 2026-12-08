@@ -39,9 +39,10 @@ private val log = KotlinLogging.logger { }
  * et eget brev-toggle er ikke nødvendig.
  *
  * Brevet sendes ikke dersom mottakeren er en person som mangler adresse (dokgen kan ikke lage brevet),
- * eller en virksomhet som er slettet i Enhetsregisteret (dokdist avviser utsendingen).
- * Da oppdateres oppgaven i stedet, slik at saksbehandler følger opp manuelt (MELOSYS-8378).
- * Er det fullmektig-virksomheten som er slettet, sendes brevet til bruker i stedet hvis bruker har adresse.
+ * en virksomhet som er slettet i Enhetsregisteret, eller en person som er død uten gyldig kontakt for
+ * dødsboet (dokdist avviser utsendingen). Da oppdateres oppgaven i stedet, slik at saksbehandler følger
+ * opp manuelt (MELOSYS-8378, MELOSYS-8392). Er det fullmektig som ikke kan motta brevet, sendes brevet
+ * til bruker i stedet hvis bruker kan motta det.
  */
 @Component
 class SendInnhentingAvInntektsopplysningerBrev(
@@ -67,20 +68,19 @@ class SendInnhentingAvInntektsopplysningerBrev(
         val årsakIkkeSendt = finnÅrsakTilAtBrevIkkeKanSendes(brevmottaker)
         when {
             årsakIkkeSendt == null -> sendBrev(behandling)
-            årsakIkkeSendt is ÅrsakIkkeSendtInnhentingsbrev.VirksomhetSlettet && brevmottaker.rolle == Mottakerroller.FULLMEKTIG ->
-                sendBrevTilBrukerIStedetForFullmektig(behandling, årsakIkkeSendt)
+            brevmottaker.rolle == Mottakerroller.FULLMEKTIG -> sendBrevTilBrukerIStedetForFullmektig(behandling, årsakIkkeSendt)
             else -> oppdaterOppgaveIStedetForBrev(behandling, årsakIkkeSendt)
         }
     }
 
-    private fun sendBrevTilBrukerIStedetForFullmektig(behandling: Behandling, årsakFullmektig: ÅrsakIkkeSendtInnhentingsbrev.VirksomhetSlettet) {
+    private fun sendBrevTilBrukerIStedetForFullmektig(behandling: Behandling, årsakFullmektig: ÅrsakIkkeSendtInnhentingsbrev) {
         val brukersAktørId = behandling.fagsak.hentBrukersAktørID()
         val årsakBruker = finnÅrsakForPerson(Mottaker(rolle = Mottakerroller.BRUKER, aktørId = brukersAktørId))
         if (årsakBruker != null) {
             oppdaterOppgaveIStedetForBrev(behandling, årsakBruker)
             return
         }
-        log.info { "Fullmektig ${årsakFullmektig.orgnr} er slettet, sender innhentingsbrev til bruker for sak ${behandling.fagsak.saksnummer}, behandling ${behandling.id}" }
+        log.info { "Fullmektig kan ikke motta innhentingsbrev ($årsakFullmektig), sender til bruker for sak ${behandling.fagsak.saksnummer}, behandling ${behandling.id}" }
         sendBrev(behandling, brukersFnr = persondataFasade.hentFolkeregisterident(brukersAktørId))
     }
 
@@ -103,9 +103,8 @@ class SendInnhentingAvInntektsopplysningerBrev(
     }
 
     private fun finnÅrsakTilAtBrevIkkeKanSendes(mottaker: Mottaker): ÅrsakIkkeSendtInnhentingsbrev? = when {
-        mottaker.erOrganisasjon() -> mottaker.orgnrNonNull().let { orgnr ->
-            ÅrsakIkkeSendtInnhentingsbrev.VirksomhetSlettet(orgnr).takeIf { erVirksomhetSlettet(orgnr) }
-        }
+        mottaker.erOrganisasjon() ->
+            ÅrsakIkkeSendtInnhentingsbrev.MottakerManglerAdresse.takeIf { erVirksomhetSlettet(mottaker.orgnrNonNull()) }
         else -> finnÅrsakForPerson(mottaker)
     }
 
@@ -113,15 +112,22 @@ class SendInnhentingAvInntektsopplysningerBrev(
         val organisasjon = eregFasade.hentOrganisasjon(orgnr).dokument as OrganisasjonDokument
         val opphoersdato = organisasjon.organisasjonDetaljer.opphoersdato ?: return false
         return opphoersdato.isBefore(LocalDate.now())
+            .also { erSlettet -> if (erSlettet) log.info { "Virksomhet $orgnr er slettet ($opphoersdato)" } }
     }
 
     private fun finnÅrsakForPerson(mottaker: Mottaker): ÅrsakIkkeSendtInnhentingsbrev? {
         val ident = mottaker.personIdent ?: mottaker.aktørId ?: return null
-        val persondata = persondataFasade.hentPerson(ident)
+        val persondata = persondataFasade.hentPersonMedDødsbo(ident)
+        val dødsbo = persondata.finnDødsbo()
         return when {
+            // Fullmakten faller bort når fullmektig dør, så brevet skal ikke til fullmektigens dødsbo.
+            mottaker.rolle == Mottakerroller.FULLMEKTIG && persondata.erPersonDød() ->
+                ÅrsakIkkeSendtInnhentingsbrev.PersonDødUtenAdresse
+            // Brevet sendes da til kontakten for dødsboet, og dokdist avviser utsendingen hvis gyldig kontakt mangler.
+            dødsbo != null -> ÅrsakIkkeSendtInnhentingsbrev.PersonDødUtenAdresse.takeUnless { dødsbo.harGyldigKontakt() }
             !persondata.manglerGyldigRegistrertAdresse() -> null
             persondata.erPersonDød() -> ÅrsakIkkeSendtInnhentingsbrev.PersonDødUtenAdresse
-            else -> ÅrsakIkkeSendtInnhentingsbrev.PersonUtenAdresse
+            else -> ÅrsakIkkeSendtInnhentingsbrev.MottakerManglerAdresse
         }
     }
 }

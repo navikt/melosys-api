@@ -1,0 +1,95 @@
+[
+  {
+    "beregnetPeriode": {
+      "periode": {
+        "fom": "2024-01-01",
+        "tom": "2024-02-28"
+      },
+      "sats": null,
+      "månedsavgift": {
+        "verdi": 3660.0,
+        "valuta": {
+          "kode": "NOK",
+          "desimaler": 2
+        }
+      }
+    },
+    "grunnlag": {
+      "medlemskapsperiodeId": "28fd36c8-81a4-455f-958e-44d8f7f06bc6",
+      "skatteforholdsperiodeId": "28fd36c8-81a4-455f-958e-44d8f7f06bc6",
+      "inntektsperiodeId": "28fd36c8-81a4-455f-958e-44d8f7f06bc6"
+    },
+    "grunnlagListe": [
+      {
+        "medlemskapsperiodeId": "28fd36c8-81a4-455f-958e-44d8f7f06bc6",
+        "skatteforholdsperiodeId": "28fd36c8-81a4-455f-958e-44d8f7f06bc6",
+        "inntektsperiodeId": "28fd36c8-81a4-455f-958e-44d8f7f06bc6"
+      }
+    ],
+    "beregningsregel": "TJUEFEM_PROSENT_REGEL",
+    "avgiftsdel": "PENSJON",
+    "beregningsforklaring": {
+      "aar": 2024,
+      "inntektsgruppe": "PENSJONSDEL",
+      "valgtRegel": "TJUEFEM_PROSENT_REGEL",
+      "aarsak": "BEREGNET",
+      "inntektsgrunnlag": [
+        {
+          "inntektskilde": "ARBEIDSINNTEKT_FRA_NORGE",
+          "fom": "2024-01-01",
+          "tom": "2024-02-28",
+          "maanedsbeloep": 50000,
+          "antallMaaneder": 1.97,
+          "sumBeloep": 98500
+        }
+      ],
+      "ekskluderteInntekter": [],
+      "sumAarligInntekt": 98500,
+      "minstebeloep": 69650,
+      "inntektOverMinstebeloep": 28850,
+      "maksimalAvgift25Prosent": 7212,
+      "ordinaerAvgift": 20685,
+      "ordinaerAvgiftPoster": [
+        {
+          "inntektskilde": "ARBEIDSINNTEKT_FRA_NORGE",
+          "grunnlag": 98500,
+          "sats": 21.0,
+          "beloep": 20685
+        }
+      ],
+      "ordinaerAvgiftPerDel": [],
+      "fastsattAvgift": 7212,
+      "fastsattAvgiftPerMaaned": 3660
+    },
+    "satser": [
+      {
+        "sats": 21.0,
+        "avgiftsdel": "PENSJON",
+        "grunnlag": {
+          "dekning": "PENSJON_UTEN_YRKESSKADETRYGD",
+          "periode": {
+            "fom": "2024-01-01",
+            "tom": "2024-02-28"
+          },
+          "inntektskilde": "ARBEIDSINNTEKT_FRA_NORGE",
+          "skatteplikt": "IKKE_SKATTEPLIKTIG",
+          "arbeidsgiverBetalerAvgift": true
+        }
+      },
+      {
+        "sats": 0.0,
+        "avgiftsdel": "PENSJON",
+        "grunnlag": {
+          "dekning": "TILLEGG_YRKESSKADETRYGD",
+          "periode": {
+            "fom": "2024-01-01",
+            "tom": "2024-02-28"
+          },
+          "inntektskilde": "ARBEIDSINNTEKT_FRA_NORGE",
+          "skatteplikt": "IKKE_SKATTEPLIKTIG",
+          "arbeidsgiverBetalerAvgift": true
+        }
+      }
+    ]
+  }
+]

@@ -140,32 +140,17 @@ class MottatteOpplysningerService(
         behandling: Behandling, periode: Periode?, soeknadsland: Soeknadsland?
     ): MottatteOpplysninger? {
         val behandlingID = behandling.id
-        if (saksbehandlingRegler.harIngenFlyt(behandling)) {
+        val type = utledSøknadstype(behandling) ?: run {
             log.info { "Søknad trengs ikke og opprettes ikke for behandling $behandlingID med tema ${behandling.tema}" }
             return null
         }
 
-        val type: Mottatteopplysningertyper?
-        val data: MottatteOpplysningerData?
-
-        if (saksbehandlingRegler.harIkkeYrkesaktivFlyt(behandling)) {
-            type = Mottatteopplysningertyper.SØKNAD_IKKE_YRKESAKTIV
-            data = SøknadIkkeYrkesaktiv()
-        } else {
-            when (behandling.fagsak.type) {
-                Sakstyper.EU_EOS -> {
-                    type = Mottatteopplysningertyper.SØKNAD_A1_YRKESAKTIVE_EØS
-                    data = Soeknad()
-                }
-                Sakstyper.FTRL, Sakstyper.TRYGDEAVTALE -> {
-                    type = Mottatteopplysningertyper.SØKNAD_YRKESAKTIVE_NORGE_ELLER_UTENFOR_EØS
-                    data = SøknadNorgeEllerUtenforEØS()
-                }
-                else -> throw FunksjonellException("Ukjent sakstype ${behandling.fagsak.type} for behandling $behandlingID")
-            }
-        }
-
-        data.apply {
+        val data = when (type) {
+            Mottatteopplysningertyper.SØKNAD_IKKE_YRKESAKTIV -> SøknadIkkeYrkesaktiv()
+            Mottatteopplysningertyper.SØKNAD_A1_YRKESAKTIVE_EØS -> Soeknad()
+            Mottatteopplysningertyper.SØKNAD_YRKESAKTIVE_NORGE_ELLER_UTENFOR_EØS -> SøknadNorgeEllerUtenforEØS()
+            else -> error("Søknadstype $type støttes ikke")
+        }.apply {
             this.periode = periode
             this.soeknadsland = soeknadsland
         }
@@ -179,6 +164,54 @@ class MottatteOpplysningerService(
 
         log.info("Opprettet søknad for behandling {}.", behandlingID)
         return mottatteOpplysninger
+    }
+
+    /**
+     * Typen på mottatteopplysningene må følge flyten for ikke-yrkesaktive, ellers caster vedtaksbrevet
+     * feil datatype. Inn i flyten konverteres alle typer, også anmodning/attest, SED og utsendte
+     * arbeidstakere, fordi brevet krever [SøknadIkkeYrkesaktiv]. Ut av flyten blir typen søknad for
+     * sakstypen. Typen røres ikke når flyten er uendret.
+     *
+     * jsonData leses på nytt som ny type, slik at felles felt bevares. Det gjelder blant annet medfølgende
+     * familie, som replikerte avklartefakta peker på. Bare typespesifikke felt forsvinner.
+     */
+    @Transactional
+    fun synkroniserMottatteOpplysningerMedFlyt(behandling: Behandling) {
+        val mottatteOpplysninger = behandling.mottatteOpplysninger ?: return
+        val harIkkeYrkesaktivType = mottatteOpplysninger.type == Mottatteopplysningertyper.SØKNAD_IKKE_YRKESAKTIV
+        if (saksbehandlingRegler.harIkkeYrkesaktivFlyt(behandling) == harIkkeYrkesaktivType) {
+            return
+        }
+        val ønsketType = utledSøknadstype(behandling) ?: run {
+            log.info {
+                "Konverterer ikke mottatteopplysninger av type ${mottatteOpplysninger.type} for behandling " +
+                    "${behandling.id}, fordi tema ${behandling.tema} ikke har noen flyt"
+            }
+            return
+        }
+
+        log.info(
+            "Konverterer mottatteopplysninger for behandling {} fra type {} til {} etter temaskifte",
+            behandling.id, mottatteOpplysninger.type, ønsketType
+        )
+
+        mottatteOpplysninger.type = ønsketType
+        MottatteOpplysningerKonverterer.lastMottatteOpplysninger(mottatteOpplysninger)
+        MottatteOpplysningerKonverterer.oppdaterMottatteOpplysninger(mottatteOpplysninger)
+        mottatteOpplysningerRepository.saveAndFlush(mottatteOpplysninger)
+    }
+
+    private fun utledSøknadstype(behandling: Behandling): Mottatteopplysningertyper? {
+        if (saksbehandlingRegler.harIngenFlyt(behandling)) {
+            return null
+        }
+        return if (saksbehandlingRegler.harIkkeYrkesaktivFlyt(behandling)) {
+            Mottatteopplysningertyper.SØKNAD_IKKE_YRKESAKTIV
+        } else when (behandling.fagsak.type) {
+            Sakstyper.EU_EOS -> Mottatteopplysningertyper.SØKNAD_A1_YRKESAKTIVE_EØS
+            Sakstyper.FTRL, Sakstyper.TRYGDEAVTALE -> Mottatteopplysningertyper.SØKNAD_YRKESAKTIVE_NORGE_ELLER_UTENFOR_EØS
+            else -> throw FunksjonellException("Ukjent sakstype ${behandling.fagsak.type} for behandling ${behandling.id}")
+        }
     }
 
     private fun opprettMottatteOpplysninger(

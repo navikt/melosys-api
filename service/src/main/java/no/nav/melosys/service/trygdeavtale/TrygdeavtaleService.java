@@ -77,10 +77,13 @@ public class TrygdeavtaleService {
         return behandling.getMottatteOpplysninger().getMottatteOpplysningerData().personOpplysninger.getMedfolgendeFamilie();
     }
 
-    public void overførResultat(long behandlingId, TrygdeavtaleResultat trygdeavtaleResultat) {
+    public void overførResultat(long behandlingId, TrygdeavtaleResultat trygdeavtaleResultat, boolean inkluderLovvalgsperiode) {
         avklarteMedfolgendeFamilieService.lagreMedfolgendeFamilieSomAvklartefakta(behandlingId, trygdeavtaleResultat.familie());
         avklarteVirksomheterService.lagreVirksomheterSomAvklartefakta(behandlingId, List.of(trygdeavtaleResultat.virksomhet()));
-        lovvalgsperiodeService.lagreLovvalgsperioder(behandlingId, List.of(lagLovvalgsperiode(behandlingId, trygdeavtaleResultat)));
+        // Når melosys-trygdeavtale-flyten har trygdeavgiftssteget, lagrer melosys-web lovvalgsperioden selv (MELOSYS-8397)
+        if (inkluderLovvalgsperiode) {
+            lovvalgsperiodeService.lagreLovvalgsperioder(behandlingId, List.of(lagLovvalgsperiode(behandlingId, trygdeavtaleResultat)));
+        }
     }
 
     public TrygdeavtaleResultat hentResultat(long behandlingId) {

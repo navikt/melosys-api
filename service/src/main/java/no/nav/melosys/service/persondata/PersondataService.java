@@ -1,14 +1,18 @@
 package no.nav.melosys.service.persondata;
 
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import no.nav.melosys.domain.Behandling;
+import no.nav.melosys.domain.person.Dødsbo;
 import no.nav.melosys.domain.person.Informasjonsbehov;
 import no.nav.melosys.domain.person.PersonMedHistorikk;
 import no.nav.melosys.domain.person.Persondata;
+import no.nav.melosys.domain.person.Personopplysninger;
 import no.nav.melosys.domain.person.Statsborgerskap;
 import no.nav.melosys.domain.person.familie.Familiemedlem;
 import no.nav.melosys.exception.IkkeFunnetException;
@@ -20,11 +24,13 @@ import no.nav.melosys.integrasjon.pdl.dto.person.Person;
 import no.nav.melosys.service.behandling.BehandlingService;
 import no.nav.melosys.service.kodeverk.KodeverkService;
 import no.nav.melosys.service.persondata.familie.FamiliemedlemService;
+import no.nav.melosys.service.persondata.mapping.DødsboOversetter;
 import no.nav.melosys.service.persondata.mapping.NavnOversetter;
 import no.nav.melosys.service.persondata.mapping.PersonMedHistorikkOversetter;
 import no.nav.melosys.service.persondata.mapping.PersonopplysningerOversetter;
 import no.nav.melosys.service.persondata.mapping.StatsborgerskapOversetter;
 import no.nav.melosys.service.saksopplysninger.SaksopplysningerService;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cache.annotation.Cacheable;
@@ -74,6 +80,13 @@ public class PersondataService implements PersondataFasade {
             .findFirst().map(Ident::ident);
     }
 
+    /** Alle folkeregisteridenter personen har hatt, også historiske. Uten cache, så svaret er ferskt. */
+    public List<Ident> hentFolkeregisteridenterMedHistorikk(String ident) {
+        return pdlClient.hentIdenterMedHistorikk(ident).identer()
+            .stream().filter(Ident::erFolkeregisterIdent)
+            .toList();
+    }
+
     @Override
     @Cacheable("folkeregisterIdent")
     public String hentFolkeregisterident(String ident) {
@@ -100,6 +113,30 @@ public class PersondataService implements PersondataFasade {
         return PersonopplysningerOversetter.oversettMedFamilie(person,
             familiemedlemService.hentFamiliemedlemmer(person),
             kodeverkService);
+    }
+
+    @Override
+    public Persondata hentPersonMedDødsbo(String ident) {
+        final Personopplysninger personopplysninger = PersonopplysningerOversetter.oversett(pdlClient.hentPerson(ident), kodeverkService);
+        if (!personopplysninger.erPersonDød()) {
+            return personopplysninger;
+        }
+        final Dødsbo dødsbo = DødsboOversetter.oversett(pdlClient.hentDoedsbo(ident), personopplysninger.getNavn(),
+            this::finnNavnPåKontaktForDødsbo, kodeverkService);
+        return personopplysninger.medDødsbo(dødsbo);
+    }
+
+    private String finnNavnPåKontaktForDødsbo(String ident) {
+        try {
+            return pdlClient.hentNavn(ident).stream()
+                .max(Comparator.comparing(n -> n.metadata().datoSistRegistrert()))
+                .map(n -> Stream.of(n.fornavn(), n.mellomnavn(), n.etternavn())
+                    .filter(StringUtils::isNotBlank)
+                    .collect(Collectors.joining(" ")))
+                .orElse(null);
+        } catch (IkkeFunnetException e) {
+            return null;
+        }
     }
 
     @Override

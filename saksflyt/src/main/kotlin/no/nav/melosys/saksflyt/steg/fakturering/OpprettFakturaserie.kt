@@ -8,6 +8,7 @@ import no.nav.melosys.domain.Fagsak
 import no.nav.melosys.domain.kodeverk.Betalingstype
 import no.nav.melosys.domain.kodeverk.Fullmaktstype
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingsresultattyper
+import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingstema
 import no.nav.melosys.exception.FunksjonellException
 import no.nav.melosys.featuretoggle.ToggleName
 import no.nav.melosys.integrasjon.faktureringskomponenten.FaktureringskomponentenClient
@@ -56,6 +57,10 @@ class OpprettFakturaserie(
             return
         }
 
+        if (prosessinstans.type == ProsessType.IVERKSETT_VEDTAK_TRYGDEAVTALE && !skalFaktureresIAvtaleland(behandling, behandlingsresultat)) {
+            return
+        }
+
         val saksbehandlerIdent = prosessinstans.hentData(ProsessDataKey.SAKSBEHANDLER)
 
         if (behandlingsresultat.erOpphørt()) {
@@ -89,6 +94,11 @@ class OpprettFakturaserie(
         behandling.erAndregangsbehandling()
             && harOpprinneligBehandlingFakturerbarTrygdeavgift(behandling)
             && !trygdeavgiftService.harFakturerbarTrygdeavgift(behandlingsresultat)
+
+    private fun skalFaktureresIAvtaleland(behandling: Behandling, behandlingsresultat: Behandlingsresultat): Boolean =
+        unleash.isEnabled(ToggleName.MELOSYS_AVTALELAND_FORSKUDDSFAKTURERING)
+            && behandling.tema == Behandlingstema.YRKESAKTIV
+            && (trygdeavgiftService.harFakturerbarTrygdeavgift(behandlingsresultat) || hentSisteFakturaserieReferanse(behandling) != null)
 
     private fun kansellerFakturaserieOgLagreReferanse(
         behandlingsresultat: Behandlingsresultat,

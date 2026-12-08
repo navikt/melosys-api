@@ -5,6 +5,11 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import no.nav.melosys.domain.Behandlingsmaate
+import no.nav.melosys.domain.avgift.Avgiftsberegningsregel
+import no.nav.melosys.domain.kodeverk.Trygdedekninger
+import no.nav.melosys.integrasjon.dokgen.dto.innvilgelseftrl.AvgiftPerAvgiftsdelDto
+import no.nav.melosys.integrasjon.dokgen.dto.innvilgelseftrl.AvgiftssatsDto
+import no.nav.melosys.integrasjon.dokgen.dto.innvilgelseftrl.TrygdeavgiftForÅrDto
 import com.fasterxml.jackson.annotation.JsonProperty
 import org.junit.jupiter.api.Test
 
@@ -69,6 +74,24 @@ class DokgenObjectMapperTest {
         json shouldContain "eøsEllerTrygdeavtale"
         json shouldContain "avslåttMedlemskapsIPensjonsdel"
         json shouldContain "avslåttMedlemskapsperiodeFørMottaksdatoHelsedel"
+    }
+
+    @Test
+    fun `felt i DTOene for 25 prosent-regelen som starter med å skal serialiseres med riktige feltnavn`() {
+        // Tester  @JsonProperty("år")  i TrygdeavgiftForÅrDto.kt
+        val avgiftssats = objectMapper.writeValueAsString(
+            AvgiftssatsDto(2026, null, Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL, null, true, Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_HELSE_PENSJON, null)
+        )
+        val avgiftPerAvgiftsdel = objectMapper.writeValueAsString(
+            AvgiftPerAvgiftsdelDto(2026, null, Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL, java.math.BigDecimal.ONE)
+        )
+        val trygdeavgiftForÅr = objectMapper.writeValueAsString(
+            TrygdeavgiftForÅrDto(2027, Avgiftsberegningsregel.ORDINÆR, emptyList(), emptyList(), emptyList())
+        )
+
+        avgiftssats shouldContain """"år":2026"""
+        avgiftPerAvgiftsdel shouldContain """"år":2026"""
+        trygdeavgiftForÅr shouldContain """"år":2027"""
     }
 
     private data class DtoMedNorskeFeltnavn(

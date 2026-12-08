@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import java.time.LocalDate
 import java.util.*
 
 
@@ -92,7 +93,7 @@ class SkattehendelserConsumerTest {
                 GJELDER_ÅR
             )
         } returns GjeldendeBehandlingsresultaterForÅrsavregning(
-            behandlingsresultat,
+            nyesteVedtakSomDekkerÅret,
             sisteBehandlingsresultatMedAvgift = behandlingsresultat,
             sisteÅrsavregning = behandlingsresultat
         )
@@ -153,7 +154,7 @@ class SkattehendelserConsumerTest {
                 GJELDER_ÅR
             )
         } returns GjeldendeBehandlingsresultaterForÅrsavregning(
-            behandlingsresultat,
+            nyesteVedtakSomDekkerÅret,
             sisteBehandlingsresultatMedAvgift = behandlingsresultat,
             sisteÅrsavregning = behandlingsresultat
         )
@@ -203,7 +204,7 @@ class SkattehendelserConsumerTest {
                 GJELDER_ÅR
             )
         } returns GjeldendeBehandlingsresultaterForÅrsavregning(
-            behandlingsresultat,
+            nyesteVedtakSomDekkerÅret,
             sisteBehandlingsresultatMedAvgift = behandlingsresultat,
             sisteÅrsavregning = behandlingsresultat
         )
@@ -283,7 +284,7 @@ class SkattehendelserConsumerTest {
                 FagsakTestFactory.SAKSNUMMER,
                 GJELDER_ÅR
             )
-        } returns GjeldendeBehandlingsresultaterForÅrsavregning(null, behandlingsresultat)
+        } returns GjeldendeBehandlingsresultaterForÅrsavregning(nyesteVedtakSomDekkerÅret, behandlingsresultat)
 
 
         every { prosessinstansService.opprettArsavregningsBehandlingProsessflyt(any(), any(), any(), any()) } returns mockk<UUID>()
@@ -319,7 +320,7 @@ class SkattehendelserConsumerTest {
         val grunnlag = Behandlingsresultat.forTest { }
         every { fagsakService.hentFagsakerMedAktør(Aktoersroller.BRUKER, AKTØR_ID) } returns listOf(fagsak)
         every { årsavregningService.hentGjeldendeBehandlingsresultaterForÅrsavregning(fagsak.saksnummer, GJELDER_ÅR) } returns
-            GjeldendeBehandlingsresultaterForÅrsavregning(grunnlag, sisteBehandlingsresultatMedAvgift = grunnlag)
+            GjeldendeBehandlingsresultaterForÅrsavregning(nyesteVedtakSomDekkerÅret, sisteBehandlingsresultatMedAvgift = grunnlag)
         every { trygdeavgiftMottakerService.skalBetalesTilNav(grunnlag) } returns true
         every { behandlingsresultatService.hentBehandlingsresultat(behandlingUtenÅr.id) } returns Behandlingsresultat.forTest { }
         every { prosessinstansService.opprettArsavregningsBehandlingProsessflyt(any(), any(), any(), any()) } returns UUID.randomUUID()
@@ -355,6 +356,15 @@ class SkattehendelserConsumerTest {
         tema = Sakstemaer.MEDLEMSKAP_LOVVALG
         status(Saksstatuser.OPPRETTET)
         init()
+    }
+
+    private val nyesteVedtakSomDekkerÅret = Behandlingsresultat.forTest {
+        medlemskapsperioder.add(
+            medlemskapsperiodeForTest {
+                fom = LocalDate.of(GJELDER_ÅR, 1, 1)
+                tom = LocalDate.of(GJELDER_ÅR, 12, 31)
+            }
+        )
     }
 
     companion object {

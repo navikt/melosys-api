@@ -59,7 +59,7 @@ class AnnuleringNyVurderingEøsOgTrygdeavtaleIT(
             type = sakstype
             tema = Sakstemaer.MEDLEMSKAP_LOVVALG
             status = Saksstatuser.OPPRETTET
-            medBruker { aktørId = "1111111111111" }
+            medBruker { aktørId = "1010101010101" }
         }.also {
             fagsakRepository.save(it)
         }
@@ -171,7 +171,7 @@ class AnnuleringNyVurderingEøsOgTrygdeavtaleIT(
             ),
             arguments(
                 Sakstyper.TRYGDEAVTALE,
-                Behandlingstema.ANMODNING_OM_UNNTAK_HOVEDREGEL,
+                Behandlingstema.YRKESAKTIV,
                 Lovvalgsbestemmelser_trygdeavtale_us.USA_ART5_1,
                 Land_iso2.US
             )

@@ -3,10 +3,13 @@ package no.nav.melosys.service.mottatteopplysninger
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.throwable.shouldHaveMessage
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldNotBeInstanceOf
@@ -18,13 +21,16 @@ import no.nav.melosys.domain.Behandlingsaarsak
 import no.nav.melosys.domain.Fagsak
 import no.nav.melosys.domain.arkiv.Journalpost
 import no.nav.melosys.domain.forTest
+import no.nav.melosys.domain.kodeverk.begrunnelser.Ikkeyrkesaktivsituasjontype
 import no.nav.melosys.domain.kodeverk.Mottatteopplysningertyper
+import no.nav.melosys.domain.kodeverk.Trygdedekninger
 import no.nav.melosys.domain.kodeverk.Sakstemaer
 import no.nav.melosys.domain.kodeverk.Sakstyper
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingsstatus
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingstema
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingstyper
 import no.nav.melosys.domain.mottatteopplysninger.*
+import no.nav.melosys.domain.mottatteopplysninger.data.MedfolgendeFamilie
 import no.nav.melosys.domain.mottatteopplysninger.data.Periode
 import no.nav.melosys.domain.mottatteopplysninger.data.Soeknadsland
 import no.nav.melosys.exception.IkkeFunnetException
@@ -38,6 +44,9 @@ import no.nav.melosys.service.saksbehandling.SaksbehandlingRegler
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.EnumSource
 import org.mockito.junit.jupiter.MockitoExtension
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -700,6 +709,153 @@ internal class MottatteOpplysningerServiceTest {
     private fun lagJournalpost(behandling: Behandling) =
         Journalpost(behandling.initierendeJournalpostId).apply {
             forsendelseMottatt = mottattDato.atStartOfDay().toInstant(ZoneOffset.UTC)
+        }
+
+    @Test
+    fun synkroniserMottatteOpplysningerMedFlyt_yrkesaktivTilIkkeYrkesaktiv_konvertererOgBevarerFellesFelt() {
+        every { saksbehandlingRegler.harIkkeYrkesaktivFlyt(any()) } returns true
+        every { mottatteOpplysningerRepositoryMock.saveAndFlush(any()) } answers { firstArg() }
+        val barn = MedfolgendeFamilie.tilBarnFraFnrOgNavn("01010112345", "Barn")
+        val behandling = lagBehandling(Sakstyper.TRYGDEAVTALE, Sakstemaer.MEDLEMSKAP_LOVVALG, Behandlingstema.IKKE_YRKESAKTIV).apply {
+            mottatteOpplysninger = lagLagredeMottatteOpplysninger(
+                Mottatteopplysningertyper.SØKNAD_YRKESAKTIVE_NORGE_ELLER_UTENFOR_EØS,
+                SøknadNorgeEllerUtenforEØS().apply {
+                    periode = Periode(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 12, 31))
+                    soeknadsland = Soeknadsland(listOf("SE"), false)
+                    personOpplysninger.medfolgendeFamilie = listOf(barn)
+                    trygdedekning = Trygdedekninger.FULL_DEKNING_FTRL
+                }
+            )
+        }
+
+        mottatteOpplysningerServiceSpy.synkroniserMottatteOpplysningerMedFlyt(behandling)
+
+        val slot = slot<MottatteOpplysninger>()
+        verify { mottatteOpplysningerRepositoryMock.saveAndFlush(capture(slot)) }
+        slot.captured.apply {
+            type.shouldBe(Mottatteopplysningertyper.SØKNAD_IKKE_YRKESAKTIV)
+            mottatteOpplysningerData.shouldBeInstanceOf<SøknadIkkeYrkesaktiv>()
+            mottatteOpplysningerData.periode.fom.shouldBe(LocalDate.of(2024, 1, 1))
+            mottatteOpplysningerData.soeknadsland.landkoder.shouldContainExactly("SE")
+            mottatteOpplysningerData.personOpplysninger.medfolgendeFamilie.map { it.uuid }.shouldContainExactly(barn.uuid)
+            jsonData.shouldContain("ikkeYrkesaktivSituasjontype")
+            jsonData.shouldContain(barn.uuid)
+            jsonData.shouldNotContain("trygdedekning")
+        }
+    }
+
+    @Test
+    fun synkroniserMottatteOpplysningerMedFlyt_ikkeYrkesaktivTilYrkesaktiv_konvertererTilSøknadNorgeEllerUtenforEØS() {
+        every { mottatteOpplysningerRepositoryMock.saveAndFlush(any()) } answers { firstArg() }
+        val behandling = lagBehandling(Sakstyper.TRYGDEAVTALE, Sakstemaer.MEDLEMSKAP_LOVVALG, Behandlingstema.YRKESAKTIV).apply {
+            mottatteOpplysninger = lagLagredeMottatteOpplysninger(
+                Mottatteopplysningertyper.SØKNAD_IKKE_YRKESAKTIV,
+                SøknadIkkeYrkesaktiv().apply {
+                    soeknadsland = Soeknadsland(listOf("DK"), false)
+                    ikkeYrkesaktivSituasjontype = Ikkeyrkesaktivsituasjontype.STUDENT
+                }
+            )
+        }
+
+        mottatteOpplysningerServiceSpy.synkroniserMottatteOpplysningerMedFlyt(behandling)
+
+        val slot = slot<MottatteOpplysninger>()
+        verify { mottatteOpplysningerRepositoryMock.saveAndFlush(capture(slot)) }
+        slot.captured.apply {
+            type.shouldBe(Mottatteopplysningertyper.SØKNAD_YRKESAKTIVE_NORGE_ELLER_UTENFOR_EØS)
+            mottatteOpplysningerData.shouldBeInstanceOf<SøknadNorgeEllerUtenforEØS>()
+            mottatteOpplysningerData.soeknadsland.landkoder.shouldContainExactly("DK")
+            jsonData.shouldContain("\"DK\"")
+            jsonData.shouldNotContain("ikkeYrkesaktivSituasjontype")
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "ANMODNING_ELLER_ATTEST, avsenderland",
+        "SED, overgangsregelbestemmelser",
+        "SØKNAD_A1_UTSENDTE_ARBEIDSTAKERE_EØS, loennOgGodtgjoerelse",
+        "SØKNAD_A1_YRKESAKTIVE_EØS, loennOgGodtgjoerelse"
+    )
+    fun synkroniserMottatteOpplysningerMedFlyt_tilIkkeYrkesaktivFlyt_konvertererOgBevarerFellesFelt(
+        type: Mottatteopplysningertyper,
+        typespesifiktFelt: String
+    ) {
+        every { saksbehandlingRegler.harIkkeYrkesaktivFlyt(any()) } returns true
+        every { mottatteOpplysningerRepositoryMock.saveAndFlush(any()) } answers { firstArg() }
+        val barn = MedfolgendeFamilie.tilBarnFraFnrOgNavn("01010112345", "Barn")
+        val behandling = lagBehandling(Sakstyper.EU_EOS, Sakstemaer.MEDLEMSKAP_LOVVALG, Behandlingstema.IKKE_YRKESAKTIV).apply {
+            mottatteOpplysninger = lagLagredeMottatteOpplysninger(type, lagTomData(type).apply {
+                soeknadsland = Soeknadsland(listOf("SE"), false)
+                personOpplysninger.medfolgendeFamilie = listOf(barn)
+            })
+        }
+        behandling.mottatteOpplysninger!!.jsonData.shouldContain(typespesifiktFelt)
+
+        mottatteOpplysningerServiceSpy.synkroniserMottatteOpplysningerMedFlyt(behandling)
+
+        verify { mottatteOpplysningerRepositoryMock.saveAndFlush(any()) }
+        behandling.mottatteOpplysninger!!.apply {
+            this.type.shouldBe(Mottatteopplysningertyper.SØKNAD_IKKE_YRKESAKTIV)
+            mottatteOpplysningerData.shouldBeInstanceOf<SøknadIkkeYrkesaktiv>()
+            mottatteOpplysningerData.soeknadsland.landkoder.shouldContainExactly("SE")
+            mottatteOpplysningerData.personOpplysninger.medfolgendeFamilie.map { it.uuid }.shouldContainExactly(barn.uuid)
+            jsonData.shouldContain(barn.uuid)
+            jsonData.shouldNotContain(typespesifiktFelt)
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+        value = Mottatteopplysningertyper::class,
+        names = ["ANMODNING_ELLER_ATTEST", "SED", "SØKNAD_A1_UTSENDTE_ARBEIDSTAKERE_EØS", "SØKNAD_A1_YRKESAKTIVE_EØS"]
+    )
+    fun synkroniserMottatteOpplysningerMedFlyt_yrkesaktivFlytUendret_beholderTypeOgData(type: Mottatteopplysningertyper) {
+        val data = lagTomData(type)
+        val behandling = lagBehandling(Sakstyper.EU_EOS, Sakstemaer.MEDLEMSKAP_LOVVALG, Behandlingstema.UTSENDT_ARBEIDSTAKER).apply {
+            mottatteOpplysninger = lagLagredeMottatteOpplysninger(type, data)
+        }
+
+        mottatteOpplysningerServiceSpy.synkroniserMottatteOpplysningerMedFlyt(behandling)
+
+        behandling.mottatteOpplysninger!!.type.shouldBe(type)
+        behandling.mottatteOpplysninger!!.mottatteOpplysningerData.shouldBe(data)
+        verify(exactly = 0) { mottatteOpplysningerRepositoryMock.saveAndFlush(any()) }
+    }
+
+    @Test
+    fun synkroniserMottatteOpplysningerMedFlyt_typeStemmerAllerede_gjørIngenting() {
+        every { saksbehandlingRegler.harIkkeYrkesaktivFlyt(any()) } returns true
+
+        val behandling = lagBehandling(Sakstyper.TRYGDEAVTALE, Sakstemaer.MEDLEMSKAP_LOVVALG, Behandlingstema.IKKE_YRKESAKTIV).apply {
+            mottatteOpplysninger = MottatteOpplysninger().apply {
+                type = Mottatteopplysningertyper.SØKNAD_IKKE_YRKESAKTIV
+                mottatteOpplysningerData = SøknadIkkeYrkesaktiv()
+            }
+        }
+
+        mottatteOpplysningerServiceSpy.synkroniserMottatteOpplysningerMedFlyt(behandling)
+
+        verify(exactly = 0) { mottatteOpplysningerRepositoryMock.saveAndFlush(any()) }
+    }
+
+    @Test
+    fun synkroniserMottatteOpplysningerMedFlyt_ingenMottatteOpplysninger_gjørIngenting() {
+        val behandling = lagBehandling(Sakstyper.TRYGDEAVTALE, Sakstemaer.MEDLEMSKAP_LOVVALG, Behandlingstema.IKKE_YRKESAKTIV)
+
+        mottatteOpplysningerServiceSpy.synkroniserMottatteOpplysningerMedFlyt(behandling)
+
+        verify(exactly = 0) { mottatteOpplysningerRepositoryMock.saveAndFlush(any()) }
+    }
+
+    private fun lagTomData(type: Mottatteopplysningertyper): MottatteOpplysningerData =
+        MottatteOpplysningerKonverterer.klasseForType(type).getDeclaredConstructor().newInstance()
+
+    private fun lagLagredeMottatteOpplysninger(type: Mottatteopplysningertyper, data: MottatteOpplysningerData) =
+        MottatteOpplysninger().apply {
+            this.type = type
+            mottatteOpplysningerData = data
+            MottatteOpplysningerKonverterer.oppdaterMottatteOpplysninger(this)
         }
 
     private fun lagBehandling(sakstype: Sakstyper, sakstemaer: Sakstemaer, behandlingstema: Behandlingstema) =

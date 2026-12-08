@@ -34,6 +34,7 @@ object FerdigbehandlingKontrollsett {
 
     private val REGELSETT_EU_EOS: Regelsett = setOf(
         Function { FerdigbehandlingKontroll.adresseRegistrert(it) },
+        Function { FerdigbehandlingKontroll.brukerAdresseRegistrertNårFullmektigFinnes(it) },
         Function { FerdigbehandlingKontroll.overlappendePeriode(it) },
         Function { FerdigbehandlingKontroll.periodeOver24Mnd(it) },
         Function { FerdigbehandlingKontroll.periodeManglerSluttdato(it) },

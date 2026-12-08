@@ -335,6 +335,29 @@ object FerdigbehandlingKontroll {
         return null
     }
 
+    /**
+     * SED og kopi av vedtaksbrev sendes alltid til bruker i disse EØS-flytene, så bruker må ha adresse
+     * selv om fullmektig er registrert. Uten fullmektig dekkes dette av [adresseRegistrert].
+     */
+    fun brukerAdresseRegistrertNårFullmektigFinnes(kontrollData: FerdigbehandlingKontrollData): Kontrollfeil? {
+        if (kontrollData.fullmektig == null || kontrollData.behandlingstema !in BEHANDLINGSTEMA_DER_BRUKER_MÅ_HA_ADRESSE) {
+            return null
+        }
+
+        if (!harRegistrertAdresse(kontrollData.persondata, kontrollData.mottatteOpplysningerData)) {
+            return Kontrollfeil(Kontroll_begrunnelser.MANGLENDE_REGISTRERTE_ADRESSE_BRUKER)
+        }
+
+        return null
+    }
+
+    private val BEHANDLINGSTEMA_DER_BRUKER_MÅ_HA_ADRESSE = setOf(
+        Behandlingstema.UTSENDT_ARBEIDSTAKER,
+        Behandlingstema.UTSENDT_SELVSTENDIG,
+        Behandlingstema.ARBEID_FLERE_LAND,
+        Behandlingstema.ARBEID_TJENESTEPERSON_ELLER_FLY
+    )
+
     private fun erPersonAdresseRegistrert(kontrollData: FerdigbehandlingKontrollData): Kontrollfeil? {
         val persondataTilFullmektig = kontrollData.persondataTilFullmektig ?: throw TekniskException("Persondata til fullmektig kan ikke være null")
         if (!harRegistrertAdresse(persondataTilFullmektig, kontrollData.mottatteOpplysningerData)) {

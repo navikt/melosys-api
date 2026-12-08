@@ -55,6 +55,7 @@ object PdlObjectFactory {
                 null, lagMetadata(LocalDateTime.MAX)
             )
         ),
+        null,
         null
     )
 

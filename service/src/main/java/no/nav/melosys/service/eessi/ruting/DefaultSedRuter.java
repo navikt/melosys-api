@@ -80,7 +80,7 @@ public class DefaultSedRuter implements SedRuter {
     }
 
     private void oppdaterEllerOpprettOppgave(Behandling behandling, Prosessinstans prosessinstans, SedType sedType) {
-        Optional<Oppgave> oppgave = oppgaveService.finnÅpenBehandlingsoppgaveMedFagsaksnummer(behandling.getFagsak().getSaksnummer());
+        Optional<Oppgave> oppgave = oppgaveService.finnÅpenBehandlingsoppgaveIkkeÅrsavregningMedFagsaksnummer(behandling.getFagsak().getSaksnummer());
 
         String oppgaveID;
         if (oppgave.isEmpty()) {

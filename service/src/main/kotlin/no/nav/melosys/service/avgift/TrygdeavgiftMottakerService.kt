@@ -15,11 +15,8 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class TrygdeavgiftMottakerService(private val behandlingsresultatService: BehandlingsresultatService) {
 
-    fun skalBetalesTilNav(behandlingsresultat: Behandlingsresultat): Boolean {
-        val trygdeavgiftMottaker = getTrygdeavgiftMottaker(behandlingsresultat)
-        return trygdeavgiftMottaker == Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV
-            || trygdeavgiftMottaker == Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV_OG_SKATT
-    }
+    fun skalBetalesTilNav(behandlingsresultat: Behandlingsresultat): Boolean =
+        getTrygdeavgiftMottaker(behandlingsresultat).skalBetalesTilNav()
 
     @Transactional(readOnly = true)
     fun getTrygdeavgiftMottaker(behandlingID: Long): Trygdeavgiftmottaker {
@@ -44,15 +41,6 @@ class TrygdeavgiftMottakerService(private val behandlingsresultatService: Behand
     private fun medInitialisertGrunnlag(behandlingsresultat: Behandlingsresultat): Behandlingsresultat =
         if (behandlingsresultat.trygdeavgiftsperioder.all { Hibernate.isInitialized(it.grunnlagListe) }) behandlingsresultat
         else behandlingsresultatService.hentBehandlingsresultatMedTrygdeavgiftsperioder(behandlingsresultat.hentId())
-
-    // Når 25 %-regelen eller minstebeløpet slår sammen flere inntekter til én trygdeavgiftsperiode,
-    // ligger alle inntektene og skatteforholdene i grunnlagListe. Feltene grunnlagInntekstperiode og
-    // grunnlagSkatteforholdTilNorge peker da bare på det siste, og brukes kun for eldre perioder uten grunnlagListe.
-    private fun Trygdeavgiftsperiode.alleInntektsperioder(): List<Inntektsperiode> =
-        grunnlagListe.map { it.inntektsperiode }.ifEmpty { listOfNotNull(grunnlagInntekstperiode) }
-
-    private fun Trygdeavgiftsperiode.alleSkatteforhold(): List<SkatteforholdTilNorge> =
-        grunnlagListe.map { it.skatteforhold }.ifEmpty { listOfNotNull(grunnlagSkatteforholdTilNorge) }
 
     private fun getTrygdeavgiftMottaker(skatteforhold: Set<SkatteforholdTilNorge>, inntektsperioder: Set<Inntektsperiode>) =
         when {

@@ -65,8 +65,8 @@ internal class EøsPensjonistTrygdeavgiftsberegningServiceTest {
 
     private val unleash: FakeUnleash = FakeUnleash()
 
-    private val FOM: LocalDate = LocalDate.now()
-    private val TOM: LocalDate = LocalDate.now().plusMonths(2)
+    private val FOM: LocalDate = LocalDate.now().withDayOfYear(1)
+    private val TOM: LocalDate = FOM.plusMonths(2)
     private val BEHANDLING_ID: Long = 1L
     private val FULLMEKTIG_AKTØR_ID: String = "123456789"
     private val FULLMEKTIG_NAVN: String = "Herr Fullmektig"

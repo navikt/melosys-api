@@ -14,6 +14,8 @@ import org.springframework.data.repository.query.Param;
 public interface ProsessinstansForServiceRepository extends JpaRepository<Prosessinstans, UUID> {
     Optional<Prosessinstans> findByBehandling_IdAndTypeIn(long id, ProsessType... prosessTypes);
 
+    List<Prosessinstans> findAllByBehandling_IdAndTypeIn(long id, Collection<ProsessType> prosessTypes);
+
     @NativeQuery("SELECT * FROM PROSESSINSTANS " +
         "WHERE PROSESS_TYPE IN ('SATSENDRING', 'SATSENDRING_TILBAKESTILL_NY_VURDERING') " +
         "AND STATUS != 'FERDIG' " +

@@ -360,6 +360,54 @@ internal class OppgaveServiceTest {
     }
 
     @Test
+    fun finnÅpenBehandlingsoppgaveIkkeÅrsavregningMedFagsaksnummer_medNormalOgÅrsavregningOppgave_returnererNormalOppgave() {
+        val normalOppgave = Oppgave.Builder()
+            .setOppgaveId("1")
+            .setTema(Tema.MED)
+            .setOppgavetype(Oppgavetyper.BEH_SAK_MK)
+            .build()
+        val årsavregningOppgave = Oppgave.Builder()
+            .setOppgaveId("2")
+            .setTema(Tema.TRY)
+            .setOppgavetype(Oppgavetyper.BEH_ARSAVREG)
+            .build()
+        every { oppgaveFasade.finnÅpneBehandlingsoppgaverMedSaksnummer(FagsakTestFactory.SAKSNUMMER) } returns
+            listOf(normalOppgave, årsavregningOppgave)
+
+        val oppgave = oppgaveService.finnÅpenBehandlingsoppgaveIkkeÅrsavregningMedFagsaksnummer(FagsakTestFactory.SAKSNUMMER)
+
+        oppgave shouldBe Optional.of(normalOppgave)
+    }
+
+    @Test
+    fun finnÅpenBehandlingsoppgaveIkkeÅrsavregningMedFagsaksnummer_kunÅrsavregningOppgave_returnererTom() {
+        every { oppgaveFasade.finnÅpneBehandlingsoppgaverMedSaksnummer(FagsakTestFactory.SAKSNUMMER) } returns
+            listOf(
+                Oppgave.Builder()
+                    .setTema(Tema.TRY)
+                    .setOppgavetype(Oppgavetyper.BEH_ARSAVREG)
+                    .build()
+            )
+
+        val oppgave = oppgaveService.finnÅpenBehandlingsoppgaveIkkeÅrsavregningMedFagsaksnummer(FagsakTestFactory.SAKSNUMMER)
+
+        oppgave.shouldBeEmpty()
+    }
+
+    @Test
+    fun finnÅpenBehandlingsoppgaveIkkeÅrsavregningMedFagsaksnummer_flereNormaleOppgaver_kasterTekniskException() {
+        every { oppgaveFasade.finnÅpneBehandlingsoppgaverMedSaksnummer(FagsakTestFactory.SAKSNUMMER) } returns
+            listOf(
+                Oppgave.Builder().setOppgaveId("1").setTema(Tema.MED).setOppgavetype(Oppgavetyper.BEH_SAK_MK).build(),
+                Oppgave.Builder().setOppgaveId("2").setTema(Tema.MED).setOppgavetype(Oppgavetyper.BEH_SED).build()
+            )
+
+        shouldThrow<TekniskException> {
+            oppgaveService.finnÅpenBehandlingsoppgaveIkkeÅrsavregningMedFagsaksnummer(FagsakTestFactory.SAKSNUMMER)
+        }.message shouldBe "Det finnes flere aktive behandlingsoppgaver for sak ${FagsakTestFactory.SAKSNUMMER}"
+    }
+
+    @Test
     fun opprettEllerGjenBrukBehandlingsoppgave_medEksisterendeÅrsavregningOppgave_ÅrsavregningoppgaveBlirOpprettet() {
         val behandling = Behandling.forTest {
             id = 1L
@@ -425,12 +473,12 @@ internal class OppgaveServiceTest {
         every { unleash.isEnabled(ToggleName.MELOSYS_OPPGAVE_NØKKELORD) } returns true
         every { oppgaveFasade.leggTilNøkkelord(any(), any()) } returns Unit
 
-        oppgaveService.oppdaterOppgaveVedIkkeSendtInnhentingsbrev(1L, ÅrsakIkkeSendtInnhentingsbrev.VirksomhetSlettet("980515877"))
+        oppgaveService.oppdaterOppgaveVedIkkeSendtInnhentingsbrev(1L, ÅrsakIkkeSendtInnhentingsbrev.MottakerManglerAdresse)
 
         verify { oppgaveFasade.oppdaterOppgave(BEH_OPPG_ID, capture(oppgaveOppdateringSlot)) }
-        oppgaveOppdateringSlot.captured.beskrivelse shouldBe "Innhentingsbrev er ikke sendt: virksomheten 980515877 er slettet"
+        oppgaveOppdateringSlot.captured.beskrivelse shouldBe "Mottaker av brevet mangler adresse"
         oppgaveOppdateringSlot.captured.saksnummer shouldBe FagsakTestFactory.SAKSNUMMER
-        verify { oppgaveFasade.leggTilNøkkelord(BEH_OPPG_ID, setOf("Innhent inntektsopplysninger")) }
+        verify { oppgaveFasade.leggTilNøkkelord(BEH_OPPG_ID, setOf("Innhent inntekt")) }
     }
 
     @Test
@@ -440,7 +488,7 @@ internal class OppgaveServiceTest {
         oppgaveService.oppdaterOppgaveVedIkkeSendtInnhentingsbrev(1L, ÅrsakIkkeSendtInnhentingsbrev.PersonDødUtenAdresse)
 
         verify { oppgaveFasade.oppdaterOppgave(BEH_OPPG_ID, capture(oppgaveOppdateringSlot)) }
-        oppgaveOppdateringSlot.captured.beskrivelse shouldBe "Innhentingsbrev er ikke sendt: personen er registrert som død og mangler mottakeradresse"
+        oppgaveOppdateringSlot.captured.beskrivelse shouldBe "Personen er registrert som død og mangler adresse"
         verify(exactly = 0) { oppgaveFasade.leggTilNøkkelord(any(), any()) }
     }
 
@@ -450,7 +498,7 @@ internal class OppgaveServiceTest {
         every { unleash.isEnabled(ToggleName.MELOSYS_OPPGAVE_NØKKELORD) } returns true
         every { oppgaveFasade.leggTilNøkkelord(any(), any()) } throws TekniskException("Kall mot Oppgave v2 feilet.")
 
-        oppgaveService.oppdaterOppgaveVedIkkeSendtInnhentingsbrev(1L, ÅrsakIkkeSendtInnhentingsbrev.VirksomhetSlettet("980515877"))
+        oppgaveService.oppdaterOppgaveVedIkkeSendtInnhentingsbrev(1L, ÅrsakIkkeSendtInnhentingsbrev.MottakerManglerAdresse)
 
         verify { oppgaveFasade.oppdaterOppgave(BEH_OPPG_ID, any()) }
     }
@@ -460,7 +508,7 @@ internal class OppgaveServiceTest {
         every { behandlingService.hentBehandling(1L) } returns lagBehandling(oppgaveId = null)
 
         shouldThrow<TekniskException> {
-            oppgaveService.oppdaterOppgaveVedIkkeSendtInnhentingsbrev(1L, ÅrsakIkkeSendtInnhentingsbrev.VirksomhetSlettet("980515877"))
+            oppgaveService.oppdaterOppgaveVedIkkeSendtInnhentingsbrev(1L, ÅrsakIkkeSendtInnhentingsbrev.MottakerManglerAdresse)
         }
         verify(exactly = 0) { oppgaveFasade.oppdaterOppgave(any(), any()) }
     }
