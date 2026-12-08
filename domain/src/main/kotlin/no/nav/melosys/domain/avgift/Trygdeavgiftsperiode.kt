@@ -86,8 +86,9 @@ class Trygdeavgiftsperiode(
     fun alleInntektsperioder(): List<Inntektsperiode> =
         grunnlagListe.map { it.inntektsperiode }.distinctBy { it.id ?: it }.ifEmpty { listOfNotNull(grunnlagInntekstperiode) }
 
+    /** Samme skatteforhold kan gi flere grunnlag når flere inntekter er slått sammen. */
     fun alleSkatteforhold(): List<SkatteforholdTilNorge> =
-        grunnlagListe.map { it.skatteforhold }.ifEmpty { listOfNotNull(grunnlagSkatteforholdTilNorge) }
+        grunnlagListe.map { it.skatteforhold }.distinctBy { it.id ?: it }.ifEmpty { listOfNotNull(grunnlagSkatteforholdTilNorge) }
 
     val harSammenslåtteInntektskilder: Boolean
         get() = alleInntektsperioder().size > 1

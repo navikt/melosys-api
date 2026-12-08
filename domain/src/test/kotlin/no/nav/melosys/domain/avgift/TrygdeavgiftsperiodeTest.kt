@@ -73,6 +73,7 @@ class TrygdeavgiftsperiodeTest {
         trygdeavgiftsperiode.leggTilGrunnlag(grunnlag(trygdeavgiftsperiode, 100, uføretrygd, skatteforhold))
         trygdeavgiftsperiode.leggTilGrunnlag(grunnlag(trygdeavgiftsperiode, 101, inntektFraUtlandet, skatteforhold))
 
+        trygdeavgiftsperiode.alleSkatteforhold() shouldBe listOf(skatteforhold)
         trygdeavgiftsperiode.harSammenslåtteInntektskilder shouldBe true
     }
 
