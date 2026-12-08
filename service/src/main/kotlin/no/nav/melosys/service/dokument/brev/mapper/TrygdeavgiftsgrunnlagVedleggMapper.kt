@@ -9,11 +9,14 @@ import no.nav.melosys.domain.kodeverk.Trygdeavgiftmottaker
 import no.nav.melosys.domain.kodeverk.Trygdedekninger
 import no.nav.melosys.featuretoggle.ToggleName
 import no.nav.melosys.integrasjon.dokgen.dto.TrygdeavgiftsgrunnlagVedlegg
+import no.nav.melosys.integrasjon.dokgen.dto.TrygdeavgiftsgrunnlagVedlegg.Trygdeavgiftssats
+import no.nav.melosys.integrasjon.dokgen.dto.TrygdeavgiftsgrunnlagVedlegg.TrygdeavgiftssatserForÅr
 import no.nav.melosys.service.avgift.model.InntektsperiodeModel
 import no.nav.melosys.service.avgift.skalBetalesTilNav
 import org.springframework.stereotype.Component
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.util.SortedMap
 
 @Component
 class TrygdeavgiftsgrunnlagVedleggMapper(private val unleash: Unleash) {
@@ -47,53 +50,74 @@ class TrygdeavgiftsgrunnlagVedleggMapper(private val unleash: Unleash) {
 
     /**
      * Ligger alle periodene frem i tid, er de beregnet med satsene for inneværende år, så overskriften sier inneværende
-     * år. Satser på 0 % vises ikke, fordi det da ikke betales avgift til Nav.
+     * år.
      */
     private fun trygdeavgiftssatserForÅr(
         trygdeavgiftsperioder: Collection<Trygdeavgiftsperiode>,
-    ): TrygdeavgiftsgrunnlagVedlegg.TrygdeavgiftssatserForÅr? {
+    ): TrygdeavgiftssatserForÅr? {
         val iÅr = LocalDate.now().year
-        val satserMedTrygdeavgiftsperiode = trygdeavgiftsperioder.flatMap { trygdeavgiftsperiode ->
-            trygdeavgiftsperiode.beregningsdetaljer?.satserPerAvgiftsdel().orEmpty().map { trygdeavgiftsperiode to it }
-        }
-        val årMedSatser = satserMedTrygdeavgiftsperiode.map { (_, satsForAvgiftsdel) -> satsForAvgiftsdel.periode.fom.year }.toSet()
-        val valgtÅr = iÅr.takeIf { it in årMedSatser } ?: årMedSatser.minOrNull() ?: return null
+        val raderPerÅr = raderPerÅr(trygdeavgiftsperioder)
+        val valgtÅr = velgÅrForSatsene(raderPerÅr.keys, iÅr) ?: return null
+        val rader = raderForSatstabellen(raderPerÅr, valgtÅr, iÅr).ifEmpty { return null }
 
-        val raderPerÅr = satserMedTrygdeavgiftsperiode
-            .filter { (_, satsForAvgiftsdel) -> satsForAvgiftsdel.sats.signum() != 0 }
-            .groupBy(
-                { (_, satsForAvgiftsdel) -> satsForAvgiftsdel.periode.fom.year },
-                { (trygdeavgiftsperiode, satsForAvgiftsdel) -> tilTrygdeavgiftssats(trygdeavgiftsperiode, satsForAvgiftsdel) },
-            )
-            .toSortedMap()
-        val raderIValgtÅr = raderPerÅr[valgtÅr].orEmpty()
-        // Senere år beregnes med de siste satsene vi har. Det er satsene for valgt år bare når valgt år ikke er passert.
-        val raderBareISenereÅr = if (valgtÅr < iÅr) emptyList() else raderPerÅr.filterKeys { it > valgtÅr }.values.flatten()
-            .filter { senere -> raderIValgtÅr.none { it.utenAvgiftssats() == senere.utenAvgiftssats() } }
-            .distinctBy { it.utenAvgiftssats() }
-        val rader = (raderIValgtÅr + raderBareISenereÅr)
-            .distinct()
-            .sortedWith(compareBy({ it.inntektskildetype }, { it.avgiftsdel }, { it.skatteplikttype }, { it.arbeidsgiversavgiftBetalesTilSkatt }))
-        if (rader.isEmpty()) return null
-
-        val raderPerInntektskildeOgAvgiftsdel = rader.groupBy { it.inntektskildetype to it.avgiftsdel }.values
-        return TrygdeavgiftsgrunnlagVedlegg.TrygdeavgiftssatserForÅr(
+        return TrygdeavgiftssatserForÅr(
             år = minOf(valgtÅr, iÅr),
             satser = rader,
             visDekning = rader.any { it.avgiftsdel != null },
-            visSkatteplikt = raderPerInntektskildeOgAvgiftsdel.any { raderMedSammeKildeOgDel ->
-                raderMedSammeKildeOgDel.map { it.skatteplikttype }.distinct().size > 1
-            },
-            visArbeidsgiveravgift = raderPerInntektskildeOgAvgiftsdel.any { raderMedSammeKildeOgDel ->
-                raderMedSammeKildeOgDel.map { it.arbeidsgiversavgiftBetalesTilSkatt }.distinct().size > 1
-            },
+            visSkatteplikt = skillerRaderMedSammeKildeOgDel(rader) { it.skatteplikttype },
+            visArbeidsgiveravgift = skillerRaderMedSammeKildeOgDel(rader) { it.arbeidsgiversavgiftBetalesTilSkatt },
         )
     }
+
+    /**
+     * Satser på 0 % tas ikke med, fordi det da ikke betales avgift til Nav. Et år med bare 0 % er likevel med, uten
+     * rader, så det kan bli valgt år.
+     */
+    private fun raderPerÅr(trygdeavgiftsperioder: Collection<Trygdeavgiftsperiode>): SortedMap<Int, List<Trygdeavgiftssats>> =
+        trygdeavgiftsperioder
+            .flatMap { trygdeavgiftsperiode ->
+                trygdeavgiftsperiode.beregningsdetaljer?.satserPerAvgiftsdel().orEmpty().map { trygdeavgiftsperiode to it }
+            }
+            .groupBy { (_, satsForAvgiftsdel) -> satsForAvgiftsdel.periode.fom.year }
+            .mapValues { (_, satserIÅret) ->
+                satserIÅret
+                    .filter { (_, satsForAvgiftsdel) -> satsForAvgiftsdel.sats.signum() != 0 }
+                    .map { (trygdeavgiftsperiode, satsForAvgiftsdel) -> tilTrygdeavgiftssats(trygdeavgiftsperiode, satsForAvgiftsdel) }
+            }
+            .toSortedMap()
+
+    private fun velgÅrForSatsene(årMedSatser: Set<Int>, iÅr: Int): Int? = iÅr.takeIf { it in årMedSatser } ?: årMedSatser.minOrNull()
+
+    /**
+     * Radene fra valgt år, og kombinasjoner som først kommer i et senere år. Senere år beregnes med de siste satsene vi
+     * har, og det er satsene for valgt år bare når valgt år ikke er passert.
+     */
+    private fun raderForSatstabellen(
+        raderPerÅr: SortedMap<Int, List<Trygdeavgiftssats>>,
+        valgtÅr: Int,
+        iÅr: Int,
+    ): List<Trygdeavgiftssats> {
+        val raderIValgtÅr = raderPerÅr[valgtÅr].orEmpty()
+        val raderBareISenereÅr = if (valgtÅr < iÅr) emptyList() else raderPerÅr.filterKeys { it > valgtÅr }.values.flatten()
+            .filter { senere -> raderIValgtÅr.none { it.utenAvgiftssats() == senere.utenAvgiftssats() } }
+            .distinctBy { it.utenAvgiftssats() }
+        return (raderIValgtÅr + raderBareISenereÅr)
+            .distinct()
+            .sortedWith(compareBy({ it.inntektskildetype }, { it.avgiftsdel }, { it.skatteplikttype }, { it.arbeidsgiversavgiftBetalesTilSkatt }))
+    }
+
+    /** Kolonnen for [verdi] vises bare når den skiller rader med samme inntektskilde og avgiftsdel. */
+    private fun skillerRaderMedSammeKildeOgDel(
+        rader: List<Trygdeavgiftssats>,
+        verdi: (Trygdeavgiftssats) -> Any?,
+    ): Boolean =
+        rader.groupBy { it.inntektskildetype to it.avgiftsdel }.values
+            .any { raderMedSammeKildeOgDel -> raderMedSammeKildeOgDel.map(verdi).distinct().size > 1 }
 
     private fun tilTrygdeavgiftssats(
         trygdeavgiftsperiode: Trygdeavgiftsperiode,
         satsForAvgiftsdel: Beregningsdetaljer.SatsForAvgiftsdel,
-    ) = TrygdeavgiftsgrunnlagVedlegg.Trygdeavgiftssats(
+    ) = Trygdeavgiftssats(
         inntektskildetype = satsForAvgiftsdel.inntektskilde,
         skatteplikttype = satsForAvgiftsdel.skatteplikt,
         arbeidsgiversavgiftBetalesTilSkatt = satsForAvgiftsdel.arbeidsgiverBetalerAvgift,
@@ -111,7 +135,7 @@ class TrygdeavgiftsgrunnlagVedleggMapper(private val unleash: Unleash) {
             .singleOrNull()
             ?: hentGrunnlagAvgiftsperiode().hentTrygdedekning()
 
-    private fun TrygdeavgiftsgrunnlagVedlegg.Trygdeavgiftssats.utenAvgiftssats() = copy(avgiftssats = BigDecimal.ZERO)
+    private fun Trygdeavgiftssats.utenAvgiftssats() = copy(avgiftssats = BigDecimal.ZERO)
 
     private fun tilInntektsperiode(
         inntektsperiode: InntektsperiodeModel,
