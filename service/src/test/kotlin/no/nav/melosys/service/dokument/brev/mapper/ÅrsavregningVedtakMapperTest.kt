@@ -726,7 +726,7 @@ class ÅrsavregningVedtakMapperTest {
     }
 
     @Test
-    fun `mapÅrsavregning regner inntekt og avgift for perioden i raden`() {
+    fun `mapÅrsavregning regner inntekt og avgift for en periode som er kortere enn inntektsperioden`() {
         val (brevbestilling, behandlingsresultat) = lagFellesTestdata()
         val førsteHalvår = Trygdeavgiftsperiode.forTest {
             periodeFra = LocalDate.of(2024, 1, 1)
@@ -761,7 +761,7 @@ class ÅrsavregningVedtakMapperTest {
     }
 
     @Test
-    fun `mapÅrsavregning viser oppgitt totalinntekt når raden dekker hele inntektsperioden`() {
+    fun `mapÅrsavregning viser oppgitt avgiftspliktig totalinntekt når raden dekker hele inntektsperioden`() {
         val (brevbestilling, behandlingsresultat) = lagFellesTestdata()
         val periode = Trygdeavgiftsperiode.forTest {
             periodeFra = LocalDate.of(2024, 3, 11)
