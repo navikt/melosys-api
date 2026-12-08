@@ -87,8 +87,8 @@ class ÅrsavregningVedtaksbrev(
         val harSammenslåtteInntektskilder: Boolean,
         val trygdedekning: String,
         val avgiftsdel: Avgiftsdel? = null,
-        val arbeidsgiveravgiftBetalt: SvarAlternativ,
-        val skatteplikt: Boolean,
+        val arbeidsgiversavgiftBetalesTilSkatt: SvarAlternativ,
+        val erSkattepliktig: Boolean,
         val beregningsregel: Avgiftsberegningsregel
     )
 }

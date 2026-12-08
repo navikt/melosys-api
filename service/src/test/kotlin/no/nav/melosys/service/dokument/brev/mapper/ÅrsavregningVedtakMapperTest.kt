@@ -111,8 +111,8 @@ class ÅrsavregningVedtakMapperTest {
             inntektskilde = Inntektskildetype.INNTEKT_FRA_UTLANDET.beskrivelse,
             harSammenslåtteInntektskilder = false,
             trygdedekning = Trygdedekninger.FULL_DEKNING.name,
-            arbeidsgiveravgiftBetalt = SvarAlternativ.JA,
-            skatteplikt = true,
+            arbeidsgiversavgiftBetalesTilSkatt = SvarAlternativ.JA,
+            erSkattepliktig = true,
             beregningsregel = Avgiftsberegningsregel.ORDINÆR
         )
         result.forskuddsvisFakturertTrygdeavgift[0] shouldBe ÅrsavregningVedtaksbrev.Avgiftsperiode(
@@ -124,8 +124,8 @@ class ÅrsavregningVedtakMapperTest {
             inntektskilde = Inntektskildetype.INNTEKT_FRA_UTLANDET.beskrivelse,
             harSammenslåtteInntektskilder = false,
             trygdedekning = Trygdedekninger.FULL_DEKNING.name,
-            arbeidsgiveravgiftBetalt = SvarAlternativ.NEI,
-            skatteplikt = false,
+            arbeidsgiversavgiftBetalesTilSkatt = SvarAlternativ.NEI,
+            erSkattepliktig = false,
             beregningsregel = Avgiftsberegningsregel.ORDINÆR
         )
 
@@ -306,7 +306,7 @@ class ÅrsavregningVedtakMapperTest {
     }
 
     @Test
-    fun `mapÅrsavregningVedtak setter korrekt arbeidsgiveravgiftBetalt verdi`() {
+    fun `mapÅrsavregningVedtak setter korrekt arbeidsgiversavgiftBetalesTilSkatt verdi`() {
         testArbeidsgiveravgiftBetalt(Medlemskapstyper.PLIKTIG, false, SvarAlternativ.IKKE_RELEVANT)
         testArbeidsgiveravgiftBetalt(Medlemskapstyper.FRIVILLIG, false, SvarAlternativ.NEI)
         testArbeidsgiveravgiftBetalt(Medlemskapstyper.FRIVILLIG, true, SvarAlternativ.JA)
@@ -582,7 +582,7 @@ class ÅrsavregningVedtakMapperTest {
         result.shouldNotBeNull()
         behandlingsresultat.hentÅrsavregning().aar shouldBe result.årsavregningsår
 
-        result.endeligTrygdeavgift[0].arbeidsgiveravgiftBetalt shouldBe forventetVerdi
+        result.endeligTrygdeavgift[0].arbeidsgiversavgiftBetalesTilSkatt shouldBe forventetVerdi
     }
 
     @Test

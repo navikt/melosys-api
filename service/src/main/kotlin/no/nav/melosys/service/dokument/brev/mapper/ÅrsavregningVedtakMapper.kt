@@ -155,12 +155,12 @@ class ÅrsavregningVedtakMapper(
                 harSammenslåtteInntektskilder = trygdeavgiftsperiode.harSammenslåtteInntektskilder,
                 trygdedekning = trygdeavgiftsperiode.hentGrunnlagAvgiftsperiode().hentTrygdedekning().name,
                 avgiftsdel = trygdeavgiftsperiode.avgiftsdel,
-                arbeidsgiveravgiftBetalt = arbeidsGiverAvgiftBetalesTilSkatt(
+                arbeidsgiversavgiftBetalesTilSkatt = arbeidsgiversavgiftBetalesTilSkatt(
                     medlemskapsTypePliktig,
                     grunnlagsInntektsperiode.isArbeidsgiversavgiftBetalesTilSkatt,
                     grunnlagsInntektsperiode.type
                 ),
-                skatteplikt = trygdeavgiftsperiode.grunnlagSkatteforholdTilNorge!!
+                erSkattepliktig = trygdeavgiftsperiode.grunnlagSkatteforholdTilNorge!!
                     .skatteplikttype == Skatteplikttype.SKATTEPLIKTIG,
                 beregningsregel = trygdeavgiftsperiode.beregningsregel
             )
@@ -193,12 +193,12 @@ class ÅrsavregningVedtakMapper(
             ?.let { trygdeavgiftsberegningService.finnFakturamottakerNavn(behandling.id) }
 
 
-    private fun arbeidsGiverAvgiftBetalesTilSkatt(
+    private fun arbeidsgiversavgiftBetalesTilSkatt(
         medlemskapstypePliktig: Boolean,
-        arbeidsgiverAvgiftBetalesTilSkatt: Boolean,
+        betalesTilSkatt: Boolean,
         inntektskildeType: Inntektskildetype
     ): SvarAlternativ = when {
-        arbeidsgiverAvgiftBetalesTilSkatt -> SvarAlternativ.JA
+        betalesTilSkatt -> SvarAlternativ.JA
         arbAvgBetalesKreves(medlemskapstypePliktig, inntektskildeType) -> SvarAlternativ.NEI
         else -> SvarAlternativ.IKKE_RELEVANT
     }
