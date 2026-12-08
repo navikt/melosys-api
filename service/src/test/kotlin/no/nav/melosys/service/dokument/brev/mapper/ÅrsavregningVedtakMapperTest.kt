@@ -704,11 +704,11 @@ class ÅrsavregningVedtakMapperTest {
     fun `mapÅrsavregning markerer sammenslåtte inntektskilder og summerer inntekten for dem`() {
         val (brevbestilling, behandlingsresultat) = lagFellesTestdata()
         val sammenslåtte = lagTjuefemProsentTrygdeavgiftsperiode().apply {
-            leggTilGrunnlag(grunnlag(this, Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE))
-            leggTilGrunnlag(grunnlag(this, Inntektskildetype.INNTEKT_FRA_UTLANDET))
+            leggTilGrunnlag(lagGrunnlag(this, Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE))
+            leggTilGrunnlag(lagGrunnlag(this, Inntektskildetype.INNTEKT_FRA_UTLANDET))
         }
         val énInntektskilde = lagTjuefemProsentTrygdeavgiftsperiode().apply {
-            leggTilGrunnlag(grunnlag(this, Inntektskildetype.INNTEKT_FRA_UTLANDET))
+            leggTilGrunnlag(lagGrunnlag(this, Inntektskildetype.INNTEKT_FRA_UTLANDET))
         }
         val årsavregningModel = lagÅrsavregningModelMedPerioder(
             endeligAvgift = listOf(sammenslåtte, énInntektskilde),
@@ -818,7 +818,7 @@ class ÅrsavregningVedtakMapperTest {
         )
     }
 
-    private fun grunnlag(trygdeavgiftsperiode: Trygdeavgiftsperiode, inntektskildetype: Inntektskildetype) =
+    private fun lagGrunnlag(trygdeavgiftsperiode: Trygdeavgiftsperiode, inntektskildetype: Inntektskildetype) =
         TrygdeavgiftsperiodeGrunnlag(
             trygdeavgiftsperiode = trygdeavgiftsperiode,
             inntektsperiode = inntektForTest {
