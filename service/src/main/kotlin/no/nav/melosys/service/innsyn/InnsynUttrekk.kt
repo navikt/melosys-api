@@ -1,0 +1,113 @@
+package no.nav.melosys.service.innsyn
+
+import java.time.LocalDateTime
+
+/** En rad i svaret: kolonnenavnene i camelCase, og `registrertAv`, `registrert`, `endretAv`, `endret` der tabellen har dem. */
+typealias Uttrekksrad = Map<String, Any?>
+
+data class InnsynForespørsel(
+    val ident: String?,
+    val referanse: String?,
+)
+
+data class InnsynUttrekk(
+    val omUttrekket: OmUttrekket,
+    val saker: List<InnsynSak>,
+    val fullmektigRoller: List<RolleIAnnenSak>,
+    val treffIAndresSøknader: List<SøknadTreff>,
+)
+
+data class OmUttrekket(
+    val tidspunkt: LocalDateTime,
+    val referanse: String,
+    /** Fødsels- og d-numrene personen har hatt ifølge PDL, også historiske. melosys-eessi søker på dem. */
+    val identer: List<String>,
+    val aktørIder: List<String>,
+    val begrensninger: List<String>,
+    val andrePersoner: List<AnnenPerson>,
+)
+
+/** En annen person i uttrekket, for eksempel familie i søknaden eller en fullmektig (D36). */
+data class AnnenPerson(
+    val ident: String,
+    val funnetI: List<String>,
+    /** `null` når PDL ikke kunne svare. */
+    val adressebeskyttet: Boolean?,
+    val gradering: String,
+)
+
+/** En sak der personen er bruker. */
+data class InnsynSak(
+    val saksnummer: String,
+    val gsakSaksnummer: Long?,
+    val fagsak: Uttrekksrad,
+    val aktører: List<Uttrekksrad>,
+    val fullmakter: List<Uttrekksrad>,
+    val kontaktopplysninger: List<Uttrekksrad>,
+    val digitaleSøknader: List<Uttrekksrad>,
+    val behandlinger: List<InnsynBehandling>,
+    val historikk: Sakshistorikk,
+)
+
+data class InnsynBehandling(
+    val behandling: Uttrekksrad,
+    val behandlingsårsaker: List<Uttrekksrad>,
+    val notater: List<Uttrekksrad>,
+    val mottatteOpplysninger: List<Uttrekksrad>,
+    val saksopplysninger: List<Uttrekksrad>,
+    val saksopplysningKilder: List<Uttrekksrad>,
+    val behandlingsresultat: Uttrekksrad?,
+    val vedtakMetadata: Uttrekksrad?,
+    val lovvalgsperioder: List<Uttrekksrad>,
+    val medlemskapsperioder: List<Uttrekksrad>,
+    val anmodningsperioder: List<Uttrekksrad>,
+    val anmodningsperiodeSvar: List<Uttrekksrad>,
+    val utpekingsperioder: List<Uttrekksrad>,
+    val helseutgiftDekkesPerioder: List<Uttrekksrad>,
+    val tidligereMedlemsperioder: List<Uttrekksrad>,
+    val vilkårsresultater: List<Uttrekksrad>,
+    val vilkårBegrunnelser: List<Uttrekksrad>,
+    val avklarteFakta: List<Uttrekksrad>,
+    val avklarteFaktaRegistreringer: List<Uttrekksrad>,
+    val kontrollresultater: List<Uttrekksrad>,
+    val behandlingsresultatBegrunnelser: List<Uttrekksrad>,
+    val trygdeavgiftsperioder: List<Uttrekksrad>,
+    val trygdeavgiftsperiodeGrunnlag: List<Uttrekksrad>,
+    val inntektsperioder: List<Uttrekksrad>,
+    val skatteforhold: List<Uttrekksrad>,
+    val årsavregninger: List<Uttrekksrad>,
+    val utkastBrev: List<Uttrekksrad>,
+    val oppgaveTilbakelegginger: List<Uttrekksrad>,
+    val prosessinstanser: List<Uttrekksrad>,
+)
+
+/** Radene per endring: DVH-tabellene (D9, D22) og versjonene av aktører og fullmakter (D19). */
+data class Sakshistorikk(
+    val fagsak: List<Uttrekksrad>,
+    val behandlinger: List<Uttrekksrad>,
+    val aktører: List<Uttrekksrad>,
+    val slettedeResultater: List<Uttrekksrad>,
+    val aktørVersjoner: List<Uttrekksrad>,
+    val fullmaktVersjoner: List<Uttrekksrad>,
+)
+
+/** En sak der personen ikke er bruker, men er eller har vært fullmektig, representant eller bruker (D10, D19). */
+data class RolleIAnnenSak(
+    val saksnummer: String,
+    val aktører: List<Uttrekksrad>,
+    val fullmakter: List<Uttrekksrad>,
+    val aktørVersjoner: List<Uttrekksrad>,
+    val fullmaktVersjoner: List<Uttrekksrad>,
+    val aktørHistorikk: List<Uttrekksrad>,
+)
+
+/** Identen står i en søknad i en annen persons sak (D20, D38). Bare hvor, ikke innholdet. */
+data class SøknadTreff(
+    val saksnummer: String,
+    val tabell: String,
+    val kolonne: String,
+    val radId: String,
+    val behandlingId: Long?,
+    val format: String,
+    val stier: List<String>,
+)

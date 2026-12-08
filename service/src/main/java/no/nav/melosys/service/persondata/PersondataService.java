@@ -87,6 +87,15 @@ public class PersondataService implements PersondataFasade {
             .toList();
     }
 
+    /** Alle identer personen har hatt, også historiske, med aktør-id-ene. Uten cache, så svaret er ferskt. */
+    public List<Ident> hentIdenterMedHistorikk(String ident) {
+        return List.copyOf(pdlClient.hentIdenterMedHistorikk(ident).identer());
+    }
+
+    public List<Adressebeskyttelse> hentAdressebeskyttelser(String ident) {
+        return List.copyOf(pdlClient.hentAdressebeskyttelser(ident));
+    }
+
     @Override
     @Cacheable("folkeregisterIdent")
     public String hentFolkeregisterident(String ident) {

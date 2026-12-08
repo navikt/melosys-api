@@ -1,0 +1,45 @@
+package no.nav.melosys.service.innsyn
+
+/** Det Melosys ikke kan svare på (D12). Står i «Om uttrekket», så et tomt felt ikke leses som «ingen har endret dette». */
+internal object Begrensninger {
+    val faste: List<String> = listOf(
+        "Endringer: De fleste tabellene lagrer ikke hvem som endret dem. De ni som gjør det, har bare hvem som registrerte " +
+            "raden og hvem som endret den sist (registrertAv, registrert, endretAv, endret). Før-verdiene lagres ikke. Av det " +
+            "som gjelder personen, har bare aktører og fullmakter versjonshistorikk (aktørVersjoner og fullmaktVersjoner), og " +
+            "bare sak, behandling, resultat og aktør har en rad per endring i statushistorikken (historikk).",
+        "Overskrevet «endret av» og «registrert av»: En migrering i 2019 satte endretAv = MELOSYS på alle saker og " +
+            "behandlinger, og registrertAv = MELOSYS på saker og behandlinger av typene REGISTRERING_UNNTAK_NORSK_TRYGD, " +
+            "VURDER_TRYGDETID og ØVRIGE_SED. Hvem det var før, finnes ikke.",
+        "Versjonshistorikken er ny: Versjonene av aktører og fullmakter finnes fra 21.12.2023. Endringer og slettinger før " +
+            "det etterlater ingen versjoner.",
+        "MELOSYS som navn: Betyr at systemet gjorde endringen, uten innlogget saksbehandler.",
+        "Slettinger: De er harde. En slettet periode, avklart faktum, mottatt opplysning eller vedtaksmetadata finnes ikke " +
+            "etterpå. Bare aktører og fullmakter (versjonene) og sak, behandling og aktør (rader med dmlFlagg D i historikken) " +
+            "etterlater spor. Et slettet vedtaksresultat viser bare når det ble slettet, ikke hva det var (slettedeResultater). " +
+            "En slettet rad viser når den ble slettet (slettet), men ikke hvem som slettet den (slettetAv er ukjent): " +
+            "funksjonellAv og endretAv er den som endret raden sist.",
+        "Hvem som har sett på saken: Står i auditloggen, ikke i Melosys-databasen. Det er logginnsyn.",
+        "Henne i andres saker: Søknader i andres saker er søkt slik de kom inn (treffIAndresSøknader), med saksnummer og " +
+            "hvor i søknaden identen står. Søknadsdata registrert i Melosys i andres saker er ikke søkt, bare søknadene " +
+            "slik de kom inn. Registeropplysninger om henne som er lagret i andres saker, for eksempel familieopplysninger " +
+            "fra PDL, er heller ikke søkt.",
+        "Tilbakelagte oppgaver: Bare for den nåværende oppgaven på hver behandling; tabellen har ingen kobling til eldre " +
+            "oppgaver.",
+        "Tekniske data: Saksflytens data, steg og feilmeldinger, feilkøer, låser, versjonsnumre, kodeverk og tekstblokker " +
+            "er ikke med. Noe av dette kan inneholde personopplysninger.",
+        "melosys-eessi: Lagrer ikke hvem som gjorde noe. Koblingen mellom RINA-sak og fødselsnummer har ikke tidspunkt, og " +
+            "sendte SED-er har ikke tidspunkt.",
+        "Andre Melosys-tjenester: melosys-skjema-api (digitale søknadsskjemaer, også utkast som aldri ble sendt) og " +
+            "melosys-skattehendelser (skattehendelser og inntekt) har egne databaser med personopplysninger. De er ikke med " +
+            "i dette uttrekket og krever et eget oppslag.",
+        "Andre personer med adressebeskyttelse: Uttrekket kan ha opplysninger om familiemedlemmer og fullmektiger. Har noen " +
+            "av dem adressebeskyttelse, er de merket i andrePersoner, og NKS må vurdere dem før noe sendes brukeren.",
+        "Innhold i andre systemer: Dokumenter og brev ligger i Joark og ses i Gosys. SED-innhold ligger i RINA og er " +
+            "journalført i Joark. Oppgaver ligger i Oppgave, fakturaer i faktureringskomponenten og OEBS, medlemsperioder " +
+            "i MEDL. Uttrekket har bare referansene Melosys lagrer.",
+    )
+
+    fun ikkeSjekketForAdressebeskyttelse(antall: Int) =
+        "Andre personer som ikke er sjekket: $antall av de andre personene i uttrekket kunne ikke slås opp i PDL for " +
+            "adressebeskyttelse (adressebeskyttet er tom). NKS må sjekke dem før noe sendes brukeren."
+}
