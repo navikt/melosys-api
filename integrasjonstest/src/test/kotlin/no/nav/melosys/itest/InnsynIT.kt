@@ -172,7 +172,7 @@ class InnsynIT(
     fun stubPdlOgTilgangsmaskinen() {
         tilgangsmaskinen.resetAll()
         stubTilgangsmaskinen(204)
-        every { persondataService.hentIdenterMedHistorikk(DNR) } returns listOf(
+        every { persondataService.hentIdenterMedHistorikk(DNR, any()) } returns listOf(
             Ident(DNR, IdentGruppe.FOLKEREGISTERIDENT, true),
             Ident(FNR, IdentGruppe.FOLKEREGISTERIDENT, false),
             Ident(AKTØR_ID, IdentGruppe.AKTORID, false),
@@ -234,7 +234,7 @@ class InnsynIT(
 
     @Test
     fun `feil fra PDL med identen i meldingen gir feil uten identen`() {
-        every { persondataService.hentIdenterMedHistorikk(DNR) } throws IntegrasjonException("Kall mot PDL feilet: ident $DNR")
+        every { persondataService.hentIdenterMedHistorikk(DNR, any()) } throws IntegrasjonException("Kall mot PDL feilet: ident $DNR")
 
         val (svar, logg) = medLogg { kall(InnsynsForespørsel(DNR)) }
 
@@ -247,7 +247,7 @@ class InnsynIT(
 
     @Test
     fun `personen finnes ikke i PDL gir 404`() {
-        every { persondataService.hentIdenterMedHistorikk(DNR) } throws IkkeFunnetException("Fant ikke ident i PDL.")
+        every { persondataService.hentIdenterMedHistorikk(DNR, any()) } throws IkkeFunnetException("Fant ikke ident i PDL.")
 
         val svar = kall(InnsynsForespørsel(DNR))
 

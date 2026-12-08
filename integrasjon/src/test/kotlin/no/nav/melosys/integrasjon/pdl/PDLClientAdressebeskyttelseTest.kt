@@ -36,7 +36,7 @@ import java.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
-/** Med `@Retryable` slått på, som i appen: oppslaget med tidsgrense prøves ikke på nytt, de andre gjør det. */
+/** Med `@Retryable` slått på, som i appen: oppslagene med tidsgrense prøves ikke på nytt, de andre gjør det. */
 @SpringBootTest
 @ActiveProfiles("wiremock-test")
 @EnableRetry(proxyTargetClass = true)
@@ -117,6 +117,29 @@ class PDLClientAdressebeskyttelseTest(
         )
     }
 
+    @Test
+    fun `identoppslaget med tidsgrense gir ett kall når personen ikke finnes, og uten tidsgrense tre`() {
+        svar(IKKE_FUNNET_IDENTER)
+
+        shouldThrow<IkkeFunnetException> { pdlClient.hentIdenterMedHistorikk(IDENT, Duration.ofSeconds(5)) }
+        mockServer.findAll(postRequestedFor(urlEqualTo("/graphql"))).size shouldBe 1
+
+        mockServer.resetRequests()
+        shouldThrow<IkkeFunnetException> { pdlClient.hentIdenterMedHistorikk(IDENT) }
+        mockServer.findAll(postRequestedFor(urlEqualTo("/graphql"))).size shouldBe 3
+    }
+
+    @Test
+    fun `identoppslag som henger, avbrytes ved tidsgrensen og prøves ikke på nytt`() {
+        svar(IDENTER, forsinkelse = 6_000)
+
+        val start = TimeSource.Monotonic.markNow()
+        shouldThrowAny { pdlClient.hentIdenterMedHistorikk(IDENT, Duration.ofSeconds(1)) }
+
+        start.elapsedNow() shouldBeLessThan 2_000.milliseconds
+        mockServer.findAll(postRequestedFor(urlEqualTo("/graphql"))).size shouldBe 1
+    }
+
     private fun svar(body: String, forsinkelse: Int = 0) {
         mockServer.stubFor(
             any(anyUrl()).willReturn(
@@ -135,5 +158,9 @@ class PDLClientAdressebeskyttelseTest(
         private val IKKE_FUNNET = """{"errors": [{"message": "Fant ikke person", "extensions": {"code": "not_found"}}], "data": {"hentPerson": null}}"""
         private val ADRESSEBESKYTTELSE =
             """{"data": {"hentPerson": {"adressebeskyttelse": [{"gradering": "FORTROLIG", "metadata": null}]}}}"""
+        private val IKKE_FUNNET_IDENTER =
+            """{"errors": [{"message": "Fant ikke person", "extensions": {"code": "not_found"}}], "data": {"hentIdenter": null}}"""
+        private val IDENTER =
+            """{"data": {"hentIdenter": {"identer": [{"ident": "$IDENT", "gruppe": "FOLKEREGISTERIDENT", "historisk": false}]}}}"""
     }
 }

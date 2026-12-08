@@ -5,7 +5,7 @@ import java.time.LocalDateTime
 /** En rad i svaret: kolonnenavnene i camelCase, og `registrertAv`, `registrert`, `endretAv`, `endret` der tabellen har dem. */
 typealias Uttrekksrad = Map<String, Any?>
 
-// toString i klassene under viser ingen identer, fordi Spring logger forespørsel og svar på DEBUG.
+// toString i klassene under viser ingen identer eller referanse, fordi Spring logger forespørsel og svar på DEBUG.
 data class InnsynForespørsel(
     val ident: String?,
     val referanse: String?,
@@ -34,7 +34,7 @@ data class OmUttrekket(
     val andrePersoner: List<AnnenPerson>,
 ) {
     override fun toString() =
-        "OmUttrekket(tidspunkt=$tidspunkt, referanse=$referanse, identer=${identer.size}, aktørIder=${aktørIder.size}, " +
+        "OmUttrekket(tidspunkt=$tidspunkt, referanse=***, identer=${identer.size}, aktørIder=${aktørIder.size}, " +
             "begrensninger=${begrensninger.size}, andrePersoner=$andrePersoner)"
 }
 

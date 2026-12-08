@@ -3,6 +3,12 @@ package no.nav.melosys.service.innsyn
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
+import com.github.tomakehurst.wiremock.WireMockServer
+import com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import com.github.tomakehurst.wiremock.client.WireMock.anyUrl
+import com.github.tomakehurst.wiremock.client.WireMock.post
+import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContain
@@ -11,6 +17,7 @@ import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.mockk.every
@@ -23,6 +30,7 @@ import no.nav.melosys.exception.IkkeFunnetException
 import no.nav.melosys.exception.IntegrasjonException
 import no.nav.melosys.exception.SikkerhetsbegrensningException
 import no.nav.melosys.exception.TekniskException
+import no.nav.melosys.integrasjon.pdl.PDLClientImpl
 import no.nav.melosys.integrasjon.pdl.dto.identer.Ident
 import no.nav.melosys.integrasjon.pdl.dto.identer.IdentGruppe
 import no.nav.melosys.integrasjon.tilgangsmaskinen.TilgangsmaskinenException
@@ -37,6 +45,7 @@ import no.nav.melosys.sikkerhet.logging.AuditLogger
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.slf4j.LoggerFactory
+import org.springframework.web.reactive.function.client.WebClient
 import java.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -54,7 +63,7 @@ class InnsynServiceTest {
     @BeforeEach
     fun setUp() {
         SpringSubjectHandler.set(TestSubjectHandler())
-        every { persondataService.hentIdenterMedHistorikk(DNR) } returns listOf(
+        every { persondataService.hentIdenterMedHistorikk(DNR, any()) } returns listOf(
             Ident(DNR, IdentGruppe.FOLKEREGISTERIDENT, true),
             Ident(FNR, IdentGruppe.FOLKEREGISTERIDENT, false),
             Ident(AKTØR_ID, IdentGruppe.AKTORID, false),
@@ -70,7 +79,7 @@ class InnsynServiceTest {
 
         verifyOrder {
             auditLogger.log(any())
-            persondataService.hentIdenterMedHistorikk(DNR)
+            persondataService.hentIdenterMedHistorikk(DNR, any())
             tilgangsmaskinen.harTilgangEtterKjerneregler(FNR)
             uttrekkService.hent(Personidenter(listOf(DNR, FNR), listOf(AKTØR_ID)), InnsynService.MAKS_TEGN, any())
         }
@@ -99,7 +108,7 @@ class InnsynServiceTest {
         shouldThrow<SikkerhetsbegrensningException> { service.hentUttrekk(InnsynForespørsel(DNR, REFERANSE)) }
 
         verify(exactly = 0) { auditLogger.log(any()) }
-        verify(exactly = 0) { persondataService.hentIdenterMedHistorikk(any()) }
+        verify(exactly = 0) { persondataService.hentIdenterMedHistorikk(any(), any()) }
     }
 
     @Test
@@ -161,7 +170,7 @@ class InnsynServiceTest {
 
     @Test
     fun `personen finnes ikke i PDL stopper uttrekket etter auditloggen`() {
-        every { persondataService.hentIdenterMedHistorikk(DNR) } throws IkkeFunnetException("Fant ikke ident i PDL.")
+        every { persondataService.hentIdenterMedHistorikk(DNR, any()) } throws IkkeFunnetException("Fant ikke ident i PDL.")
 
         val feil = shouldThrow<IkkeFunnetException> { service.hentUttrekk(InnsynForespørsel(DNR, REFERANSE)) }
 
@@ -172,7 +181,7 @@ class InnsynServiceTest {
 
     @Test
     fun `annen feil fra PDL gir feil uten identen og uten årsaken`() {
-        every { persondataService.hentIdenterMedHistorikk(DNR) } throws IntegrasjonException("Kall mot PDL feilet: $DNR")
+        every { persondataService.hentIdenterMedHistorikk(DNR, any()) } throws IntegrasjonException("Kall mot PDL feilet: $DNR")
 
         val feil = shouldThrow<IntegrasjonException> { service.hentUttrekk(InnsynForespørsel(DNR, REFERANSE)) }
 
@@ -239,7 +248,7 @@ class InnsynServiceTest {
         start.elapsedNow() shouldBeLessThan 1_700.milliseconds
         feil.message shouldBe "Uttrekket tok for lang tid og ble stoppet. Prøv igjen senere, eller ta kontakt med Team Melosys."
         verify(exactly = 0) { andrePersonerOppslag.finn(any(), any(), any()) }
-        verify(exactly = 1) { persondataService.hentIdenterMedHistorikk(any()) }
+        verify(exactly = 1) { persondataService.hentIdenterMedHistorikk(any(), any()) }
         logglinjer.single { it.formattedMessage.contains("tok for lang tid") }.formattedMessage.let {
             it shouldContain "database"
             it shouldNotContain FNR
@@ -262,6 +271,35 @@ class InnsynServiceTest {
         databasefrist.captured.gjenstår shouldBeLessThan 30.seconds
         databasefrist.captured.gjenstår shouldBeGreaterThan 29.seconds
         oppslagsfrist.captured shouldBeSameInstanceAs databasefrist.captured
+    }
+
+    @Test
+    fun `PDL som henger, stopper uttrekket ved fristen med feilen om at det tok for lang tid`() {
+        val pdl = WireMockServer(WireMockConfiguration.options().dynamicPort()).apply { start() }
+        try {
+            pdl.stubFor(
+                post(anyUrl()).willReturn(
+                    aResponse().withStatus(200).withHeader("Content-Type", "application/json").withFixedDelay(4_000)
+                        .withBody("""{"data": {"hentIdenter": {"identer": [{"ident": "$FNR", "gruppe": "FOLKEREGISTERIDENT"}]}}}""")
+                )
+            )
+            val pdlClient = PDLClientImpl(WebClient.create(pdl.baseUrl()))
+            val service = InnsynService(
+                auditLogger, PersondataService(mockk(), mockk(), pdlClient, mockk(), mockk()), tilgangsmaskinen, uttrekkService,
+                andrePersonerOppslag, Duration.ofSeconds(1),
+            )
+
+            val start = TimeSource.Monotonic.markNow()
+            val feil = shouldThrow<TekniskException> { service.hentUttrekk(InnsynForespørsel(DNR, REFERANSE)) }
+
+            start.elapsedNow() shouldBeLessThan 1_700.milliseconds
+            feil.shouldBeInstanceOf<UttrekketTokForLangTidException>()
+            feil.message!! shouldNotContain DNR
+            pdl.findAll(postRequestedFor(anyUrl())).size shouldBe 1
+            verify(exactly = 0) { tilgangsmaskinen.harTilgangEtterKjerneregler(any()) }
+        } finally {
+            pdl.stop()
+        }
     }
 
     private fun medLoggfanger(blokk: () -> Unit): List<ILoggingEvent> {

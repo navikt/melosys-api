@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service
 import java.time.LocalDateTime
 import kotlin.time.Duration
 import kotlin.time.TimeSource
+import kotlin.time.toJavaDuration
 import kotlin.time.toKotlinDuration
 
 private val log = KotlinLogging.logger { }
@@ -51,7 +52,7 @@ class InnsynService(
 
         val tider = Fasetider()
         val (identer, uttrekk, andrePersoner) = try {
-            val identer = tider.mål("PDL") { hentIdenter(ident) }
+            val identer = tider.mål("PDL") { hentIdenter(ident, frist) }
             frist.sjekk()
             tider.mål("Tilgangsmaskinen") { sjekkTilgang(identer) }
             frist.sjekk()
@@ -139,12 +140,13 @@ class InnsynService(
         )
     }
 
-    private fun hentIdenter(ident: String): List<Ident> =
+    private fun hentIdenter(ident: String, frist: Tidsfrist): List<Ident> =
         try {
-            persondataService.hentIdenterMedHistorikk(ident)
+            persondataService.hentIdenterMedHistorikk(ident, frist.gjenstår.toJavaDuration())
         } catch (_: IkkeFunnetException) {
             throw IkkeFunnetException("Personen finnes ikke i PDL")
         } catch (e: Exception) {
+            if (frist.erUtløpt) throw UttrekketTokForLangTidException()
             // Feilen fra PDL kan ha identen i meldingen, så den sendes ikke videre.
             log.error { "Oppslaget i PDL feilet: ${e.javaClass.simpleName}" }
             throw IntegrasjonException("Oppslaget i PDL feilet, så uttrekket ble ikke tatt")

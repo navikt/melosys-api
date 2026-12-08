@@ -2,6 +2,7 @@ package no.nav.melosys.service.innsyn
 
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.Test
@@ -120,7 +121,33 @@ class InnsynUttrekkServiceTest {
         rolle.feiledeHistorikkrader.shouldBeEmpty()
     }
 
+    @Test
+    fun `rolle som går til en annen mellom søket og innlastingen, gir ikke den andres ident eller fullmakter`() {
+        val rad = mapOf("id" to 7L, "saksnummer" to ANNEN_SAK, "rolle" to "FULLMEKTIG")
+        tabeller[InnsynTabeller.AKTOER] = listOf(rad + mapOf("person_ident" to ANNEN_FNR, "aktoer_id" to ANNEN_AKTØR_ID))
+        tabeller[InnsynTabeller.FULLMAKT] = listOf(mapOf("id" to 70L, "aktoer_id" to 7L, "type" to "FULLMEKTIG_ARBEIDSGIVER"))
+        versjoner[InnsynTabeller.AKTOER_AUD] = listOf(
+            rad + mapOf(InnsynRepository.REVISJON to 1L, "revtype" to "ADD", "person_ident" to FNR),
+            rad + mapOf(InnsynRepository.REVISJON to 2L, "revtype" to "MOD", "person_ident" to ANNEN_FNR, "aktoer_id" to ANNEN_AKTØR_ID),
+        )
+        lagDatabase()
+        every {
+            repository.hent(InnsynTabeller.AKTOER, listOf("person_ident" to listOf(FNR), "aktoer_id" to listOf(AKTØR_ID)), any(), any())
+        } returns listOf(rad + mapOf("person_ident" to FNR))
+
+        val rolle = service.hent(Personidenter(listOf(FNR), listOf(AKTØR_ID)), Long.MAX_VALUE).fullmektigRoller.single()
+
+        rolle.aktører.shouldBeEmpty()
+        rolle.fullmakter.shouldBeEmpty()
+        rolle.aktørVersjoner.map { it["revtype"] to it["personIdent"] } shouldBe listOf("ADD" to FNR, "MOD" to null)
+        rolle.toString() shouldNotContain ANNEN_FNR
+        rolle.toString() shouldNotContain ANNEN_AKTØR_ID
+        rolle.toString() shouldNotContain "FULLMEKTIG_ARBEIDSGIVER"
+    }
+
     companion object {
+        private const val ANNEN_FNR = "01881040014"
+        private const val ANNEN_AKTØR_ID = "1000000000202"
         private const val FNR = "15858540043"
         private const val AKTØR_ID = "1000000000101"
         private const val SAKSNUMMER = "MEL-1001"

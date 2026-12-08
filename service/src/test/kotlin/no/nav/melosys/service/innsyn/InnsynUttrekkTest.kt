@@ -7,10 +7,10 @@ import java.time.LocalDateTime
 class InnsynUttrekkTest {
 
     @Test
-    fun `toString viser ingen identer`() {
+    fun `toString viser ingen identer og ikke referansen`() {
         val annenPerson = AnnenPerson(ANNEN, listOf("mottatteopplysninger.data"), false, "UGRADERT")
         val omUttrekket = OmUttrekket(
-            LocalDateTime.now(), "MELOSYS-8462", listOf(FNR), listOf(AKTØR_ID), emptyList(), listOf(annenPerson),
+            LocalDateTime.now(), REFERANSE, listOf(FNR), listOf(AKTØR_ID), emptyList(), listOf(annenPerson),
         )
         val uttrekk = InnsynUttrekk(
             omUttrekket = omUttrekket,
@@ -25,10 +25,12 @@ class InnsynUttrekkTest {
             tekst shouldNotContain FNR
             tekst shouldNotContain ANNEN
             tekst shouldNotContain AKTØR_ID
+            tekst shouldNotContain REFERANSE
         }
     }
 
     companion object {
+        private const val REFERANSE = "MELOSYS-8462"
         private const val FNR = "15858540043"
         private const val ANNEN = "01881040014"
         private const val AKTØR_ID = "1000000000001"

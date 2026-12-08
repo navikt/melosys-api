@@ -88,9 +88,12 @@ public class PersondataService implements PersondataFasade {
             .toList();
     }
 
-    /** Alle identer personen har hatt, også historiske, med aktør-id-ene. Uten cache, så svaret er ferskt. */
-    public List<Ident> hentIdenterMedHistorikk(String ident) {
-        return List.copyOf(pdlClient.hentIdenterMedHistorikk(ident).identer());
+    /**
+     * Alle identer personen har hatt, også historiske, med aktør-id-ene. Uten cache, så svaret er ferskt.
+     * Ett forsøk, avbrutt etter tidsgrensen.
+     */
+    public List<Ident> hentIdenterMedHistorikk(String ident, Duration tidsgrense) {
+        return List.copyOf(pdlClient.hentIdenterMedHistorikk(ident, tidsgrense).identer());
     }
 
     /** Ett forsøk, avbrutt etter tidsgrensen. */

@@ -17,6 +17,10 @@ public interface PDLClient {
     /** Også historiske identer, for eksempel et d-nummer personen har fått fødselsnummer for. */
     Identliste hentIdenterMedHistorikk(String ident);
 
+    /** Ett forsøk, avbrutt etter tidsgrensen, for den som må holde en frist selv. */
+    @Retryable(maxAttempts = 1)
+    Identliste hentIdenterMedHistorikk(String ident, Duration tidsgrense);
+
     Person hentBarn(String ident);
 
     Person hentForelder(String ident);

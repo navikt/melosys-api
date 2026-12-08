@@ -120,7 +120,8 @@ class InnsynUttrekkService(private val repository: InnsynRepository) {
         val saker = saksnumre.map { saksnummer ->
             lagSak(saksnummer, sakstabeller, behandlingstabeller, aktørVersjoner, fullmaktVersjoner, aktørHistorikk, feiledeHistorikkrader)
         }
-        val fullmektigRoller = lagRollerIAndreSaker(saksnumre, rollerIAndreSaker, aktørVersjoner, fullmaktVersjoner, aktørHistorikk, grense)
+        val fullmektigRoller =
+            lagRollerIAndreSaker(identer, saksnumre, rollerIAndreSaker, aktørVersjoner, fullmaktVersjoner, aktørHistorikk, grense)
         val treff = søkIAndresSøknader(identer.folkeregisteridenter, saksnumre.toSet(), grense)
 
         val brukerrader = sakstabeller.values.flatten() + behandlingstabeller.values.flatten() +
@@ -334,6 +335,7 @@ class InnsynUttrekkService(private val repository: InnsynRepository) {
             .distinct()
 
     private fun lagRollerIAndreSaker(
+        identer: Personidenter,
         brukersaker: List<String>,
         roller: List<AktørRad>,
         aktørVersjoner: List<Rad>,
@@ -341,8 +343,11 @@ class InnsynUttrekkService(private val repository: InnsynRepository) {
         aktørHistorikk: List<Rad>,
         grense: Uttrekksgrense,
     ): List<RolleIAnnenSak> {
-        val aktører = repository.hent(AKTOER, "id", roller.map { it.id }, grense).medTabell(AKTOER)
-        val fullmakter = repository.hent(FULLMAKT, "aktoer_id", roller.map { it.id }, grense)
+        // Raden kan ha gått til en annen etter at den ble funnet, og da er den ikke lenger hennes.
+        val aktører = repository.hent(AKTOER, "id", roller.map { it.id }, grense)
+            .filter { it["person_ident"] in identer.folkeregisteridenter || it["aktoer_id"] in identer.aktørIder }
+            .medTabell(AKTOER)
+        val fullmakter = repository.hent(FULLMAKT, "aktoer_id", aktører.map { it.getValue("id")!! }, grense)
         val versjoner = aktørVersjoner.filter { it["saksnummer"] !in brukersaker }
         val historikk = aktørHistorikk.filter { it["saksnummer"] !in brukersaker }
         val saksnumre = (aktører.map { it["saksnummer"] } + versjoner.map { it["saksnummer"] } + historikk.map { it["saksnummer"] })
