@@ -60,13 +60,7 @@ class TrygdeavgiftsgrunnlagVedleggMapper(private val unleash: Unleash) {
         val valgtÅr = velgÅrForSatsene(raderPerÅr.keys, iÅr) ?: return null
         val rader = raderForSatstabellen(raderPerÅr, valgtÅr, iÅr).ifEmpty { return null }
 
-        return TrygdeavgiftssatserForÅr(
-            år = minOf(valgtÅr, iÅr),
-            satser = rader,
-            visDekning = rader.any { it.avgiftsdel != null },
-            visSkatteplikt = skillerRaderMedSammeKildeOgDel(rader) { it.skatteplikttype },
-            visArbeidsgiveravgift = skillerRaderMedSammeKildeOgDel(rader) { it.arbeidsgiversavgiftBetalesTilSkatt },
-        )
+        return TrygdeavgiftssatserForÅr(år = minOf(valgtÅr, iÅr), satser = rader)
     }
 
     /**
@@ -105,14 +99,6 @@ class TrygdeavgiftsgrunnlagVedleggMapper(private val unleash: Unleash) {
             .distinct()
             .sortedWith(compareBy({ it.inntektskildetype }, { it.avgiftsdel }, { it.skatteplikttype }, { it.arbeidsgiversavgiftBetalesTilSkatt }))
     }
-
-    /** Kolonnen for [verdi] vises bare når den skiller rader med samme inntektskilde og avgiftsdel. */
-    private fun skillerRaderMedSammeKildeOgDel(
-        rader: List<Trygdeavgiftssats>,
-        verdi: (Trygdeavgiftssats) -> Any?,
-    ): Boolean =
-        rader.groupBy { it.inntektskildetype to it.avgiftsdel }.values
-            .any { raderMedSammeKildeOgDel -> raderMedSammeKildeOgDel.map(verdi).distinct().size > 1 }
 
     private fun tilTrygdeavgiftssats(
         trygdeavgiftsperiode: Trygdeavgiftsperiode,
