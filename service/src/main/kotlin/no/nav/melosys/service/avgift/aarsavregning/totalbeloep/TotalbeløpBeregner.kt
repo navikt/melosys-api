@@ -37,6 +37,14 @@ object TotalbeløpBeregner {
         return totalbeløpForAllePerioder(periodeMedBeløpList)
     }
 
+    /** Avrundes ikke, slik at periodene summerer seg til totalen i hentTotalavgift. */
+    fun trygdeavgiftForPeriode(trygdeavgiftsperiode: Trygdeavgiftsperiode): BigDecimal =
+        totalbeløpForPeriode(
+            trygdeavgiftsperiode.periodeFra,
+            trygdeavgiftsperiode.periodeTil,
+            trygdeavgiftsperiode.trygdeavgiftsbeløpMd.hentVerdi()
+        )
+
     /** Etter 25 %-regelen kan flere inntektskilder være slått sammen i én periode, og da summeres inntekten. */
     fun avgiftspliktigInntektForPeriode(trygdeavgiftsperiode: Trygdeavgiftsperiode): BigDecimal =
         trygdeavgiftsperiode.alleInntektsperioder()
@@ -46,6 +54,9 @@ object TotalbeløpBeregner {
                 if (fom > tom) BigDecimal.ZERO
                 else totalbeløpForPeriode(fom, tom, inntektsperiode.kalkulertMndInntekt())
             }
+            .tilHeleKroner()
+
+    private fun BigDecimal.tilHeleKroner(): BigDecimal = setScale(0, RoundingMode.DOWN)
 
     fun totalbeløpForAllePerioder(periodeMedBeløpList: List<PeriodeMedBeløp>): BigDecimal {
         return periodeMedBeløpList.sumOf { periode ->

@@ -106,7 +106,7 @@ class ÅrsavregningVedtakMapperTest {
             fom = LocalDate.of(2023, 1, 1),
             tom = LocalDate.of(2023, 12, 31),
             avgiftssats = BigDecimal(1000),
-            trygdeavgift = BigDecimal(6000),
+            trygdeavgift = BigDecimal("6000.00"),
             avgiftspliktigInntekt = BigDecimal(33600),
             inntektskilde = Inntektskildetype.INNTEKT_FRA_UTLANDET.beskrivelse,
             harSammenslåtteInntektskilder = false,
@@ -119,7 +119,7 @@ class ÅrsavregningVedtakMapperTest {
             fom = LocalDate.of(2023, 1, 1),
             tom = LocalDate.of(2023, 12, 31),
             avgiftssats = BigDecimal(900),
-            trygdeavgift = BigDecimal(5400),
+            trygdeavgift = BigDecimal("5400.00"),
             avgiftspliktigInntekt = BigDecimal(33600),
             inntektskilde = Inntektskildetype.INNTEKT_FRA_UTLANDET.beskrivelse,
             harSammenslåtteInntektskilder = false,
@@ -478,8 +478,8 @@ class ÅrsavregningVedtakMapperTest {
         }
 
         result.endeligTrygdeavgift.associate { it.avgiftsdel to it.trygdeavgift } shouldBe mapOf(
-            Avgiftsdel.HELSE to BigDecimal(3600),
-            Avgiftsdel.PENSJON to BigDecimal(2400),
+            Avgiftsdel.HELSE to BigDecimal("3600.00"),
+            Avgiftsdel.PENSJON to BigDecimal("2400.00"),
         )
     }
 
@@ -722,7 +722,7 @@ class ÅrsavregningVedtakMapperTest {
         result.endeligTrygdeavgift[1].inntektskilde shouldBe Inntektskildetype.INNTEKT_FRA_UTLANDET.beskrivelse
         result.forskuddsvisFakturertTrygdeavgift[0].harSammenslåtteInntektskilder shouldBe false
         result.endeligTrygdeavgift.map { it.avgiftspliktigInntekt } shouldBe listOf(BigDecimal(96000), BigDecimal(48000))
-        result.endeligTrygdeavgift.map { it.trygdeavgift } shouldBe listOf(BigDecimal(3000), BigDecimal(3000))
+        result.endeligTrygdeavgift.map { it.trygdeavgift } shouldBe listOf(BigDecimal("3000.00"), BigDecimal("3000.00"))
     }
 
     @Test
@@ -757,7 +757,7 @@ class ÅrsavregningVedtakMapperTest {
         val result = mapper.mapÅrsavregning(brevbestilling, behandlingsresultat)
 
         result.endeligTrygdeavgift[0].avgiftspliktigInntekt shouldBe BigDecimal(150000)
-        result.endeligTrygdeavgift[0].trygdeavgift shouldBe BigDecimal(10200)
+        result.endeligTrygdeavgift[0].trygdeavgift shouldBe BigDecimal("10200.00")
     }
 
     @Test

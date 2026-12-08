@@ -21,7 +21,6 @@ import no.nav.melosys.service.avgift.aarsavregning.*
 import no.nav.melosys.service.avgift.aarsavregning.totalbeloep.TotalbeløpBeregner
 import org.springframework.stereotype.Component
 import java.math.BigDecimal
-import java.math.RoundingMode
 
 @Component
 class ÅrsavregningVedtakMapper(
@@ -144,12 +143,8 @@ class ÅrsavregningVedtakMapper(
                 fom = trygdeavgiftsperiode.fom,
                 tom = trygdeavgiftsperiode.tom,
                 avgiftssats = trygdeavgiftsperiode.trygdesats,
-                trygdeavgift = TotalbeløpBeregner.totalbeløpForPeriode(
-                    trygdeavgiftsperiode.fom,
-                    trygdeavgiftsperiode.tom,
-                    trygdeavgiftsperiode.trygdeavgiftsbeløpMd.hentVerdi()
-                ).setScale(0, RoundingMode.HALF_UP),
-                avgiftspliktigInntekt = TotalbeløpBeregner.avgiftspliktigInntektForPeriode(trygdeavgiftsperiode).setScale(0, RoundingMode.HALF_UP),
+                trygdeavgift = TotalbeløpBeregner.trygdeavgiftForPeriode(trygdeavgiftsperiode),
+                avgiftspliktigInntekt = TotalbeløpBeregner.avgiftspliktigInntektForPeriode(trygdeavgiftsperiode),
                 inntektskilde = grunnlagsInntektsperiode.type.beskrivelse,
                 harSammenslåtteInntektskilder = trygdeavgiftsperiode.harSammenslåtteInntektskilder,
                 trygdedekning = trygdeavgiftsperiode.hentGrunnlagAvgiftsperiode().hentTrygdedekning().name,

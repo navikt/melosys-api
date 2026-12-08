@@ -197,9 +197,21 @@ class TotalbeløpBeregnerTest {
             BigDecimal(10_000) * antallMåneder
     }
 
-    private fun lagTrygdeavgiftsperiode(fom: LocalDate, tom: LocalDate) = Trygdeavgiftsperiode.forTest {
+    @Test
+    fun `trygdeavgiftForPeriode avrunder ikke, så avgiften for periodene summerer seg til totalavgiften`() {
+        val delAvJanuar = lagTrygdeavgiftsperiode(LocalDate.of(2024, 1, 21), LocalDate.of(2024, 1, 31), avgiftPerMåned = 999)
+        val februarTilDesember = lagTrygdeavgiftsperiode(LocalDate.of(2024, 2, 1), LocalDate.of(2024, 12, 31), avgiftPerMåned = 999)
+
+        val avgiftPerPeriode = listOf(delAvJanuar, februarTilDesember).map { TotalbeløpBeregner.trygdeavgiftForPeriode(it) }
+
+        avgiftPerPeriode shouldBe listOf(BigDecimal("349.65"), BigDecimal("10989.00")) // 999 × 0,35 måned (11 av 31 dager), 999 × 11 måneder
+        avgiftPerPeriode.sumOf { it } shouldBe TotalbeløpBeregner.hentTotalavgift(listOf(delAvJanuar, februarTilDesember))
+    }
+
+    private fun lagTrygdeavgiftsperiode(fom: LocalDate, tom: LocalDate, avgiftPerMåned: Int = 0) = Trygdeavgiftsperiode.forTest {
         periodeFra = fom
         periodeTil = tom
+        trygdeavgiftsbeløpMd = BigDecimal(avgiftPerMåned)
     }
 
     private fun Trygdeavgiftsperiode.leggTilInntekt(id: Long, månedsinntekt: Int, fom: LocalDate, tom: LocalDate) =
