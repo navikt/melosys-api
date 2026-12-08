@@ -44,6 +44,7 @@ import org.springframework.stereotype.Service
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.DeserializationFeature
 import tools.jackson.databind.json.JsonMapper
+import java.time.LocalDateTime
 
 /** Personens identer fra PDL. */
 data class Personidenter(
@@ -81,26 +82,40 @@ class InnsynUttrekkService(private val repository: InnsynRepository) {
         val behandlingstabeller = hentBehandlingstabeller(sakstabeller.getValue(BEHANDLING), grense)
 
         val rollerIAndreSaker = finnRollerIAndreSaker(identer, saksnumre, grense)
-        val aktørVersjoner = repository.hentVersjoner(
+        val hennesVersjoner = repository.hentVersjoner(
             AKTOER_AUD,
             listOf(
                 "saksnummer" to saksnumre,
                 "person_ident" to identer.folkeregisteridenter,
                 "aktoer_id" to identer.aktørIder,
-                "id" to rollerIAndreSaker.map { it.id },
             ),
             grense,
-        ).medTabell(AKTOER_AUD)
+        )
+        val rolleradIder = (rollerIAndreSaker.map { it.id } +
+            hennesVersjoner.filter { it["saksnummer"] !in saksnumre }.map { it.getValue("id") as Long }).distinct()
+        val rolleversjoner = repository.hentVersjoner(AKTOER_AUD, listOf("id" to rolleradIder), grense)
+            .groupBy { it.getValue("id") as Long }
+            .mapValues { (_, versjoner) -> Rolleversjoner(versjoner, identer) }
+        val aktørVersjoner = (hennesVersjoner.filter { it["saksnummer"] in saksnumre } +
+            rolleversjoner.values.flatMap { it.iHennesTid }
+                .sortedWith(compareBy({ it["revisjonstidspunkt"] as LocalDateTime }, { it["id"] as Long })))
+            .medTabell(AKTOER_AUD)
         val aktørRadIder = (sakstabeller.getValue(AKTOER) + aktørVersjoner).map { it.getValue("id") as Long } + rollerIAndreSaker.map { it.id }
         val fullmaktVersjoner = repository.hentVersjoner(FULLMAKT_AUD, listOf("aktoer_id" to aktørRadIder.distinct()), grense)
             .medTabell(FULLMAKT_AUD)
-        val aktørHistorikk = hentAktørHistorikk(saksnumre, identer, rollerIAndreSaker, aktørVersjoner, grense)
-        val feiledeHistorikkrader = hentFeiledeHistorikkrader(
+        val aktørHistorikk = hentAktørHistorikk(saksnumre, identer, rolleradIder, rolleversjoner, grense)
+        val alleFeiledeHistorikkrader = hentFeiledeHistorikkrader(
             behandlingIder = (sakstabeller.getValue(BEHANDLING).map { it["id"] } + sakstabeller.getValue(BEHANDLING_DVH).map { it["behandling_id"] })
                 .filterIsInstance<Long>(),
             aktørRadIder = aktørRadIder + aktørHistorikk.map { it.getValue("id") as Long },
             grense = grense,
         )
+        val rolleraderIAndreSaker = rolleradIder.toSet() +
+            aktørHistorikk.filter { it["saksnummer"] !in saksnumre }.map { it.getValue("id") as Long }
+        val feiledeHistorikkrader = alleFeiledeHistorikkrader.filter { rad ->
+            rad["kilde_tabell"] != "AKTOER" || rad["kilde_pk"] !in rolleraderIAndreSaker ||
+                rolleversjoner[rad["kilde_pk"] as Long]?.iHennesTid(rad.getValue("trans_tid") as LocalDateTime) == true
+        }
 
         val saker = saksnumre.map { saksnummer ->
             lagSak(saksnummer, sakstabeller, behandlingstabeller, aktørVersjoner, fullmaktVersjoner, aktørHistorikk, feiledeHistorikkrader)
@@ -132,22 +147,21 @@ class InnsynUttrekkService(private val repository: InnsynRepository) {
 
     /**
      * aktor_dvh har ingen kolonne for fødselsnummer, så en rolle hun har med bare fødselsnummer i en annen sak, finnes
-     * med id-en til aktørraden.
+     * med id-en til aktørraden og tas med for tiden hun hadde rollen.
      */
     private fun hentAktørHistorikk(
         brukersaker: List<String>,
         identer: Personidenter,
-        roller: List<AktørRad>,
-        aktørVersjoner: List<Rad>,
+        rolleradIder: List<Long>,
+        rolleversjoner: Map<Long, Rolleversjoner>,
         grense: Uttrekksgrense,
     ): List<Rad> {
         val iBrukersakerEllerMedAktørId = repository.hent(
             AKTOR_DVH, listOf("saksnummer" to brukersaker, "aktoer_id" to identer.aktørIder), grense
         )
-        val rolleIder = roller.map { it.id } +
-            aktørVersjoner.filter { it["saksnummer"] !in brukersaker }.map { it.getValue("id") as Long }
-        val rolleradene = repository.hent(AKTOR_DVH, "id", rolleIder, grense)
+        val rolleradene = repository.hent(AKTOR_DVH, "id", rolleradIder, grense)
             .filter { it["saksnummer"] !in brukersaker && it["aktoer_id"] !in identer.aktørIder }
+            .filter { rolleversjoner[it["id"] as Long]?.iHennesTid(it.getValue("trans_tid") as LocalDateTime) == true }
         return (iBrukersakerEllerMedAktørId + rolleradene).medTabell(AKTOR_DVH)
     }
 
@@ -159,6 +173,7 @@ class InnsynUttrekkService(private val repository: InnsynRepository) {
     private fun hentFeiledeHistorikkrader(behandlingIder: List<Long>, aktørRadIder: List<Long>, grense: Uttrekksgrense): List<Rad> =
         (repository.hent(FEILLOGG_DVH, listOf("kilde_pk" to behandlingIder), grense, "kilde_tabell = 'BEHANDLING'") +
             repository.hent(FEILLOGG_DVH, listOf("kilde_pk" to aktørRadIder), grense, "kilde_tabell = 'AKTOER'"))
+            .sortedWith(compareBy({ it["trans_tid"] as LocalDateTime? }, { it["kilde_tabell"] as String? }, { it["kilde_pk"] as Long? }))
             .medTabell(FEILLOGG_DVH)
 
     private fun hentBehandlingstabeller(behandlinger: List<Rad>, grense: Uttrekksgrense): Map<InnsynTabell, List<Rad>> {

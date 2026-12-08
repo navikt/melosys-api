@@ -15,4 +15,12 @@ class BegrensningerTest {
         treff.single() shouldContain "kan ikke knyttes til personen"
         treff.single() shouldContain "er ikke med i uttrekket"
     }
+
+    @Test
+    fun `sier at historikk for roller i andres saker fra før versjonene bare er med når den kan knyttes til henne`() {
+        val treff = Begrensninger.faste.filter { it.startsWith("Roller i andres saker:") }
+
+        treff shouldHaveSize 1
+        treff.single() shouldContain "Historikk fra før 21.12.2023 er bare med når den kan knyttes til henne"
+    }
 }

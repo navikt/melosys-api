@@ -19,6 +19,7 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.comparables.shouldBeLessThanOrEqualTo
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
@@ -103,6 +104,8 @@ import java.sql.Date
 import java.sql.Timestamp
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 
 /**
  * Innsynsuttrekket gjennom HTTP-laget, mot ekte database og ekte token-veksling, med Tilgangsmaskinen
@@ -146,7 +149,9 @@ class InnsynIT(
      */
     @BeforeEach
     fun fjernHistorikkFraTidligereKjøringer() {
-        val saker = listOf(BRUKERS_SAK, FJERNET_FULLMEKTIG_SAK, FULLMEKTIG_SAK, SØKNAD_SAK, SØKNAD_MED_LENGRE_TALL_SAK)
+        val saker = listOf(
+            BRUKERS_SAK, FJERNET_FULLMEKTIG_SAK, FULLMEKTIG_SAK, SØKNAD_SAK, SØKNAD_MED_LENGRE_TALL_SAK, ROLLE_BYTTET_SAK, ROLLE_OVERTATT_SAK,
+        )
         val plassholdere = saker.joinToString { "?" }
         val behandlingIder = "select behandling_id from behandling_dvh where fagsak_id in ($plassholdere)"
         val aktørIder = "select id from aktor_dvh where saksnummer in ($plassholdere) " +
@@ -315,6 +320,52 @@ class InnsynIT(
             jdbcTemplate.update("delete from fullmakt_aud where id = ?", ANNEN_SAKS_RAD)
             jdbcTemplate.update("delete from aktoer_aud where id = ?", ANNEN_SAKS_RAD)
             jdbcTemplate.update("delete from revinfo where rev = ?", ANNEN_SAKS_RAD)
+        }
+    }
+
+    @Test
+    fun `rolle i en annen sak har bare versjonene og historikken fra tiden hun hadde den`() {
+        transaksjon.execute {
+            fagsakRepository.save(annenSak(ROLLE_BYTTET_SAK, "1000000000206") {
+                medFullmektig { personIdent = FNR; setFullmaktstype(Fullmaktstype.FULLMEKTIG_SØKNAD) }
+            })
+            fagsakRepository.save(annenSak(ROLLE_OVERTATT_SAK, "1000000000207") {
+                medFullmektig { personIdent = FULLMEKTIG; setFullmaktstype(Fullmaktstype.FULLMEKTIG_SØKNAD) }
+            })
+        }
+        utenAktørhistorikk { endreFullmektig(ROLLE_BYTTET_SAK) { utenlandskPersonId = "UTL-1" } }
+        endreFullmektig(ROLLE_BYTTET_SAK) { personIdent = null; utenlandskPersonId = null; orgnr = ANNEN_ORGNR }
+        utenAktørhistorikk { endreFullmektig(ROLLE_BYTTET_SAK) { orgnr = null; aktørId = ANNEN_AKTØR_ID } }
+        endreFullmektig(ROLLE_BYTTET_SAK) { utenlandskPersonId = "UTL-2" }
+        endreFullmektig(ROLLE_OVERTATT_SAK) { personIdent = FNR }
+
+        val roller = uttrekkService.hent(Personidenter(listOf(DNR, FNR), listOf(AKTØR_ID)), Long.MAX_VALUE)
+            .fullmektigRoller.associateBy { it.saksnummer }
+
+        assertSoftly {
+            with(roller.getValue(ROLLE_BYTTET_SAK)) {
+                aktører.shouldBeEmpty()
+                aktørVersjoner.map { it["revtype"] to it["personIdent"] } shouldBe listOf("ADD" to FNR, "MOD" to FNR, "MOD" to null)
+                aktørVersjoner.last().keys shouldContainExactlyInAnyOrder
+                    listOf("id", "saksnummer", "revtype", "revisjonstidspunkt", "registrertAv", "endretAv")
+                aktørHistorikk.map { it["dmlFlagg"] } shouldBe listOf("I")
+                feiledeHistorikkrader.map { it["dmlFlagg"] } shouldBe listOf("U")
+                feiledeHistorikkrader.forEach {
+                    (it["transTid"] as LocalDateTime).truncatedTo(ChronoUnit.MILLIS) shouldBeLessThanOrEqualTo
+                        aktørVersjoner[1]["revisjonstidspunkt"] as LocalDateTime
+                }
+                toString().let {
+                    it shouldNotContain ANNEN_ORGNR
+                    it shouldNotContain ANNEN_AKTØR_ID
+                    it shouldNotContain "UTL-2"
+                }
+            }
+            with(roller.getValue(ROLLE_OVERTATT_SAK)) {
+                aktører.single()["personIdent"] shouldBe FNR
+                aktørVersjoner.map { it["revtype"] to it["personIdent"] } shouldBe listOf("MOD" to FNR)
+                aktørHistorikk.map { it["dmlFlagg"] } shouldBe listOf("U")
+                toString() shouldNotContain FULLMEKTIG
+            }
         }
     }
 
@@ -597,12 +648,23 @@ class InnsynIT(
     }
 
     /** Når aktor_dvh ikke kan skrives, legger DVH-triggeren endringen i feillogg_dvh. */
-    private fun endreAktørUtenHistorikk(saksnummer: String, rolle: Aktoersroller) {
+    private fun endreAktørUtenHistorikk(saksnummer: String, rolle: Aktoersroller) = utenAktørhistorikk { endreAktør(saksnummer, rolle) }
+
+    private fun utenAktørhistorikk(endring: () -> Unit) {
         jdbcTemplate.execute("alter table aktor_dvh read only")
         try {
-            endreAktør(saksnummer, rolle)
+            endring()
         } finally {
             jdbcTemplate.execute("alter table aktor_dvh read write")
+        }
+    }
+
+    /** Versjonene og historikken skilles på tidspunkt, så hver endring får sitt eget. */
+    private fun endreFullmektig(saksnummer: String, endring: Aktoer.() -> Unit) {
+        Thread.sleep(50)
+        transaksjon.executeWithoutResult {
+            val aktør = fagsakRepository.findBySaksnummer(saksnummer).get().aktører.single { it.rolle == Aktoersroller.FULLMEKTIG }
+            aktoerRepository.save(aktør.apply(endring))
         }
     }
 
@@ -786,6 +848,10 @@ class InnsynIT(
         private const val FULLMEKTIG_SAK = "MEL-1003"
         private const val SØKNAD_SAK = "MEL-1004"
         private const val SØKNAD_MED_LENGRE_TALL_SAK = "MEL-1005"
+        private const val ROLLE_BYTTET_SAK = "MEL-1006"
+        private const val ROLLE_OVERTATT_SAK = "MEL-1007"
+        private const val ANNEN_ORGNR = "999999998"
+        private const val ANNEN_AKTØR_ID = "1000000000301"
         private const val ANNEN_SAK = "MEL-9999"
         private const val ANNEN_SAKS_RAD = 999_999_001L
 

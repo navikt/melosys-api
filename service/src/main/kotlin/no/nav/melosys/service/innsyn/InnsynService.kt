@@ -110,14 +110,15 @@ class InnsynService(
 
     /**
      * Referansen står i CEF-linja i auditloggen, som ikke escapes. Feilmeldingene og applikasjonsloggen gjentar den
-     * ikke. Elleve sifre med skilletegn mellom avvises også, fordi de kan være et fødselsnummer skrevet på en annen måte.
+     * ikke. Et fødselsnummer kan også være skrevet med mellomrom, punktum eller bindestrek mellom sifrene, og da står
+     * de fem siste sifrene for seg. Andre tall på elleve sifre, som 2026-0012345 eller 20261208-001, godtas.
      */
     private fun validerReferanse(referanse: String?): String {
         val trimmet = referanse?.trim().orEmpty()
         if (trimmet.isEmpty()) {
             throw FunksjonellException("referanse er påkrevd: Jira-nøkkelen eller saksnummeret fra NKS for innsynskravet")
         }
-        if (ELLEVE_SIFRE_MED_SKILLETEGN.containsMatchIn(trimmet)) {
+        if (harFødselsnummer(trimmet)) {
             throw FunksjonellException("referanse kan ikke inneholde et fødselsnummer")
         }
         if (!GYLDIG_REFERANSE.matches(trimmet)) {
@@ -128,6 +129,14 @@ class InnsynService(
         }
         return trimmet
     }
+
+    private fun harFødselsnummer(referanse: String): Boolean =
+        TALL_MED_SKILLETEGN.findAll(referanse).any { tall ->
+            val grupper = tall.value.split(SKILLETEGN).map { it.length }
+            grupper.any { it >= 11 } || grupper.indices.any { siste ->
+                grupper[siste] == 5 && (0..siste).any { første -> grupper.subList(første, siste + 1).sum() == 11 }
+            }
+        }
 
     private fun auditlogg(ident: String, referanse: String) {
         auditLogger.log(
@@ -199,7 +208,8 @@ class InnsynService(
         val TIDSFRIST: java.time.Duration = java.time.Duration.ofSeconds(45)
         private const val IDTYP_MASKIN = "app"
         private val ELLEVE_SIFRE = Regex("""\d{11}""")
-        private val ELLEVE_SIFRE_MED_SKILLETEGN = Regex("""[0-9](?:[ ._/#:-]*[0-9]){10}""")
+        private val TALL_MED_SKILLETEGN = Regex("""[0-9]+(?:[ .-]+[0-9]+)*""")
+        private val SKILLETEGN = Regex("""[ .-]+""")
         private val GYLDIG_REFERANSE = Regex("""[\p{L}0-9][\p{L}0-9 ._/#:-]{1,63}""")
     }
 }

@@ -4,6 +4,7 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.comparables.shouldBeGreaterThan
@@ -124,6 +125,23 @@ class InnsynServiceTest {
         }
 
         verify(exactly = 0) { auditLogger.log(any()) }
+    }
+
+    @Test
+    fun `referanse med andre tall på elleve sifre eller mer godtas, men ikke med et fødselsnummer`() {
+        val godtatt = listOf("MELOSYS-8462 2026-12-08", "MELOSYS-8462/12345678", "Sak 2026/1234567", "NKS-2026-0012345", "CS-20261208-001")
+        val avvist = listOf(
+            "NKS 158585 40043", "NKS 158585-40043", "NKS 158585.40043", "NKS 15.85.85.40043", "15858540043", "x15858540043",
+            "NKS 2026 158585 40043", "NKS 123456789012",
+        )
+
+        godtatt.forEach { referanse ->
+            withClue(referanse) { service.hentUttrekk(InnsynForespørsel(DNR, referanse)).omUttrekket.referanse shouldBe referanse }
+        }
+        avvist.forEach { referanse ->
+            val feil = withClue(referanse) { shouldThrow<FunksjonellException> { service.hentUttrekk(InnsynForespørsel(DNR, referanse)) } }
+            feil.message shouldBe "referanse kan ikke inneholde et fødselsnummer"
+        }
     }
 
     @Test

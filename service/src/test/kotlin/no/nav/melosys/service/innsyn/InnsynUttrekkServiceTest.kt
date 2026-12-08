@@ -5,6 +5,7 @@ import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.Test
+import java.time.LocalDateTime
 
 class InnsynUttrekkServiceTest {
 
@@ -55,9 +56,45 @@ class InnsynUttrekkServiceTest {
         behandling2.inntektsperioder.shouldBeEmpty()
     }
 
+    @Test
+    fun `feilede historikkrader står i tidsrekkefølge, også på tvers av behandling og aktør`() {
+        tabeller[InnsynTabeller.FAGSAK] = listOf(mapOf("saksnummer" to SAKSNUMMER))
+        tabeller[InnsynTabeller.AKTOER] = listOf(mapOf("id" to 1L, "saksnummer" to SAKSNUMMER, "rolle" to "BRUKER", "aktoer_id" to AKTØR_ID))
+        tabeller[InnsynTabeller.BEHANDLING] = listOf(mapOf("id" to 5L, "saksnummer" to SAKSNUMMER))
+        tabeller[InnsynTabeller.FEILLOGG_DVH] = listOf(
+            mapOf("kilde_tabell" to "BEHANDLING", "kilde_pk" to 5L, "dml_flagg" to "U", "trans_tid" to LocalDateTime.of(2025, 2, 1, 12, 0)),
+            mapOf("kilde_tabell" to "AKTOER", "kilde_pk" to 1L, "dml_flagg" to "U", "trans_tid" to LocalDateTime.of(2025, 1, 1, 12, 0)),
+        )
+        lagDatabase()
+
+        val feilede = service.hent(Personidenter(listOf(FNR), listOf(AKTØR_ID)), Long.MAX_VALUE).saker.single().historikk.feiledeHistorikkrader
+
+        feilede.map { it["kildetabell"] } shouldBe listOf("AKTOER", "BEHANDLING")
+    }
+
+    @Test
+    fun `rolle i en annen sak uten versjoner har bare historikken med aktør-id-en hennes`() {
+        val rad = mapOf("id" to 7L, "saksnummer" to ANNEN_SAK)
+        tabeller[InnsynTabeller.AKTOER] = listOf(rad + mapOf("rolle" to "FULLMEKTIG", "person_ident" to FNR))
+        tabeller[InnsynTabeller.AKTOR_DVH] = listOf(
+            rad + mapOf("aktoer_id" to null, "dml_flagg" to "I", "trans_tid" to LocalDateTime.of(2022, 1, 1, 12, 0)),
+            rad + mapOf("aktoer_id" to AKTØR_ID, "dml_flagg" to "U", "trans_tid" to LocalDateTime.of(2022, 2, 1, 12, 0)),
+        )
+        tabeller[InnsynTabeller.FEILLOGG_DVH] = listOf(
+            mapOf("kilde_tabell" to "AKTOER", "kilde_pk" to 7L, "dml_flagg" to "U", "trans_tid" to LocalDateTime.of(2022, 3, 1, 12, 0)),
+        )
+        lagDatabase()
+
+        val rolle = service.hent(Personidenter(listOf(FNR), listOf(AKTØR_ID)), Long.MAX_VALUE).fullmektigRoller.single()
+
+        rolle.aktørHistorikk.map { it["dmlFlagg"] } shouldBe listOf("U")
+        rolle.feiledeHistorikkrader.shouldBeEmpty()
+    }
+
     companion object {
         private const val FNR = "15858540043"
         private const val AKTØR_ID = "1000000000101"
         private const val SAKSNUMMER = "MEL-1001"
+        private const val ANNEN_SAK = "MEL-1002"
     }
 }

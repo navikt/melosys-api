@@ -12,6 +12,10 @@ internal object Begrensninger {
             "VURDER_TRYGDETID og ØVRIGE_SED. Hvem det var før, finnes ikke.",
         "Versjonshistorikken er ny: Versjonene av aktører og fullmakter finnes fra 21.12.2023. Endringer og slettinger før " +
             "det etterlater ingen versjoner.",
+        "Roller i andres saker: En aktør i en annen sak kan ha blitt endret fra én person eller virksomhet til en annen. " +
+            "For en rolle hun har eller har hatt der, er historikken bare med for tiden versjonene viser at hun hadde " +
+            "rollen. Når rollen gikk over til en annen, står bare at det skjedde og når, ikke hvem den gikk til. " +
+            "Historikk fra før 21.12.2023 er bare med når den kan knyttes til henne med aktør-id-en hennes.",
         "MELOSYS som navn: Betyr at systemet gjorde endringen, uten innlogget saksbehandler.",
         "Slettinger: De er harde. En slettet periode, avklart faktum, mottatt opplysning eller vedtaksmetadata finnes ikke " +
             "etterpå. Bare aktører og fullmakter (versjonene) og sak, behandling og aktør (rader med dmlFlagg D i historikken) " +
