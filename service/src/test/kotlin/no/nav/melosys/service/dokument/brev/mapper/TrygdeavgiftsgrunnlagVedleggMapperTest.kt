@@ -143,9 +143,6 @@ class TrygdeavgiftsgrunnlagVedleggMapperTest {
             .shouldNotBeNull().trygdeavgiftssatser.shouldNotBeNull()
 
         satser.år shouldBe iÅr
-        satser.visDekning shouldBe true
-        satser.visSkatteplikt shouldBe false
-        satser.visArbeidsgiveravgift shouldBe false
         satser.satser.map { Triple(it.avgiftsdel, it.trygdedekning, it.avgiftssats) } shouldContainExactly listOf(
             Triple(Avgiftsdel.HELSE, Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_ANDRE_LEDD_HELSE_PENSJON_SYKE_FORELDREPENGER, BigDecimal("8.3")),
             Triple(Avgiftsdel.PENSJON, Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_ANDRE_LEDD_HELSE_PENSJON_SYKE_FORELDREPENGER, BigDecimal("19.4")),
@@ -193,7 +190,7 @@ class TrygdeavgiftsgrunnlagVedleggMapperTest {
     }
 
     @Test
-    fun `skatteplikt og arbeidsgiveravgift vises når de skiller satser for samme inntektskilde og avgiftsdel`() {
+    fun `ulik skatteplikt eller arbeidsgiveravgift for samme inntektskilde og avgiftsdel gir hver sin rad`() {
         val periode = periode(
             iÅr, satser = listOf(
                 sats(iÅr, Inntektskildetype.INNTEKT_FRA_UTLANDET, Avgiftsdel.HELSE, "HELSE_UTEN_SYKEPENGER", "9.1", tom = 6),
@@ -205,8 +202,6 @@ class TrygdeavgiftsgrunnlagVedleggMapperTest {
         val satser = mapper.mapNårAvgiftBetalesTilNav(listOf(periode), Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV)
             .shouldNotBeNull().trygdeavgiftssatser.shouldNotBeNull()
 
-        satser.visSkatteplikt shouldBe true
-        satser.visArbeidsgiveravgift shouldBe false
         satser.satser.map { Triple(it.inntektskildetype, it.skatteplikttype, it.avgiftssats) } shouldContainExactlyInAnyOrder listOf(
             Triple(Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE, Skatteplikttype.IKKE_SKATTEPLIKTIG, BigDecimal("6.8")),
             Triple(Inntektskildetype.INNTEKT_FRA_UTLANDET, Skatteplikttype.SKATTEPLIKTIG, BigDecimal("7.4")),
@@ -220,27 +215,22 @@ class TrygdeavgiftsgrunnlagVedleggMapperTest {
             )
         )
         mapper.mapNårAvgiftBetalesTilNav(listOf(medUlikArbeidsgiveravgift), Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV)
-            .shouldNotBeNull().trygdeavgiftssatser.shouldNotBeNull().run {
-                visSkatteplikt shouldBe false
-                visArbeidsgiveravgift shouldBe true
-            }
+            .shouldNotBeNull().trygdeavgiftssatser.shouldNotBeNull().satser.map { it.arbeidsgiversavgiftBetalesTilSkatt to it.avgiftssats }
+            .shouldContainExactlyInAnyOrder(true to BigDecimal("6.8"), false to BigDecimal("9.1"))
     }
 
     @Test
-    fun `sats uten avgiftsdel, som ved pliktig medlemskap, vises uten dekning`() {
+    fun `sats uten avgiftsdel, som ved pliktig medlemskap, har ingen dekning`() {
         val periode = periode(
             iÅr,
             satser = listOf(sats(iÅr, Inntektskildetype.ARBEIDSINNTEKT, null, "MELLOM", "7.6", arbeidsgiverBetalerAvgift = null))
         )
 
         mapper.mapNårAvgiftBetalesTilNav(listOf(periode), Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV)
-            .shouldNotBeNull().trygdeavgiftssatser.shouldNotBeNull().run {
-                visDekning shouldBe false
-                satser.single().run {
-                    avgiftsdel.shouldBeNull()
-                    trygdedekning.shouldBeNull()
-                    avgiftssats shouldBe BigDecimal("7.6")
-                }
+            .shouldNotBeNull().trygdeavgiftssatser.shouldNotBeNull().satser.single().run {
+                avgiftsdel.shouldBeNull()
+                trygdedekning.shouldBeNull()
+                avgiftssats shouldBe BigDecimal("7.6")
             }
     }
 

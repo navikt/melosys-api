@@ -30,18 +30,11 @@ data class TrygdeavgiftsgrunnlagVedlegg(
         val erMaanedsbelop: Boolean,
     )
 
-    /**
-     * Satsene uten begrensning etter 25 %-regelen eller minstebeløpet, for ett år. Skatteplikt og arbeidsgiveravgift
-     * vises bare når de skiller rader med samme inntektskilde og avgiftsdel, f.eks. når skatteplikten endres i løpet
-     * av året.
-     */
+    /** Satsene uten begrensning etter 25 %-regelen eller minstebeløpet, for ett år. */
     data class TrygdeavgiftssatserForÅr(
         @JsonProperty("år")
         val år: Int,
         val satser: List<Trygdeavgiftssats>,
-        val visDekning: Boolean,
-        val visSkatteplikt: Boolean,
-        val visArbeidsgiveravgift: Boolean,
     )
 
     /** [avgiftsdel] og [trygdedekning] er bare satt for frivillig medlemskap, der satsen avhenger av dekningen. */
