@@ -146,6 +146,7 @@ class InnsynIT(
         jdbcTemplate.update("delete from feillogg_dvh")
         jdbcTemplate.update("delete from fullmakt_aud")
         jdbcTemplate.update("delete from aktoer_aud")
+        jdbcTemplate.execute("alter table aktor_dvh read write")
     }
 
     @BeforeEach
@@ -308,11 +309,19 @@ class InnsynIT(
                 it["slettet"] shouldBe it["transTid"]
                 it["slettetAv"].asString() shouldBe "ukjent"
             }
-            this["slettedeResultater"].single().let {
-                it["kildePk"].asLong() shouldBe slettetBehandlingId
-                it["dmlFlagg"].asString() shouldBe "D"
-                it.felter() shouldContainExactlyInAnyOrder listOf("kildeTabell", "kildePk", "dmlFlagg", "transTid", "slettet", "slettetAv")
+            val arbeidsgiverId = sak["aktører"].values().single { it["rolle"].asString() == "ARBEIDSGIVER" }["id"].asLong()
+            val feilede = path("feiledeHistorikkrader").values().toList()
+            feilede.map { Triple(it["kildetabell"].asString(), it["kildeId"].asLong(), it["dmlFlagg"].asString()) } shouldContainExactlyInAnyOrder
+                listOf(Triple("BEHANDLING", slettetBehandlingId, "D"), Triple("AKTOER", arbeidsgiverId, "U"))
+            feilede.filter { it["dmlFlagg"].asString() == "D" }.forEach {
+                it["beskrivelse"].asString() shouldContain "Behandlingen eller vedtaksresultatet ble slettet"
+                it.felter() shouldContainExactlyInAnyOrder
+                    listOf("kildetabell", "kildeId", "dmlFlagg", "transTid", "beskrivelse", "slettet", "slettetAv")
                 it["slettet"] shouldBe it["transTid"]
+                it["slettetAv"].asString() shouldBe "ukjent"
+            }
+            feilede.filter { it["kildetabell"].asString() == "AKTOER" }.forEach {
+                it["beskrivelse"].asString() shouldBe "Aktøren ble endret, men endringen ble ikke lagret i historikken."
             }
             this["aktører"].values().single { it["dmlFlagg"].asString() == "D" }.let {
                 it["rolle"].asString() shouldBe "FULLMEKTIG"
@@ -334,10 +343,20 @@ class InnsynIT(
             this["aktørVersjoner"].values().map { it["revtype"].asString() } shouldBe listOf("ADD", "DEL")
             this["aktørVersjoner"].values().first()["personIdent"].asString() shouldBe FNR
             this["fullmaktVersjoner"].values().map { it["revtype"].asString() } shouldBe listOf("ADD", "DEL")
+            val aktørRadId = this["aktørVersjoner"].values().first()["id"].asLong()
+            this["aktørHistorikk"].values().map { it["id"].asLong() to it["dmlFlagg"].asString() } shouldBe
+                listOf(aktørRadId to "I", aktørRadId to "D")
+            path("feiledeHistorikkrader").values().map { Triple(it["kildetabell"].asString(), it["kildeId"].asLong(), it["dmlFlagg"].asString()) } shouldBe
+                listOf(Triple("AKTOER", aktørRadId, "U"))
         }
         with(perSak.getValue(FULLMEKTIG_SAK)) {
             this["aktører"].single()["personIdent"].asString() shouldBe DNR
             this["fullmakter"].single()["type"].asString() shouldBe "FULLMEKTIG_SØKNAD"
+            val aktørRadId = this["aktører"].single()["id"].asLong()
+            this["aktørHistorikk"].values().map { it["id"].asLong() to it["dmlFlagg"].asString() } shouldBe
+                listOf(aktørRadId to "I", aktørRadId to "U")
+            path("feiledeHistorikkrader").isArray shouldBe true
+            path("feiledeHistorikkrader").isEmpty shouldBe true
         }
     }
 
@@ -377,6 +396,7 @@ class InnsynIT(
         }
 
         fjernAktør(BRUKERS_SAK, Aktoersroller.FULLMEKTIG)
+        endreAktørUtenHistorikk(BRUKERS_SAK, Aktoersroller.ARBEIDSGIVER)
         jdbcTemplate.update("delete from behandlingsresultat where behandling_id = ?", slettesId)
         jdbcTemplate.update("delete from behandling where id = ?", slettesId)
 
@@ -467,6 +487,8 @@ class InnsynIT(
             lagBehandling(fagsakRepository.save(annenSak(SØKNAD_SAK, "1000000000203")))
             lagBehandling(fagsakRepository.save(annenSak(SØKNAD_MED_LENGRE_TALL_SAK, "1000000000204")))
         }
+        endreAktør(FULLMEKTIG_SAK, Aktoersroller.FULLMEKTIG)
+        endreAktørUtenHistorikk(FJERNET_FULLMEKTIG_SAK, Aktoersroller.FULLMEKTIG)
         fjernAktør(FJERNET_FULLMEKTIG_SAK, Aktoersroller.FULLMEKTIG)
 
         val nå = Timestamp.from(Instant.now())
@@ -503,6 +525,20 @@ class InnsynIT(
         val aktør = fagsak.aktører.single { it.rolle == rolle }
         fagsak.aktører.remove(aktør)
         aktoerRepository.delete(aktør)
+    }
+
+    private fun endreAktør(saksnummer: String, rolle: Aktoersroller) {
+        jdbcTemplate.update("update aktoer set endret_av = 'Z990008' where saksnummer = ? and rolle = ?", saksnummer, rolle.name)
+    }
+
+    /** Når aktor_dvh ikke kan skrives, legger DVH-triggeren endringen i feillogg_dvh. */
+    private fun endreAktørUtenHistorikk(saksnummer: String, rolle: Aktoersroller) {
+        jdbcTemplate.execute("alter table aktor_dvh read only")
+        try {
+            endreAktør(saksnummer, rolle)
+        } finally {
+            jdbcTemplate.execute("alter table aktor_dvh read write")
+        }
     }
 
     private fun lagBehandling(fagsak: Fagsak): Behandling = behandlingRepository.save(

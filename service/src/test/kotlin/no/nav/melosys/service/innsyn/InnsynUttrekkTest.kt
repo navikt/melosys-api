@@ -15,7 +15,9 @@ class InnsynUttrekkTest {
         val uttrekk = InnsynUttrekk(
             omUttrekket = omUttrekket,
             saker = emptyList(),
-            fullmektigRoller = listOf(RolleIAnnenSak("MEL-1", listOf(mapOf("personIdent" to FNR)), emptyList(), emptyList(), emptyList(), emptyList())),
+            fullmektigRoller = listOf(
+                RolleIAnnenSak("MEL-1", listOf(mapOf("personIdent" to FNR)), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+            ),
             treffIAndresSøknader = listOf(SøknadTreff("MEL-2", "mottatteopplysninger", "original_data", "1", null, "JSON", listOf("$.x.$FNR"))),
         )
 

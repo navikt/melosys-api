@@ -15,9 +15,13 @@ internal object Begrensninger {
         "MELOSYS som navn: Betyr at systemet gjorde endringen, uten innlogget saksbehandler.",
         "Slettinger: De er harde. En slettet periode, avklart faktum, mottatt opplysning eller vedtaksmetadata finnes ikke " +
             "etterpå. Bare aktører og fullmakter (versjonene) og sak, behandling og aktør (rader med dmlFlagg D i historikken) " +
-            "etterlater spor. Et slettet vedtaksresultat viser bare når det ble slettet, ikke hva det var (slettedeResultater). " +
+            "etterlater spor. Et slettet vedtaksresultat får aldri en rad i historikken, bare en rad i " +
+            "feiledeHistorikkrader som sier at behandlingen eller vedtaksresultatet ble slettet, og når. " +
             "En slettet rad viser når den ble slettet (slettet), men ikke hvem som slettet den (slettetAv er ukjent): " +
             "funksjonellAv og endretAv er den som endret raden sist.",
+        "Endringer som mangler i historikken: Når historikken ikke fikk lagret en endring av en behandling, et " +
+            "vedtaksresultat eller en aktør, står bare hva slags endring det var og når (feiledeHistorikkrader), ikke hva " +
+            "som ble endret. For en behandling skiller ikke Melosys mellom endringer av behandlingen og av vedtaksresultatet.",
         "Hvem som har sett på saken: Står i auditloggen, ikke i Melosys-databasen. Det er logginnsyn.",
         "Henne i andres saker: Søknader i andres saker er søkt slik de kom inn (treffIAndresSøknader), med saksnummer og " +
             "hvor i søknaden identen står. Søknadsdata registrert i Melosys i andres saker er ikke søkt, bare søknadene " +

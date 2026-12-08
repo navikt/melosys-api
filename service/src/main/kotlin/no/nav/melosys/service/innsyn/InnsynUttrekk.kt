@@ -99,7 +99,7 @@ data class Sakshistorikk(
     val fagsak: List<Uttrekksrad>,
     val behandlinger: List<Uttrekksrad>,
     val aktører: List<Uttrekksrad>,
-    val slettedeResultater: List<Uttrekksrad>,
+    val feiledeHistorikkrader: List<Uttrekksrad>,
     val aktørVersjoner: List<Uttrekksrad>,
     val fullmaktVersjoner: List<Uttrekksrad>,
 )
@@ -112,6 +112,7 @@ data class RolleIAnnenSak(
     val aktørVersjoner: List<Uttrekksrad>,
     val fullmaktVersjoner: List<Uttrekksrad>,
     val aktørHistorikk: List<Uttrekksrad>,
+    val feiledeHistorikkrader: List<Uttrekksrad>,
 )
 
 /** Identen står i en søknad i en annen persons sak (D20, D38). Bare hvor, ikke innholdet. */
