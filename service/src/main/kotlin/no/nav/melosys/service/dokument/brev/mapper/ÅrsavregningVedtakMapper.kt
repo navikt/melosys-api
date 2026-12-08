@@ -145,12 +145,12 @@ class ÅrsavregningVedtakMapper(
                 fom = trygdeavgiftsperiode.fom,
                 tom = trygdeavgiftsperiode.tom,
                 avgiftssats = trygdeavgiftsperiode.trygdesats,
-                totalavgift = TotalbeløpBeregner.totalbeløpForPeriode(
+                trygdeavgift = TotalbeløpBeregner.totalbeløpForPeriode(
                     trygdeavgiftsperiode.fom,
                     trygdeavgiftsperiode.tom,
                     trygdeavgiftsperiode.trygdeavgiftsbeløpMd.hentVerdi()
                 ).setScale(0, RoundingMode.HALF_UP),
-                totalinntekt = totalinntekt(trygdeavgiftsperiode).setScale(0, RoundingMode.HALF_UP),
+                avgiftspliktigInntekt = avgiftspliktigInntekt(trygdeavgiftsperiode).setScale(0, RoundingMode.HALF_UP),
                 inntektskilde = grunnlagsInntektsperiode.type.beskrivelse,
                 harSammenslåtteInntektskilder = trygdeavgiftsperiode.harSammenslåtteInntektskilder,
                 trygdedekning = trygdeavgiftsperiode.hentGrunnlagAvgiftsperiode().hentTrygdedekning().name,
@@ -168,7 +168,7 @@ class ÅrsavregningVedtakMapper(
     }
 
     /** Etter 25 %-regelen kan flere inntektskilder være slått sammen i én periode, og da summeres inntekten. */
-    private fun totalinntekt(trygdeavgiftsperiode: Trygdeavgiftsperiode): BigDecimal =
+    private fun avgiftspliktigInntekt(trygdeavgiftsperiode: Trygdeavgiftsperiode): BigDecimal =
         trygdeavgiftsperiode.alleInntektsperioder()
             .distinctBy { it.id ?: it }
             .sumOf { inntektsperiode ->

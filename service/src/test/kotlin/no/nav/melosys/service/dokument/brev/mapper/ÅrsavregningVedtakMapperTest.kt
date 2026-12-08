@@ -106,8 +106,8 @@ class ÅrsavregningVedtakMapperTest {
             fom = LocalDate.of(2023, 1, 1),
             tom = LocalDate.of(2023, 12, 31),
             avgiftssats = BigDecimal(1000),
-            totalavgift = BigDecimal(6000),
-            totalinntekt = BigDecimal(33600),
+            trygdeavgift = BigDecimal(6000),
+            avgiftspliktigInntekt = BigDecimal(33600),
             inntektskilde = Inntektskildetype.INNTEKT_FRA_UTLANDET.beskrivelse,
             harSammenslåtteInntektskilder = false,
             trygdedekning = Trygdedekninger.FULL_DEKNING.name,
@@ -119,8 +119,8 @@ class ÅrsavregningVedtakMapperTest {
             fom = LocalDate.of(2023, 1, 1),
             tom = LocalDate.of(2023, 12, 31),
             avgiftssats = BigDecimal(900),
-            totalavgift = BigDecimal(5400),
-            totalinntekt = BigDecimal(33600),
+            trygdeavgift = BigDecimal(5400),
+            avgiftspliktigInntekt = BigDecimal(33600),
             inntektskilde = Inntektskildetype.INNTEKT_FRA_UTLANDET.beskrivelse,
             harSammenslåtteInntektskilder = false,
             trygdedekning = Trygdedekninger.FULL_DEKNING.name,
@@ -477,7 +477,7 @@ class ÅrsavregningVedtakMapperTest {
             it.trygdedekning shouldBe Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_HELSE_PENSJON.name
         }
 
-        result.endeligTrygdeavgift.associate { it.avgiftsdel to it.totalavgift } shouldBe mapOf(
+        result.endeligTrygdeavgift.associate { it.avgiftsdel to it.trygdeavgift } shouldBe mapOf(
             Avgiftsdel.HELSE to BigDecimal(3600),
             Avgiftsdel.PENSJON to BigDecimal(2400),
         )
@@ -721,8 +721,8 @@ class ÅrsavregningVedtakMapperTest {
         result.endeligTrygdeavgift.map { it.harSammenslåtteInntektskilder } shouldBe listOf(true, false)
         result.endeligTrygdeavgift[1].inntektskilde shouldBe Inntektskildetype.INNTEKT_FRA_UTLANDET.beskrivelse
         result.forskuddsvisFakturertTrygdeavgift[0].harSammenslåtteInntektskilder shouldBe false
-        result.endeligTrygdeavgift.map { it.totalinntekt } shouldBe listOf(BigDecimal(96000), BigDecimal(48000))
-        result.endeligTrygdeavgift.map { it.totalavgift } shouldBe listOf(BigDecimal(3000), BigDecimal(3000))
+        result.endeligTrygdeavgift.map { it.avgiftspliktigInntekt } shouldBe listOf(BigDecimal(96000), BigDecimal(48000))
+        result.endeligTrygdeavgift.map { it.trygdeavgift } shouldBe listOf(BigDecimal(3000), BigDecimal(3000))
     }
 
     @Test
@@ -756,8 +756,8 @@ class ÅrsavregningVedtakMapperTest {
 
         val result = mapper.mapÅrsavregning(brevbestilling, behandlingsresultat)
 
-        result.endeligTrygdeavgift[0].totalinntekt shouldBe BigDecimal(150000)
-        result.endeligTrygdeavgift[0].totalavgift shouldBe BigDecimal(10200)
+        result.endeligTrygdeavgift[0].avgiftspliktigInntekt shouldBe BigDecimal(150000)
+        result.endeligTrygdeavgift[0].trygdeavgift shouldBe BigDecimal(10200)
     }
 
     @Test
@@ -788,7 +788,7 @@ class ÅrsavregningVedtakMapperTest {
 
         val result = mapper.mapÅrsavregning(brevbestilling, behandlingsresultat)
 
-        result.endeligTrygdeavgift[0].totalinntekt shouldBe BigDecimal(123457)
+        result.endeligTrygdeavgift[0].avgiftspliktigInntekt shouldBe BigDecimal(123457)
     }
 
     @Test
