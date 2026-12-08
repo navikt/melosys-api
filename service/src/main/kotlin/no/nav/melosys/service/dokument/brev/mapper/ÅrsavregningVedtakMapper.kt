@@ -19,7 +19,6 @@ import no.nav.melosys.service.avgift.MinstebeløpService
 import no.nav.melosys.service.avgift.TrygdeavgiftsberegningService
 import no.nav.melosys.service.avgift.aarsavregning.*
 import no.nav.melosys.service.avgift.aarsavregning.totalbeloep.TotalbeløpBeregner
-import no.nav.melosys.service.avgift.aarsavregning.totalbeloep.TotalbeløpBeregner.kalkulertMndInntekt
 import org.springframework.stereotype.Component
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -150,7 +149,7 @@ class ÅrsavregningVedtakMapper(
                     trygdeavgiftsperiode.tom,
                     trygdeavgiftsperiode.trygdeavgiftsbeløpMd.hentVerdi()
                 ).setScale(0, RoundingMode.HALF_UP),
-                avgiftspliktigInntekt = avgiftspliktigInntekt(trygdeavgiftsperiode).setScale(0, RoundingMode.HALF_UP),
+                avgiftspliktigInntekt = TotalbeløpBeregner.avgiftspliktigInntektForPeriode(trygdeavgiftsperiode).setScale(0, RoundingMode.HALF_UP),
                 inntektskilde = grunnlagsInntektsperiode.type.beskrivelse,
                 harSammenslåtteInntektskilder = trygdeavgiftsperiode.harSammenslåtteInntektskilder,
                 trygdedekning = trygdeavgiftsperiode.hentGrunnlagAvgiftsperiode().hentTrygdedekning().name,
@@ -166,16 +165,6 @@ class ÅrsavregningVedtakMapper(
             )
         }.sortedWith(compareBy({ it.fom }, { it.avgiftsdel }))
     }
-
-    /** Etter 25 %-regelen kan flere inntektskilder være slått sammen i én periode, og da summeres inntekten. */
-    private fun avgiftspliktigInntekt(trygdeavgiftsperiode: Trygdeavgiftsperiode): BigDecimal =
-        trygdeavgiftsperiode.alleInntektsperioder()
-            .sumOf { inntektsperiode ->
-                val fom = maxOf(inntektsperiode.fom, trygdeavgiftsperiode.periodeFra)
-                val tom = minOf(inntektsperiode.tom, trygdeavgiftsperiode.periodeTil)
-                if (fom > tom) BigDecimal.ZERO
-                else TotalbeløpBeregner.totalbeløpForPeriode(fom, tom, inntektsperiode.kalkulertMndInntekt())
-            }
 
     private fun harGrunnlagKunFraMelosys(årsavregning: ÅrsavregningModel): Boolean =
         (årsavregning.harInnbetaltTrygdeavgift == null || årsavregning.harInnbetaltTrygdeavgift != true) && årsavregning.tidligereTrygdeavgiftsGrunnlag != null

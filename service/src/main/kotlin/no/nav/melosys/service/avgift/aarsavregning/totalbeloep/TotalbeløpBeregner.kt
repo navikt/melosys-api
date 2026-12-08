@@ -37,6 +37,16 @@ object TotalbeløpBeregner {
         return totalbeløpForAllePerioder(periodeMedBeløpList)
     }
 
+    /** Etter 25 %-regelen kan flere inntektskilder være slått sammen i én periode, og da summeres inntekten. */
+    fun avgiftspliktigInntektForPeriode(trygdeavgiftsperiode: Trygdeavgiftsperiode): BigDecimal =
+        trygdeavgiftsperiode.alleInntektsperioder()
+            .sumOf { inntektsperiode ->
+                val fom = maxOf(inntektsperiode.fom, trygdeavgiftsperiode.periodeFra)
+                val tom = minOf(inntektsperiode.tom, trygdeavgiftsperiode.periodeTil)
+                if (fom > tom) BigDecimal.ZERO
+                else totalbeløpForPeriode(fom, tom, inntektsperiode.kalkulertMndInntekt())
+            }
+
     fun totalbeløpForAllePerioder(periodeMedBeløpList: List<PeriodeMedBeløp>): BigDecimal {
         return periodeMedBeløpList.sumOf { periode ->
             totalbeløpForPeriode(
