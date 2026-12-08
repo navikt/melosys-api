@@ -82,15 +82,15 @@ class Trygdeavgiftsperiode(
     fun hentGrunnlagSkatteforholdTilNorge(): SkatteforholdTilNorge =
         grunnlagSkatteforholdTilNorge ?: error("grunnlagSkatteforholdTilNorge er påkrevd for Trygdeavgiftsperiode")
 
+    /** Samme inntekt kan gi flere grunnlag fordi beregningen periodiserer på skatteforhold og årsskifte. */
     fun alleInntektsperioder(): List<Inntektsperiode> =
-        grunnlagListe.map { it.inntektsperiode }.ifEmpty { listOfNotNull(grunnlagInntekstperiode) }
+        grunnlagListe.map { it.inntektsperiode }.distinctBy { it.id ?: it }.ifEmpty { listOfNotNull(grunnlagInntekstperiode) }
 
     fun alleSkatteforhold(): List<SkatteforholdTilNorge> =
         grunnlagListe.map { it.skatteforhold }.ifEmpty { listOfNotNull(grunnlagSkatteforholdTilNorge) }
 
-    /** Samme inntekt kan gi flere grunnlag fordi beregningen periodiserer på skatteforhold og årsskifte. */
     val harSammenslåtteInntektskilder: Boolean
-        get() = grunnlagListe.distinctBy { it.inntektsperiode.id ?: it.inntektsperiode }.size > 1
+        get() = alleInntektsperioder().size > 1
 
     /** 25%-regel har sats=null men positivt beløp — de *har* avgift. Kun beløp-basert sjekk. */
     fun harAvgift(): Boolean =

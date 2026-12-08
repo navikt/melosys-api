@@ -39,6 +39,7 @@ class TrygdeavgiftsperiodeTest {
         trygdeavgiftsperiode.leggTilGrunnlag(grunnlag(trygdeavgiftsperiode, 101, inntekt, ikkeSkattepliktig))
 
         trygdeavgiftsperiode.grunnlagListe.size shouldBe 2
+        trygdeavgiftsperiode.alleInntektsperioder() shouldBe listOf(inntekt)
         trygdeavgiftsperiode.harSammenslåtteInntektskilder shouldBe false
     }
 

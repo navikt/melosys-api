@@ -170,7 +170,6 @@ class ÅrsavregningVedtakMapper(
     /** Etter 25 %-regelen kan flere inntektskilder være slått sammen i én periode, og da summeres inntekten. */
     private fun avgiftspliktigInntekt(trygdeavgiftsperiode: Trygdeavgiftsperiode): BigDecimal =
         trygdeavgiftsperiode.alleInntektsperioder()
-            .distinctBy { it.id ?: it }
             .sumOf { inntektsperiode ->
                 val fom = maxOf(inntektsperiode.fom, trygdeavgiftsperiode.periodeFra)
                 val tom = minOf(inntektsperiode.tom, trygdeavgiftsperiode.periodeTil)
