@@ -18,5 +18,6 @@ data class AvgiftsperiodeDto(
     val avgiftspliktigInntektPerMd: BigDecimal,
     val beregningsregel: Avgiftsberegningsregel,
     val trygdedekning: Trygdedekninger,
-    val avgiftsdel: Avgiftsdel?
+    val avgiftsdel: Avgiftsdel?,
+    val harSammenslåtteInntektskilder: Boolean,
 )

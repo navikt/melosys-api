@@ -2,6 +2,7 @@ package no.nav.melosys.service.dokument.brev.mapper.felles
 
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -211,12 +212,15 @@ class TrygdeavgiftPerÅrTest {
             }
         }
 
-        TrygdeavgiftPerÅr(listOf(énInntektskilde, flereInntektskilder, toInntekterAvSammeType)).førsteÅr.shouldNotBeNull()
-            .avgiftssatser.shouldContainExactly(
-                sats(2026, null, TJUEFEM_PROSENT_REGEL, INNTEKT_FRA_UTLANDET, null, harSammenslåtteInntektskilder = true),
-                sats(2026, null, TJUEFEM_PROSENT_REGEL, ARBEIDSINNTEKT_FRA_NORGE, HELSE),
-                sats(2026, null, TJUEFEM_PROSENT_REGEL, null, PENSJON, harSammenslåtteInntektskilder = true),
-            )
+        val førsteÅr = TrygdeavgiftPerÅr(listOf(énInntektskilde, flereInntektskilder, toInntekterAvSammeType)).førsteÅr.shouldNotBeNull()
+
+        førsteÅr.avgiftssatser.shouldContainExactly(
+            sats(2026, null, TJUEFEM_PROSENT_REGEL, INNTEKT_FRA_UTLANDET, null, harSammenslåtteInntektskilder = true),
+            sats(2026, null, TJUEFEM_PROSENT_REGEL, ARBEIDSINNTEKT_FRA_NORGE, HELSE),
+            sats(2026, null, TJUEFEM_PROSENT_REGEL, null, PENSJON, harSammenslåtteInntektskilder = true),
+        )
+        førsteÅr.avgiftsperioder.map { it.avgiftsdel to it.harSammenslåtteInntektskilder } shouldContainExactlyInAnyOrder
+            listOf(null to true, HELSE to false, PENSJON to true)
     }
 
     @Test
