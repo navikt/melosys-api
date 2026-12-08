@@ -19,7 +19,7 @@ internal object Identsøk {
     private val jsonMapper = JsonMapper.builder().build()
 
     /**
-     * Bare der identen står som et helt tall, ikke som del av et lengre tall (D38): `dbms_lob.instr` treffer også
+     * Bare der identen står som et helt tall, ikke som del av et lengre tall: `dbms_lob.instr` treffer også
      * delstrenger. Gir `null` når ingen av identene står slik.
      */
     fun finn(dokument: String, identer: Collection<String>): Identplassering? {

@@ -12,9 +12,9 @@ class InnsynTabell(
 )
 
 object InnsynTabeller {
-    private const val VERSJON = "versjonsnummer for dataformatet, teknisk (D6)"
+    private const val VERSJON = "versjonsnummer for dataformatet, teknisk"
     private const val LØPENUMMER = "teknisk løpenummer for raden"
-    private const val REVISJONSNUMMER = "revisjonsnummer, teknisk (D6); tidspunktet står som revisjonstidspunkt"
+    private const val REVISJONSNUMMER = "revisjonsnummer, teknisk; tidspunktet står som revisjonstidspunkt"
 
     private val REGISTRERINGSINFO = listOf("registrert_dato", "registrert_av", "endret_dato", "endret_av")
 
@@ -188,11 +188,11 @@ object InnsynTabeller {
         "prosessinstans",
         listOf("behandling_id", "prosess_type", "status", "registrert_dato", "endret_dato"),
         utelatt = mapOf(
-            "uuid" to "teknisk id for saksflyten (D6)",
-            "data" to "saksflytens data (D6)",
-            "sist_fullfort_steg" to "saksflytens steg (D6)",
-            "sed_laas_referanse" to "lås (D6)",
-            "prioritet" to "teknisk kø-prioritet (D6)",
+            "uuid" to "teknisk id for saksflyten",
+            "data" to "saksflytens data, teknisk",
+            "sist_fullfort_steg" to "saksflytens steg, teknisk",
+            "sed_laas_referanse" to "lås, teknisk",
+            "prioritet" to "teknisk kø-prioritet",
         ),
         sortering = "registrert_dato",
     )
@@ -231,8 +231,8 @@ object InnsynTabeller {
         listOf("kilde_tabell", "kilde_pk", "dml_flagg", "trans_tid"),
         utelatt = mapOf(
             "trans_id" to LØPENUMMER,
-            "sqlcode" to "feilkoden fra DVH-triggeren, teknisk (D6)",
-            "sqlerrm" to "feilmeldingen fra DVH-triggeren, teknisk (D6)",
+            "sqlcode" to "feilkoden fra DVH-triggeren, teknisk",
+            "sqlerrm" to "feilmeldingen fra DVH-triggeren, teknisk",
         ),
         sortering = "trans_tid, trans_id",
     )
@@ -260,8 +260,8 @@ object InnsynTabeller {
         BEHANDLING_DVH, AKTOR_DVH, FEILLOGG_DVH, AKTOER_AUD, FULLMAKT_AUD,
     )
 
-    private const val KODEVERK = "kodeverk (D6)"
-    private const val TEKSTBLOKK = "tekstblokker (D6)"
+    private const val KODEVERK = "kodeverk, teknisk"
+    private const val TEKSTBLOKK = "tekstblokker, teknisk"
 
     /** Tabeller som ikke er med i uttrekket, med begrunnelse. */
     val utelatteTabeller: Map<String, String> = mapOf(
@@ -294,8 +294,8 @@ object InnsynTabeller {
         "preferanse" to "kodeverk for utenlandske myndigheters preferanser, ingen personopplysninger",
         "utenlandsk_myndighet" to "oppslagsdata om utenlandske myndigheter, ingen personopplysninger",
         "utenlandsk_myndighet_pref" to "oppslagsdata om utenlandske myndigheter, ingen personopplysninger",
-        "prosessinstans_hendelser" to "saksflytens steg og feilmeldinger (D6)",
-        "shedlock" to "låser (D6)",
+        "prosessinstans_hendelser" to "saksflytens steg og feilmeldinger, teknisk",
+        "shedlock" to "låser, teknisk",
         "revinfo" to "revisjonstidspunktet står i radene fra aktoer_aud og fullmakt_aud",
         "flyway_schema_history" to "databasemigreringer, teknisk",
     )

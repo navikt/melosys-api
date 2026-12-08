@@ -12,6 +12,7 @@ import com.github.tomakehurst.wiremock.core.WireMockConfiguration
 import com.ninjasquad.springmockk.MockkBean
 import com.nimbusds.jwt.SignedJWT
 import io.kotest.assertions.assertSoftly
+import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -149,6 +150,7 @@ class InnsynIT(
      */
     @BeforeEach
     fun fjernHistorikkFraTidligereKjøringer() {
+        jdbcTemplate.execute("alter table aktor_dvh read write")
         val saker = listOf(
             BRUKERS_SAK, FJERNET_FULLMEKTIG_SAK, FULLMEKTIG_SAK, SØKNAD_SAK, SØKNAD_MED_LENGRE_TALL_SAK, ROLLE_BYTTET_SAK, ROLLE_OVERTATT_SAK,
         )
@@ -166,7 +168,6 @@ class InnsynIT(
         jdbcTemplate.update("delete from fagsak_dvh where fagsak_id in ($plassholdere)", *saker.toTypedArray())
         jdbcTemplate.update("delete from behandling_dvh where fagsak_id in ($plassholdere)", *saker.toTypedArray())
         jdbcTemplate.update("delete from aktor_dvh where saksnummer in ($plassholdere)", *saker.toTypedArray())
-        jdbcTemplate.execute("alter table aktor_dvh read write")
     }
 
     @BeforeEach
@@ -320,6 +321,16 @@ class InnsynIT(
             jdbcTemplate.update("delete from fullmakt_aud where id = ?", ANNEN_SAKS_RAD)
             jdbcTemplate.update("delete from aktoer_aud where id = ?", ANNEN_SAKS_RAD)
             jdbcTemplate.update("delete from revinfo where rev = ?", ANNEN_SAKS_RAD)
+        }
+    }
+
+    @Test
+    fun `opprydningen virker når aktor_dvh ble stående skrivebeskyttet etter en avbrutt kjøring`() {
+        jdbcTemplate.execute("alter table aktor_dvh read only")
+        try {
+            shouldNotThrowAny { fjernHistorikkFraTidligereKjøringer() }
+        } finally {
+            jdbcTemplate.execute("alter table aktor_dvh read write")
         }
     }
 
