@@ -95,34 +95,32 @@ class InnsynUttrekkService(private val repository: InnsynRepository) {
             hennesVersjoner.filter { it["saksnummer"] !in saksnumre }.map { it.getValue("id") as Long }).distinct()
         val rolleversjoner = repository.hentVersjoner(AKTOER_AUD, listOf("id" to rolleradIder), grense)
             .groupBy { it.getValue("id") as Long }
-            .mapValues { (_, versjoner) -> Rolleversjoner(versjoner, identer) }
+            .let { versjoner -> rolleradIder.associateWith { Rolleversjoner(versjoner[it].orEmpty(), identer) } }
         val aktørVersjoner = (hennesVersjoner.filter { it["saksnummer"] in saksnumre } +
             rolleversjoner.values.flatMap { it.iHennesTid }
-                .sortedWith(compareBy({ it["revisjonstidspunkt"] as LocalDateTime }, { it["id"] as Long })))
+                .sortedWith(compareBy({ it[InnsynRepository.REVISJON] as Long }, { it["id"] as Long })))
             .medTabell(AKTOER_AUD)
-        val aktørRadIder = (sakstabeller.getValue(AKTOER) + aktørVersjoner).map { it.getValue("id") as Long } + rollerIAndreSaker.map { it.id }
-        val fullmaktVersjoner = repository.hentVersjoner(FULLMAKT_AUD, listOf("aktoer_id" to aktørRadIder.distinct()), grense)
+        val brukersakenesAktørRadIder = (sakstabeller.getValue(AKTOER) + aktørVersjoner.filter { it["saksnummer"] in saksnumre })
+            .map { it.getValue("id") as Long }
+        val fullmaktVersjoner = repository.hentVersjoner(
+            FULLMAKT_AUD, listOf("aktoer_id" to (brukersakenesAktørRadIder + rolleradIder).distinct()), grense
+        )
+            .filter { versjon -> rolleversjoner[versjon["aktoer_id"] as Long]?.erFraHennesTid(versjon) ?: true }
             .medTabell(FULLMAKT_AUD)
-        val aktørHistorikk = hentAktørHistorikk(saksnumre, identer, rolleradIder, rolleversjoner, grense)
-        val alleFeiledeHistorikkrader = hentFeiledeHistorikkrader(
+        val aktørHistorikk = repository.hent(AKTOR_DVH, listOf("saksnummer" to saksnumre, "aktoer_id" to identer.aktørIder), grense)
+            .medTabell(AKTOR_DVH)
+        val feiledeHistorikkrader = hentFeiledeHistorikkrader(
             behandlingIder = (sakstabeller.getValue(BEHANDLING).map { it["id"] } + sakstabeller.getValue(BEHANDLING_DVH).map { it["behandling_id"] })
                 .filterIsInstance<Long>(),
-            aktørRadIder = aktørRadIder + aktørHistorikk.map { it.getValue("id") as Long },
+            aktørRadIder = brukersakenesAktørRadIder +
+                aktørHistorikk.filter { it["saksnummer"] in saksnumre }.map { it.getValue("id") as Long },
             grense = grense,
         )
-        val rolleraderIAndreSaker = rolleradIder.toSet() +
-            aktørHistorikk.filter { it["saksnummer"] !in saksnumre }.map { it.getValue("id") as Long }
-        val feiledeHistorikkrader = alleFeiledeHistorikkrader.filter { rad ->
-            rad["kilde_tabell"] != "AKTOER" || rad["kilde_pk"] !in rolleraderIAndreSaker ||
-                rolleversjoner[rad["kilde_pk"] as Long]?.iHennesTid(rad.getValue("trans_tid") as LocalDateTime) == true
-        }
 
         val saker = saksnumre.map { saksnummer ->
             lagSak(saksnummer, sakstabeller, behandlingstabeller, aktørVersjoner, fullmaktVersjoner, aktørHistorikk, feiledeHistorikkrader)
         }
-        val fullmektigRoller = lagRollerIAndreSaker(
-            saksnumre, rollerIAndreSaker, aktørVersjoner, fullmaktVersjoner, aktørHistorikk, feiledeHistorikkrader, grense
-        )
+        val fullmektigRoller = lagRollerIAndreSaker(saksnumre, rollerIAndreSaker, aktørVersjoner, fullmaktVersjoner, aktørHistorikk, grense)
         val treff = søkIAndresSøknader(identer.folkeregisteridenter, saksnumre.toSet(), grense)
 
         val brukerrader = sakstabeller.values.flatten() + behandlingstabeller.values.flatten() +
@@ -143,26 +141,6 @@ class InnsynUttrekkService(private val repository: InnsynRepository) {
             FAGSAK_DVH to repository.hent(FAGSAK_DVH, "fagsak_id", saksnumre, grense),
             BEHANDLING_DVH to repository.hent(BEHANDLING_DVH, "fagsak_id", saksnumre, grense),
         ).mapValues { (tabell, rader) -> rader.medTabell(tabell) }
-    }
-
-    /**
-     * aktor_dvh har ingen kolonne for fødselsnummer, så en rolle hun har med bare fødselsnummer i en annen sak, finnes
-     * med id-en til aktørraden og tas med for tiden hun hadde rollen.
-     */
-    private fun hentAktørHistorikk(
-        brukersaker: List<String>,
-        identer: Personidenter,
-        rolleradIder: List<Long>,
-        rolleversjoner: Map<Long, Rolleversjoner>,
-        grense: Uttrekksgrense,
-    ): List<Rad> {
-        val iBrukersakerEllerMedAktørId = repository.hent(
-            AKTOR_DVH, listOf("saksnummer" to brukersaker, "aktoer_id" to identer.aktørIder), grense
-        )
-        val rolleradene = repository.hent(AKTOR_DVH, "id", rolleradIder, grense)
-            .filter { it["saksnummer"] !in brukersaker && it["aktoer_id"] !in identer.aktørIder }
-            .filter { rolleversjoner[it["id"] as Long]?.iHennesTid(it.getValue("trans_tid") as LocalDateTime) == true }
-        return (iBrukersakerEllerMedAktørId + rolleradene).medTabell(AKTOR_DVH)
     }
 
     /**
@@ -361,7 +339,6 @@ class InnsynUttrekkService(private val repository: InnsynRepository) {
         aktørVersjoner: List<Rad>,
         fullmaktVersjoner: List<Rad>,
         aktørHistorikk: List<Rad>,
-        feiledeHistorikkrader: List<Rad>,
         grense: Uttrekksgrense,
     ): List<RolleIAnnenSak> {
         val aktører = repository.hent(AKTOER, "id", roller.map { it.id }, grense).medTabell(AKTOER)
@@ -383,9 +360,8 @@ class InnsynUttrekkService(private val repository: InnsynRepository) {
                 aktørVersjoner = sakensVersjoner.map(::tilUttrekksrad),
                 fullmaktVersjoner = fullmaktVersjoner.filter { it["aktoer_id"] in aktørRadIder }.map(::tilUttrekksrad),
                 aktørHistorikk = sakensHistorikk.map(::tilUttrekksrad),
-                feiledeHistorikkrader = feiledeHistorikkrader(
-                    feiledeHistorikkrader, emptySet(), aktørRadIder + sakensHistorikk.map { it["id"] }
-                ),
+                // feillogg_dvh har ikke aktør-id-en, så en feilet rad i en annens sak kan ikke knyttes til henne.
+                feiledeHistorikkrader = emptyList(),
             )
         }
     }
@@ -455,7 +431,7 @@ class InnsynUttrekkService(private val repository: InnsynRepository) {
 
         internal fun tilUttrekksrad(rad: Rad): Uttrekksrad = buildMap {
             rad.forEach { (kolonne, verdi) ->
-                if (kolonne == TABELL) return@forEach
+                if (kolonne == TABELL || kolonne == InnsynRepository.REVISJON) return@forEach
                 put(feltnavn(kolonne), if (verdi is Tekstdokument) jsonEllerTekst(verdi.tekst) else verdi)
             }
             val slettet = when {

@@ -108,35 +108,23 @@ class InnsynService(
         return trimmet
     }
 
-    /**
-     * Referansen står i CEF-linja i auditloggen, som ikke escapes. Feilmeldingene og applikasjonsloggen gjentar den
-     * ikke. Et fødselsnummer kan også være skrevet med mellomrom, punktum eller bindestrek mellom sifrene, og da står
-     * de fem siste sifrene for seg. Andre tall på elleve sifre, som 2026-0012345 eller 20261208-001, godtas.
-     */
+    /** Referansen står bare i CEF-linja i auditloggen, som ikke escapes og har fødselsnummeret uansett. */
     private fun validerReferanse(referanse: String?): String {
         val trimmet = referanse?.trim().orEmpty()
         if (trimmet.isEmpty()) {
             throw FunksjonellException("referanse er påkrevd: Jira-nøkkelen eller saksnummeret fra NKS for innsynskravet")
         }
-        if (harFødselsnummer(trimmet)) {
-            throw FunksjonellException("referanse kan ikke inneholde et fødselsnummer")
-        }
         if (!GYLDIG_REFERANSE.matches(trimmet)) {
             throw FunksjonellException(
-                "referanse må være en Jira-nøkkel eller et saksnummer fra NKS: 2 til 64 tegn, bare bokstaver, sifrene 0-9, " +
-                    "mellomrom og . _ / # : -"
+                "referanse må være en Jira-nøkkel eller et saksnummer fra NKS: 2 til 64 tegn, bare bokstavene a-z og A-Z, " +
+                    "sifrene 0-9, mellomrom og . _ / # : -"
             )
+        }
+        if (ELLEVE_SIFRE_PÅ_RAD.containsMatchIn(trimmet)) {
+            throw FunksjonellException("referanse kan ikke ha 11 eller flere sifre etter hverandre, fordi det kan være et fødselsnummer")
         }
         return trimmet
     }
-
-    private fun harFødselsnummer(referanse: String): Boolean =
-        TALL_MED_SKILLETEGN.findAll(referanse).any { tall ->
-            val grupper = tall.value.split(SKILLETEGN).map { it.length }
-            grupper.any { it >= 11 } || grupper.indices.any { siste ->
-                grupper[siste] == 5 && (0..siste).any { første -> grupper.subList(første, siste + 1).sum() == 11 }
-            }
-        }
 
     private fun auditlogg(ident: String, referanse: String) {
         auditLogger.log(
@@ -208,8 +196,7 @@ class InnsynService(
         val TIDSFRIST: java.time.Duration = java.time.Duration.ofSeconds(45)
         private const val IDTYP_MASKIN = "app"
         private val ELLEVE_SIFRE = Regex("""\d{11}""")
-        private val TALL_MED_SKILLETEGN = Regex("""[0-9]+(?:[ .-]+[0-9]+)*""")
-        private val SKILLETEGN = Regex("""[ .-]+""")
-        private val GYLDIG_REFERANSE = Regex("""[\p{L}0-9][\p{L}0-9 ._/#:-]{1,63}""")
+        private val ELLEVE_SIFRE_PÅ_RAD = Regex("""[0-9]{11}""")
+        private val GYLDIG_REFERANSE = Regex("""[A-Za-z0-9 ._/#:-]{2,64}""")
     }
 }

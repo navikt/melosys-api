@@ -17,10 +17,13 @@ class BegrensningerTest {
     }
 
     @Test
-    fun `sier at historikk for roller i andres saker fra før versjonene bare er med når den kan knyttes til henne`() {
+    fun `sier hva som er med for roller i andres saker`() {
         val treff = Begrensninger.faste.filter { it.startsWith("Roller i andres saker:") }
 
         treff shouldHaveSize 1
-        treff.single() shouldContain "Historikk fra før 21.12.2023 er bare med når den kan knyttes til henne"
+        treff.single() shouldContain "versjonene bare med fra tiden hun hadde rollen, og bare fra 21.12.2023"
+        treff.single() shouldContain "bare med når rollen var registrert på aktør-id-en hennes"
+        treff.single() shouldContain "en fullmektig som er registrert med fødselsnummer, har ingen statushistorikk i uttrekket"
+        treff.single() shouldContain "feiledeHistorikkrader alltid tom"
     }
 }

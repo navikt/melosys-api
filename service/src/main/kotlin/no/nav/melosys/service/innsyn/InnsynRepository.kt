@@ -67,7 +67,10 @@ class InnsynRepository(private val jdbc: NamedParameterJdbcTemplate) {
         }
     }
 
-    /** Versjonene fra Envers, med revisjonstypen som tekst og tidspunktet fra `revinfo`. */
+    /**
+     * Versjonene fra Envers i revisjonsrekkefølge, med revisjonstypen som tekst og tidspunktet fra `revinfo`.
+     * Revisjonsnummeret står under [REVISJON] og tas bort i svaret.
+     */
     fun hentVersjoner(tabell: InnsynTabell, vilkår: List<Pair<String, Collection<Any>>>, grense: Uttrekksgrense): List<Rad> {
         require(tabell == InnsynTabeller.AKTOER_AUD || tabell == InnsynTabeller.FULLMAKT_AUD)
         vilkår.forEach { (nøkkel, verdier) ->
@@ -80,14 +83,15 @@ class InnsynRepository(private val jdbc: NamedParameterJdbcTemplate) {
         val parametre = ikkeTomme.mapIndexed { i, (_, verdier) -> "v$i" to verdier.distinct() }.toMap()
         val hvor = ikkeTomme.mapIndexed { i, (nøkkel, _) -> "a.$nøkkel in (:v$i)" }.joinToString(" or ")
         return spør(
-            "select ${tabell.kolonner.joinToString { "a.$it" }}, r.revtstmp as revisjonstidspunkt " +
-                "from ${tabell.navn} a join revinfo r on r.rev = a.rev where $hvor order by r.revtstmp, a.id",
+            "select ${tabell.kolonner.joinToString { "a.$it" }}, r.revtstmp as revisjonstidspunkt, a.rev " +
+                "from ${tabell.navn} a join revinfo r on r.rev = a.rev where $hvor order by a.rev, a.id",
             parametre,
             grense,
         ) { rs ->
             lesRad(rs, grense).toMutableMap().apply {
                 put("revtype", REVISJONSTYPER[(get("revtype") as Long?)?.toInt()] ?: get("revtype"))
                 put("revisjonstidspunkt", (get("revisjonstidspunkt") as Long?)?.let { tilOsloTid(it) })
+                put(REVISJON, remove("rev"))
             }
         }
     }
@@ -155,6 +159,7 @@ class InnsynRepository(private val jdbc: NamedParameterJdbcTemplate) {
     private fun tilOsloTid(epochMillis: Long): LocalDateTime = LocalDateTime.ofInstant(Instant.ofEpochMilli(epochMillis), OSLO)
 
     companion object {
+        internal const val REVISJON = "\$revisjon"
         private const val MAKS_I_IN = 1000
         private val MAKS_TID_PER_SPØRRING = 40.seconds
         private const val ORA_AVBRUTT = 1013
@@ -164,7 +169,7 @@ class InnsynRepository(private val jdbc: NamedParameterJdbcTemplate) {
 }
 
 /**
- * Grensene for uttrekket: tegnene i tekstkolonnene som er lest inn (plan, «Måling»), talt mens radene leses, og
+ * Grensene for uttrekket: tegnene i tekstkolonnene som er lest inn, talt mens radene leses, og
  * fristen for hele uttrekket.
  */
 class Uttrekksgrense(private val maksTegn: Long, val frist: Tidsfrist = Tidsfrist.INGEN) {

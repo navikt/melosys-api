@@ -13,6 +13,7 @@ class InnsynUttrekkServiceTest {
     private val service = InnsynUttrekkService(repository)
 
     private val tabeller = mutableMapOf<InnsynTabell, List<Rad>>()
+    private val versjoner = mutableMapOf<InnsynTabell, List<Rad>>()
 
     private fun lagDatabase() {
         every { repository.hent(any(), any<String>(), any(), any()) } answers {
@@ -21,7 +22,9 @@ class InnsynUttrekkServiceTest {
         every { repository.hent(any(), any<List<Pair<String, Collection<Any>>>>(), any(), any()) } answers {
             radene(firstArg(), secondArg())
         }
-        every { repository.hentVersjoner(any(), any(), any()) } returns emptyList()
+        every { repository.hentVersjoner(any(), any(), any()) } answers {
+            versjoner[firstArg()].orEmpty().filter { rad -> secondArg<List<Pair<String, Collection<Any>>>>().any { (kolonne, verdier) -> rad[kolonne] in verdier } }
+        }
         every { repository.søkICLob(any(), any(), any(), any(), any()) } returns emptyList()
     }
 
@@ -88,6 +91,32 @@ class InnsynUttrekkServiceTest {
         val rolle = service.hent(Personidenter(listOf(FNR), listOf(AKTØR_ID)), Long.MAX_VALUE).fullmektigRoller.single()
 
         rolle.aktørHistorikk.map { it["dmlFlagg"] } shouldBe listOf("U")
+        rolle.feiledeHistorikkrader.shouldBeEmpty()
+    }
+
+    @Test
+    fun `rolle i en annen sak med versjoner har bare historikken med aktør-id-en hennes og ingen feilede historikkrader`() {
+        val rad = mapOf("id" to 7L, "saksnummer" to ANNEN_SAK)
+        tabeller[InnsynTabeller.AKTOER] = listOf(rad + mapOf("rolle" to "FULLMEKTIG", "person_ident" to FNR))
+        versjoner[InnsynTabeller.AKTOER_AUD] = listOf(
+            rad + mapOf(
+                InnsynRepository.REVISJON to 1L, "revtype" to "ADD", "person_ident" to FNR, "revisjonstidspunkt" to LocalDateTime.of(2024, 1, 1, 12, 0),
+            ),
+        )
+        tabeller[InnsynTabeller.AKTOR_DVH] = listOf(
+            rad + mapOf("aktoer_id" to null, "dml_flagg" to "I", "trans_tid" to LocalDateTime.of(2024, 1, 1, 12, 0)),
+            rad + mapOf("aktoer_id" to null, "dml_flagg" to "U", "trans_tid" to LocalDateTime.of(2024, 2, 1, 12, 0)),
+            rad + mapOf("aktoer_id" to AKTØR_ID, "dml_flagg" to "U", "trans_tid" to LocalDateTime.of(2024, 3, 1, 12, 0)),
+        )
+        tabeller[InnsynTabeller.FEILLOGG_DVH] = listOf(
+            mapOf("kilde_tabell" to "AKTOER", "kilde_pk" to 7L, "dml_flagg" to "U", "trans_tid" to LocalDateTime.of(2024, 2, 1, 12, 0)),
+        )
+        lagDatabase()
+
+        val rolle = service.hent(Personidenter(listOf(FNR), listOf(AKTØR_ID)), Long.MAX_VALUE).fullmektigRoller.single()
+
+        rolle.aktørVersjoner.map { it["revtype"] } shouldBe listOf("ADD")
+        rolle.aktørHistorikk.map { it["aktoerId"] to it["dmlFlagg"] } shouldBe listOf(AKTØR_ID to "U")
         rolle.feiledeHistorikkrader.shouldBeEmpty()
     }
 

@@ -113,35 +113,27 @@ class InnsynServiceTest {
     }
 
     @Test
-    fun `referanse med et fødselsnummer delt opp eller skrevet med andre sifre avvises`() {
-        val fullbredde = FNR.map { '\uFF10' + (it - '0') }.joinToString("")
-        val arabiskIndisk = FNR.map { '\u0660' + (it - '0') }.joinToString("")
+    fun `referanse med bokstaver, sifre 0-9, mellomrom og tillatte skilletegn godtas når ingen elleve sifre står etter hverandre`() {
         listOf(
-            "NKS 158585 40043", "NKS 158585-40043", "NKS 158585.40043", "NKS 15.85.85.40043", "NKS 15 85 85 - 40043",
-            "NKS $fullbredde", "NKS $arabiskIndisk", "MELOSYS-1\u2028x",
+            "MELOSYS-8462", "MELOSYS-8462 2026-12-08", "MELOSYS-8462/12345678", "Sak 2026/1234567", "NKS-2026-0012345",
+            "CS-20261208-001", "NKS 08.12.2026 12345", "#2026:12_a",
         ).forEach { referanse ->
-            val feil = shouldThrow<FunksjonellException> { service.hentUttrekk(InnsynForespørsel(DNR, referanse)) }
-            feil.message!! shouldNotContain referanse
+            withClue(referanse) { service.hentUttrekk(InnsynForespørsel(DNR, referanse)).omUttrekket.referanse shouldBe referanse }
         }
-
-        verify(exactly = 0) { auditLogger.log(any()) }
     }
 
     @Test
-    fun `referanse med andre tall på elleve sifre eller mer godtas, men ikke med et fødselsnummer`() {
-        val godtatt = listOf("MELOSYS-8462 2026-12-08", "MELOSYS-8462/12345678", "Sak 2026/1234567", "NKS-2026-0012345", "CS-20261208-001")
-        val avvist = listOf(
-            "NKS 158585 40043", "NKS 158585-40043", "NKS 158585.40043", "NKS 15.85.85.40043", "15858540043", "x15858540043",
-            "NKS 2026 158585 40043", "NKS 123456789012",
-        )
-
-        godtatt.forEach { referanse ->
-            withClue(referanse) { service.hentUttrekk(InnsynForespørsel(DNR, referanse)).omUttrekket.referanse shouldBe referanse }
-        }
-        avvist.forEach { referanse ->
+    fun `referanse med elleve sifre etter hverandre eller tegn utenfor de tillatte avvises uten å gjenta den`() {
+        val fullbredde = FNR.map { '\uFF10' + (it - '0') }.joinToString("")
+        listOf(
+            "15858540043", "x15858540043", "NKS 158585400430", "a=b", "a|b", "a\nb", "a\u2028b", "NKS $fullbredde", "Søknad 12",
+            "", "x".repeat(65),
+        ).forEach { referanse ->
             val feil = withClue(referanse) { shouldThrow<FunksjonellException> { service.hentUttrekk(InnsynForespørsel(DNR, referanse)) } }
-            feil.message shouldBe "referanse kan ikke inneholde et fødselsnummer"
+            if (referanse.isNotEmpty()) feil.message!! shouldNotContain referanse
         }
+
+        verify(exactly = 0) { auditLogger.log(any()) }
     }
 
     @Test
