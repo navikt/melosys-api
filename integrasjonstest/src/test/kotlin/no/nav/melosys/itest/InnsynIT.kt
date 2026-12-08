@@ -12,6 +12,7 @@ import com.github.tomakehurst.wiremock.core.WireMockConfiguration
 import com.ninjasquad.springmockk.MockkBean
 import com.nimbusds.jwt.SignedJWT
 import io.kotest.assertions.assertSoftly
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
@@ -67,6 +68,9 @@ import no.nav.melosys.repository.BehandlingRepository
 import no.nav.melosys.repository.BehandlingsresultatRepository
 import no.nav.melosys.repository.FagsakRepository
 import no.nav.melosys.saksflyt.ProsessinstansDispatcher
+import no.nav.melosys.service.innsyn.InnsynUttrekkService
+import no.nav.melosys.service.innsyn.Personidenter
+import no.nav.melosys.service.innsyn.UttrekketErForStortException
 import no.nav.melosys.service.persondata.PersondataService
 import no.nav.security.mock.oauth2.MockOAuth2Server
 import no.nav.security.mock.oauth2.token.DefaultOAuth2TokenCallback
@@ -123,6 +127,7 @@ class InnsynIT(
     @Autowired val behandlingRepository: BehandlingRepository,
     @Autowired val behandlingsresultatRepository: BehandlingsresultatRepository,
     @Autowired val jdbcTemplate: JdbcTemplate,
+    @Autowired val uttrekkService: InnsynUttrekkService,
     @Autowired transactionManager: PlatformTransactionManager,
 ) : OracleTestContainerBase() {
 
@@ -158,11 +163,11 @@ class InnsynIT(
             Ident(FNR, IdentGruppe.FOLKEREGISTERIDENT, false),
             Ident(AKTØR_ID, IdentGruppe.AKTORID, false),
         )
-        every { persondataService.hentAdressebeskyttelser(FULLMEKTIG) } returns
+        every { persondataService.hentAdressebeskyttelser(FULLMEKTIG, any()) } returns
             listOf(Adressebeskyttelse(AdressebeskyttelseGradering.UGRADERT, null))
-        every { persondataService.hentAdressebeskyttelser(BARN) } returns
+        every { persondataService.hentAdressebeskyttelser(BARN, any()) } returns
             listOf(Adressebeskyttelse(AdressebeskyttelseGradering.STRENGT_FORTROLIG, null))
-        every { persondataService.hentAdressebeskyttelser(EKTEFELLE) } throws IkkeFunnetException("Fant ikke ident i PDL.")
+        every { persondataService.hentAdressebeskyttelser(EKTEFELLE, any()) } throws IkkeFunnetException("Fant ikke ident i PDL.")
     }
 
     @Test
@@ -251,6 +256,26 @@ class InnsynIT(
 
         jacksonObjectMapper().readTree(dokumentasjon)["paths"]["/admin/innsyn/person"]["post"]["operationId"].asString() shouldBe
             "hentInnsynForPerson"
+    }
+
+    @Test
+    fun `søknader i andres saker med treff teller med i grensen for størrelsen`() {
+        lagBrukersSak()
+        val identer = Personidenter(listOf(DNR, FNR), listOf(AKTØR_ID))
+        val egneTegn = uttrekkService.hent(identer, Long.MAX_VALUE).tegn
+        transaksjon.execute { lagBehandling(fagsakRepository.save(annenSak(SØKNAD_SAK, "1000000000203"))) }
+        settInn(
+            "mottatteopplysninger",
+            mapOf(
+                "behandling_id" to jdbcTemplate.queryForObject("select id from behandling where saksnummer = ?", Long::class.java, SØKNAD_SAK),
+                "versjon" to "1", "type" to "ANMODNING_ELLER_ATTEST", "registrert_dato" to Timestamp.from(Instant.now()),
+                "endret_dato" to Timestamp.from(Instant.now()), "data" to "{}",
+                "original_data" to """{"familie": [{"fnr": "$FNR"}], "vedlegg": "${"x".repeat(10_000)}"}""",
+            ),
+        )
+
+        uttrekkService.hent(identer, Long.MAX_VALUE).treffIAndresSøknader.map { it.saksnummer } shouldBe listOf(SØKNAD_SAK)
+        shouldThrow<UttrekketErForStortException> { uttrekkService.hent(identer, egneTegn + 1_000) }
     }
 
     private fun sjekkOmUttrekket(om: JsonNode) {

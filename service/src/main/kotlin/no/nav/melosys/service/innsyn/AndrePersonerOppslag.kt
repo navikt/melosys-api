@@ -8,20 +8,22 @@ import no.nav.melosys.service.innsyn.InnsynUttrekkService.Companion.TABELL
 import no.nav.melosys.service.innsyn.InnsynUttrekkService.Companion.tabellnavn
 import no.nav.melosys.service.persondata.PersondataService
 import org.springframework.stereotype.Component
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
+import kotlin.time.toJavaDuration
 
 private val log = KotlinLogging.logger { }
 
 /**
  * Finner andre personer i uttrekket, som familie i søknaden og fullmektiger, og slår dem opp i PDL for
  * adressebeskyttelse (D36). PDLClient har ikke bolkoppslag, så det er ett kall per person, høyst [MAKS_OPPSLAG] og
- * innenfor [MAKS_TID]: PDLClient prøver en ident som ikke finnes, tre ganger med ett sekunds pause (`@Retryable`).
+ * innenfor [MAKS_TID] til sammen. Hvert kall får bare tiden som er igjen av den og av fristen for hele uttrekket, og
+ * prøves ikke på nytt. Kallene går på tråden til forespørselen, fordi tokenet til PDL hentes derfra.
  */
 @Component
 class AndrePersonerOppslag(private val persondataService: PersondataService) {
 
-    fun finn(rader: List<Rad>, hennes: Set<String>): List<AnnenPerson> {
+    fun finn(rader: List<Rad>, hennes: Set<String>, frist: Tidsfrist): List<AnnenPerson> {
         val funnet = linkedMapOf<String, MutableSet<String>>()
         rader.forEach { rad ->
             rad.forEach { (kolonne, verdi) ->
@@ -34,10 +36,11 @@ class AndrePersonerOppslag(private val persondataService: PersondataService) {
         }
 
         var feil = 0
-        val start = TimeSource.Monotonic.markNow()
+        val stegfrist = Tidsfrist(MAKS_TID)
         val personer = funnet.entries.mapIndexed { i, (ident, steder) ->
+            val tidsgrense = minOf(stegfrist.gjenstår, frist.gjenstår)
             val (adressebeskyttet, gradering) =
-                if (i < MAKS_OPPSLAG && start.elapsedNow() < MAKS_TID) slåOpp(ident) { feil++ } else null to IKKE_SJEKKET
+                if (i < MAKS_OPPSLAG && tidsgrense.isPositive()) slåOpp(ident, tidsgrense) { feil++ } else null to IKKE_SJEKKET
             AnnenPerson(ident, steder.toList(), adressebeskyttet, gradering)
         }
         if (personer.any { it.gradering == IKKE_SJEKKET }) {
@@ -63,9 +66,9 @@ class AndrePersonerOppslag(private val persondataService: PersondataService) {
     private fun erFødselsnummer(ident: String) =
         runCatching { FoedselsNr(ident).run { foedselsdato; gyldigeKontrollsiffer } }.getOrDefault(false)
 
-    private fun slåOpp(ident: String, vedFeil: () -> Unit): Pair<Boolean?, String> =
+    private fun slåOpp(ident: String, tidsgrense: Duration, vedFeil: () -> Unit): Pair<Boolean?, String> =
         try {
-            val graderinger = persondataService.hentAdressebeskyttelser(ident)
+            val graderinger = persondataService.hentAdressebeskyttelser(ident, tidsgrense.toJavaDuration())
                 .mapNotNull { it.gradering() }
                 .filter { it != AdressebeskyttelseGradering.UGRADERT }
                 .map { it.name }

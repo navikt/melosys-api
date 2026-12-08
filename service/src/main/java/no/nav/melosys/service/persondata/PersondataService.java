@@ -1,5 +1,6 @@
 package no.nav.melosys.service.persondata;
 
+import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -92,8 +93,9 @@ public class PersondataService implements PersondataFasade {
         return List.copyOf(pdlClient.hentIdenterMedHistorikk(ident).identer());
     }
 
-    public List<Adressebeskyttelse> hentAdressebeskyttelser(String ident) {
-        return List.copyOf(pdlClient.hentAdressebeskyttelser(ident));
+    /** Ett forsøk, avbrutt etter tidsgrensen. */
+    public List<Adressebeskyttelse> hentAdressebeskyttelser(String ident, Duration tidsgrense) {
+        return List.copyOf(pdlClient.hentAdressebeskyttelser(ident, tidsgrense));
     }
 
     @Override

@@ -19,7 +19,9 @@ import no.nav.melosys.sikkerhet.logging.AuditLogger
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Service
 import java.time.LocalDateTime
-import kotlin.time.measureTimedValue
+import kotlin.time.Duration
+import kotlin.time.TimeSource
+import kotlin.time.toKotlinDuration
 
 private val log = KotlinLogging.logger { }
 
@@ -35,29 +37,42 @@ class InnsynService(
     @Qualifier(TilgangsmaskinenClientProducer.INNSYN) private val tilgangsmaskinen: TilgangsmaskinenInnsynClient,
     private val uttrekkService: InnsynUttrekkService,
     private val andrePersonerOppslag: AndrePersonerOppslag,
+    private val tidsfrist: java.time.Duration = TIDSFRIST,
 ) {
 
     fun hentUttrekk(forespørsel: InnsynForespørsel): InnsynUttrekk {
+        val frist = Tidsfrist(tidsfrist.toKotlinDuration())
         avvisMaskintoken()
         val ident = validerIdent(forespørsel.ident)
         val referanse = validerReferanse(forespørsel.referanse)
         auditlogg(ident, referanse)
         log.info { "Innsynsuttrekk startet" }
 
-        val (identer, pdlTid) = measureTimedValue { hentIdenter(ident) }
-        val (_, tilgangTid) = measureTimedValue { sjekkTilgang(identer) }
-        val personidenter = identer.tilPersonidenter()
-        val (uttrekk, databaseTid) = measureTimedValue { uttrekkService.hent(personidenter, MAKS_TEGN) }
-        val (andrePersoner, andrePersonerTid) = measureTimedValue {
-            andrePersonerOppslag.finn(uttrekk.brukerrader, identer.map { it.ident() }.toSet())
+        val tider = Fasetider()
+        val (identer, uttrekk, andrePersoner) = try {
+            val identer = tider.mål("PDL") { hentIdenter(ident) }
+            frist.sjekk()
+            tider.mål("Tilgangsmaskinen") { sjekkTilgang(identer) }
+            frist.sjekk()
+            val uttrekk = tider.mål("database") { uttrekkService.hent(identer.tilPersonidenter(), MAKS_TEGN, frist) }
+            frist.sjekk()
+            val andrePersoner = tider.mål("andre personer") {
+                andrePersonerOppslag.finn(uttrekk.brukerrader, identer.map { it.ident() }.toSet(), frist)
+            }
+            Triple(identer, uttrekk, andrePersoner)
+        } catch (e: UttrekketTokForLangTidException) {
+            log.warn {
+                "Innsynsuttrekket ble stoppet fordi det tok for lang tid (fristen er ${tidsfrist.toSeconds()} sekunder). " +
+                    "Tid i ms: $tider"
+            }
+            throw e
         }
+        val personidenter = identer.tilPersonidenter()
 
         log.info {
             "Innsynsuttrekk ferdig: ${uttrekk.saker.size} saker, ${uttrekk.saker.sumOf { it.behandlinger.size }} " +
                 "behandlinger, ${uttrekk.fullmektigRoller.size} roller i andre saker, ${uttrekk.treffIAndresSøknader.size} treff i " +
-                "andres søknader, ${andrePersoner.size} andre personer, ${uttrekk.tegn} tegn. Tid i ms: PDL " +
-                "${pdlTid.inWholeMilliseconds}, Tilgangsmaskinen ${tilgangTid.inWholeMilliseconds}, database " +
-                "${databaseTid.inWholeMilliseconds}, andre personer ${andrePersonerTid.inWholeMilliseconds}"
+                "andres søknader, ${andrePersoner.size} andre personer, ${uttrekk.tegn} tegn. Tid i ms: $tider"
         }
 
         val ikkeSjekket = andrePersoner.count { it.adressebeskyttet == null }
@@ -155,9 +170,32 @@ class InnsynService(
         aktørIder = filter { it.erAktørID() }.map { it.ident() }.distinct(),
     )
 
+    /** Hvor lang tid hver fase tok, også en fase som ble avbrutt. */
+    private class Fasetider {
+        private val tider = linkedMapOf<String, Duration>()
+
+        fun <T> mål(fase: String, blokk: () -> T): T {
+            val start = TimeSource.Monotonic.markNow()
+            try {
+                return blokk()
+            } finally {
+                tider[fase] = start.elapsedNow()
+            }
+        }
+
+        override fun toString() = tider.entries.joinToString { (fase, tid) -> "$fase ${tid.inWholeMilliseconds}" }
+    }
+
     companion object {
-        /** Grensen på 50 MB i planen («Måling»), regnet i tegn i tekstkolonnene. */
-        const val MAKS_TEGN = 50_000_000L
+        /**
+         * Tegnene i tekstkolonnene som leses inn. Teksten tar omtrent 1 byte per tegn i minnet og JSON-treet den leses
+         * inn som omtrent 7,4, og begge lever til svaret er sendt: 10 millioner tegn er omtrent 85 MB av heapen podden
+         * deler med saksbehandlingen.
+         */
+        const val MAKS_TEGN = 10_000_000L
+
+        /** Kortere enn de 55 sekundene melosys-console venter og de 60 nginx venter, så feilen når fram. */
+        val TIDSFRIST: java.time.Duration = java.time.Duration.ofSeconds(45)
         private const val IDTYP_MASKIN = "app"
         private val ELLEVE_SIFRE = Regex("""\d{11}""")
         private val ELLEVE_SIFRE_MED_SKILLETEGN = Regex("""[0-9](?:[ ._/#:-]*[0-9]){10}""")

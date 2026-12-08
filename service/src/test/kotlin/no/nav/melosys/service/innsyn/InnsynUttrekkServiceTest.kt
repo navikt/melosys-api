@@ -4,27 +4,16 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
-import no.nav.melosys.domain.Fagsak
-import no.nav.melosys.domain.forTest
-import no.nav.melosys.domain.kodeverk.Aktoersroller
-import no.nav.melosys.repository.AktoerRepository
-import no.nav.melosys.repository.FagsakRepository
 import org.junit.jupiter.api.Test
 
 class InnsynUttrekkServiceTest {
 
-    private val fagsakRepository = mockk<FagsakRepository>()
-    private val aktoerRepository = mockk<AktoerRepository>()
     private val repository = mockk<InnsynRepository>()
-    private val service = InnsynUttrekkService(fagsakRepository, aktoerRepository, repository)
+    private val service = InnsynUttrekkService(repository)
 
     private val tabeller = mutableMapOf<InnsynTabell, List<Rad>>()
 
     private fun lagDatabase() {
-        every { fagsakRepository.findByRolleAndAktør(Aktoersroller.BRUKER, AKTØR_ID) } returns
-            listOf(Fagsak.forTest { saksnummer = SAKSNUMMER })
-        every { aktoerRepository.findByPersonIdentIn(any()) } returns emptyList()
-        every { aktoerRepository.findByAktørIdIn(any()) } returns emptyList()
         every { repository.hent(any(), any<String>(), any(), any()) } answers {
             radene(firstArg(), listOf(secondArg<String>() to thirdArg()))
         }
@@ -32,7 +21,7 @@ class InnsynUttrekkServiceTest {
             radene(firstArg(), secondArg())
         }
         every { repository.hentVersjoner(any(), any(), any()) } returns emptyList()
-        every { repository.søkICLob(any(), any(), any(), any()) } returns emptyList()
+        every { repository.søkICLob(any(), any(), any(), any(), any()) } returns emptyList()
     }
 
     private fun radene(tabell: InnsynTabell, vilkår: List<Pair<String, Collection<Any>>>): List<Rad> =
@@ -41,6 +30,7 @@ class InnsynUttrekkServiceTest {
     @Test
     fun `trygdeavgiftsperioden hører bare til behandlingen med perioden fra samme tabell, selv om en annen periode har samme id`() {
         tabeller[InnsynTabeller.FAGSAK] = listOf(mapOf("saksnummer" to SAKSNUMMER))
+        tabeller[InnsynTabeller.AKTOER] = listOf(mapOf("id" to 1L, "saksnummer" to SAKSNUMMER, "rolle" to "BRUKER", "aktoer_id" to AKTØR_ID))
         tabeller[InnsynTabeller.BEHANDLING] = listOf(
             mapOf("id" to 1L, "saksnummer" to SAKSNUMMER),
             mapOf("id" to 2L, "saksnummer" to SAKSNUMMER),

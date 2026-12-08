@@ -1,8 +1,5 @@
 package no.nav.melosys.service.innsyn
 
-import no.nav.melosys.domain.kodeverk.Aktoersroller
-import no.nav.melosys.repository.AktoerRepository
-import no.nav.melosys.repository.FagsakRepository
 import no.nav.melosys.service.innsyn.InnsynTabeller.AARSAVREGNING
 import no.nav.melosys.service.innsyn.InnsynTabeller.AKTOER
 import no.nav.melosys.service.innsyn.InnsynTabeller.AKTOER_AUD
@@ -57,13 +54,13 @@ data class Personidenter(
     val alle: Set<String> get() = (folkeregisteridenter + aktørIder).toSet()
 }
 
-/** Leser alt Melosys har om personen fra databasen og setter det sammen til [InnsynUttrekk] uten «Om uttrekket». */
+/**
+ * Leser alt Melosys har om personen fra databasen og setter det sammen til [InnsynUttrekk] uten «Om uttrekket». Alt
+ * leses med [InnsynRepository], ikke med JPA, så alt som leses inn telles mot grensen og stoppes av fristen: en Fagsak
+ * eller Aktoer fra JPA tar med seg behandlingene og de mottatte opplysningene.
+ */
 @Service
-class InnsynUttrekkService(
-    private val fagsakRepository: FagsakRepository,
-    private val aktoerRepository: AktoerRepository,
-    private val repository: InnsynRepository,
-) {
+class InnsynUttrekkService(private val repository: InnsynRepository) {
     data class Databaseuttrekk(
         val saker: List<InnsynSak>,
         val fullmektigRoller: List<RolleIAnnenSak>,
@@ -73,18 +70,17 @@ class InnsynUttrekkService(
         val tegn: Long,
     )
 
-    fun hent(identer: Personidenter, maksTegn: Long): Databaseuttrekk {
-        val grense = Størrelsesgrense(maksTegn)
-        val saksnumre = identer.aktørIder
-            .flatMap { fagsakRepository.findByRolleAndAktør(Aktoersroller.BRUKER, it) }
-            .map { it.saksnummer }
+    fun hent(identer: Personidenter, maksTegn: Long, frist: Tidsfrist = Tidsfrist.INGEN): Databaseuttrekk {
+        val grense = Uttrekksgrense(maksTegn, frist)
+        val saksnumre = repository.hent(AKTOER, listOf("aktoer_id" to identer.aktørIder), grense, "rolle = 'BRUKER'")
+            .map { it.getValue("saksnummer") as String }
             .distinct()
             .sorted()
 
         val sakstabeller = hentSakstabeller(saksnumre, grense)
         val behandlingstabeller = hentBehandlingstabeller(sakstabeller.getValue(BEHANDLING), grense)
 
-        val rollerIAndreSaker = finnRollerIAndreSaker(identer, saksnumre)
+        val rollerIAndreSaker = finnRollerIAndreSaker(identer, saksnumre, grense)
         val aktørVersjoner = repository.hentVersjoner(
             AKTOER_AUD,
             listOf(
@@ -112,7 +108,7 @@ class InnsynUttrekkService(
         val fullmektigRoller = lagRollerIAndreSaker(
             saksnumre, rollerIAndreSaker, aktørVersjoner, fullmaktVersjoner, aktørHistorikk, feiledeHistorikkrader, grense
         )
-        val treff = søkIAndresSøknader(identer.folkeregisteridenter, saksnumre.toSet())
+        val treff = søkIAndresSøknader(identer.folkeregisteridenter, saksnumre.toSet(), grense)
 
         val brukerrader = sakstabeller.values.flatten() + behandlingstabeller.values.flatten() +
             (aktørVersjoner + aktørHistorikk).filter { it["saksnummer"] in saksnumre }
@@ -120,7 +116,7 @@ class InnsynUttrekkService(
         return Databaseuttrekk(saker, fullmektigRoller, treff, brukerrader, grense.tegn)
     }
 
-    private fun hentSakstabeller(saksnumre: List<String>, grense: Størrelsesgrense): Map<InnsynTabell, List<Rad>> {
+    private fun hentSakstabeller(saksnumre: List<String>, grense: Uttrekksgrense): Map<InnsynTabell, List<Rad>> {
         val aktører = repository.hent(AKTOER, "saksnummer", saksnumre, grense)
         return mapOf(
             FAGSAK to repository.hent(FAGSAK, "saksnummer", saksnumre, grense),
@@ -143,7 +139,7 @@ class InnsynUttrekkService(
         identer: Personidenter,
         roller: List<AktørRad>,
         aktørVersjoner: List<Rad>,
-        grense: Størrelsesgrense,
+        grense: Uttrekksgrense,
     ): List<Rad> {
         val iBrukersakerEllerMedAktørId = repository.hent(
             AKTOR_DVH, listOf("saksnummer" to brukersaker, "aktoer_id" to identer.aktørIder), grense
@@ -160,12 +156,12 @@ class InnsynUttrekkService(
      * begge kilde_tabell BEHANDLING med behandlingens id. Fagsak-triggeren skriver saksnummeret i den numeriske
      * kilde_pk, så en feil der stopper selve endringen i stedet for å havne her.
      */
-    private fun hentFeiledeHistorikkrader(behandlingIder: List<Long>, aktørRadIder: List<Long>, grense: Størrelsesgrense): List<Rad> =
+    private fun hentFeiledeHistorikkrader(behandlingIder: List<Long>, aktørRadIder: List<Long>, grense: Uttrekksgrense): List<Rad> =
         (repository.hent(FEILLOGG_DVH, listOf("kilde_pk" to behandlingIder), grense, "kilde_tabell = 'BEHANDLING'") +
             repository.hent(FEILLOGG_DVH, listOf("kilde_pk" to aktørRadIder), grense, "kilde_tabell = 'AKTOER'"))
             .medTabell(FEILLOGG_DVH)
 
-    private fun hentBehandlingstabeller(behandlinger: List<Rad>, grense: Størrelsesgrense): Map<InnsynTabell, List<Rad>> {
+    private fun hentBehandlingstabeller(behandlinger: List<Rad>, grense: Uttrekksgrense): Map<InnsynTabell, List<Rad>> {
         val ider = behandlinger.map { it.getValue("id")!! }
         val saksopplysninger = repository.hent(SAKSOPPLYSNING, "behandling_id", ider, grense)
         val anmodningsperioder = repository.hent(ANMODNINGSPERIODE, "beh_resultat_id", ider, grense)
@@ -338,9 +334,9 @@ class InnsynUttrekkService(
     private data class AktørRad(val id: Long, val saksnummer: String)
 
     /** Nåværende aktørrader for henne i saker der hun ikke er bruker (D10). */
-    private fun finnRollerIAndreSaker(identer: Personidenter, brukersaker: List<String>): List<AktørRad> =
-        (aktoerRepository.findByPersonIdentIn(identer.folkeregisteridenter) + aktoerRepository.findByAktørIdIn(identer.aktørIder))
-            .map { AktørRad(it.id, it.fagsak.saksnummer) }
+    private fun finnRollerIAndreSaker(identer: Personidenter, brukersaker: List<String>, grense: Uttrekksgrense): List<AktørRad> =
+        repository.hent(AKTOER, listOf("person_ident" to identer.folkeregisteridenter, "aktoer_id" to identer.aktørIder), grense)
+            .map { AktørRad(it.getValue("id") as Long, it.getValue("saksnummer") as String) }
             .filter { it.saksnummer !in brukersaker }
             .distinct()
 
@@ -351,7 +347,7 @@ class InnsynUttrekkService(
         fullmaktVersjoner: List<Rad>,
         aktørHistorikk: List<Rad>,
         feiledeHistorikkrader: List<Rad>,
-        grense: Størrelsesgrense,
+        grense: Uttrekksgrense,
     ): List<RolleIAnnenSak> {
         val aktører = repository.hent(AKTOER, "id", roller.map { it.id }, grense).medTabell(AKTOER)
         val fullmakter = repository.hent(FULLMAKT, "aktoer_id", roller.map { it.id }, grense)
@@ -408,18 +404,20 @@ class InnsynUttrekkService(
         return "$hva $endring, men endringen ble ikke lagret i historikken."
     }
 
-    private fun søkIAndresSøknader(identer: List<String>, brukersaker: Set<String>): List<SøknadTreff> {
+    private fun søkIAndresSøknader(identer: List<String>, brukersaker: Set<String>, grense: Uttrekksgrense): List<SøknadTreff> {
         val mottatte = repository.søkICLob(
             fra = "mottatteopplysninger m join behandling b on b.id = m.behandling_id",
             kolonne = "m.original_data",
             felt = listOf("m.id", "m.behandling_id", "b.saksnummer"),
             identer = identer,
+            grense = grense,
         ).map { Treffrad(it, MOTTATTEOPPLYSNINGER.navn, it["id"].toString(), it["behandling_id"] as Long?) }
         val skjemaer = repository.søkICLob(
             fra = "skjema_sak_mapping",
             kolonne = "original_data",
             felt = listOf("skjema_id", "saksnummer"),
             identer = identer,
+            grense = grense,
         ).map { Treffrad(it, SKJEMA_SAK_MAPPING.navn, it["skjema_id"].toString(), null) }
 
         return (mottatte + skjemaer)

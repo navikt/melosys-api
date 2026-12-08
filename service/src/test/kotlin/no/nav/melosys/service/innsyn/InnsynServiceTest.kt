@@ -6,7 +6,10 @@ import ch.qos.logback.core.read.ListAppender
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.comparables.shouldBeGreaterThan
+import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.mockk.every
@@ -33,6 +36,10 @@ import no.nav.melosys.sikkerhet.logging.AuditLogger
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.slf4j.LoggerFactory
+import java.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 class InnsynServiceTest {
 
@@ -52,10 +59,8 @@ class InnsynServiceTest {
             Ident(AKTØR_ID, IdentGruppe.AKTORID, false),
         )
         every { tilgangsmaskinen.harTilgangEtterKjerneregler(FNR) } returns true
-        every { uttrekkService.hent(any(), any()) } returns InnsynUttrekkService.Databaseuttrekk(
-            emptyList(), emptyList(), emptyList(), emptyList(), 0
-        )
-        every { andrePersonerOppslag.finn(any(), any()) } returns emptyList()
+        every { uttrekkService.hent(any(), any(), any()) } returns tomtUttrekk
+        every { andrePersonerOppslag.finn(any(), any(), any()) } returns emptyList()
     }
 
     @Test
@@ -66,7 +71,7 @@ class InnsynServiceTest {
             auditLogger.log(any())
             persondataService.hentIdenterMedHistorikk(DNR)
             tilgangsmaskinen.harTilgangEtterKjerneregler(FNR)
-            uttrekkService.hent(Personidenter(listOf(DNR, FNR), listOf(AKTØR_ID)), InnsynService.MAKS_TEGN)
+            uttrekkService.hent(Personidenter(listOf(DNR, FNR), listOf(AKTØR_ID)), InnsynService.MAKS_TEGN, any())
         }
         with(auditEvent()) {
             type shouldBe AuditEventType.READ
@@ -173,7 +178,7 @@ class InnsynServiceTest {
 
         feil.message!! shouldNotContain FNR
         verify { auditLogger.log(any()) }
-        verify(exactly = 0) { uttrekkService.hent(any(), any()) }
+        verify(exactly = 0) { uttrekkService.hent(any(), any(), any()) }
     }
 
     @Test
@@ -184,18 +189,69 @@ class InnsynServiceTest {
         val feil = shouldThrow<TekniskException> { service.hentUttrekk(InnsynForespørsel(DNR, REFERANSE)) }
 
         feil.message shouldBe "Tilgangen til personen kunne ikke sjekkes i Tilgangsmaskinen. Tilgangsmaskinen svarte med status 500"
-        verify(exactly = 0) { uttrekkService.hent(any(), any()) }
+        verify(exactly = 0) { uttrekkService.hent(any(), any(), any()) }
     }
 
     @Test
     fun `andre personer som ikke kunne sjekkes gir en egen begrensning`() {
-        every { andrePersonerOppslag.finn(any(), setOf(DNR, FNR, AKTØR_ID)) } returns listOf(
+        every { andrePersonerOppslag.finn(any(), setOf(DNR, FNR, AKTØR_ID), any()) } returns listOf(
             AnnenPerson("01881040014", listOf("mottatteopplysninger.data"), null, AndrePersonerOppslag.IKKE_SJEKKET),
         )
 
         val uttrekk = service.hentUttrekk(InnsynForespørsel(DNR, REFERANSE))
 
         uttrekk.omUttrekket.begrensninger shouldContain Begrensninger.ikkeSjekketForAdressebeskyttelse(1)
+    }
+
+    @Test
+    fun `grensen er 10 millioner tegn, og feilmeldingen sier det`() {
+        InnsynService.MAKS_TEGN shouldBe 10_000_000L
+        UttrekketErForStortException(InnsynService.MAKS_TEGN).message shouldBe
+            "Uttrekket er større enn 10 millioner tegn og kan ikke hentes med dette endepunktet. Ta kontakt med Team Melosys."
+    }
+
+    @Test
+    fun `frist som går ut under databaseuttrekket gir en tydelig feil uten ident, og ingen oppslag etterpå`() {
+        val service = InnsynService(
+            auditLogger, persondataService, tilgangsmaskinen, uttrekkService, andrePersonerOppslag, Duration.ofSeconds(1)
+        )
+        every { uttrekkService.hent(any(), any(), any()) } answers {
+            Thread.sleep(1_200)
+            tomtUttrekk
+        }
+
+        val start = TimeSource.Monotonic.markNow()
+        lateinit var feil: UttrekketTokForLangTidException
+        val logglinjer = medLoggfanger {
+            feil = shouldThrow<UttrekketTokForLangTidException> { service.hentUttrekk(InnsynForespørsel(DNR, REFERANSE)) }
+        }
+
+        start.elapsedNow() shouldBeLessThan 1_700.milliseconds
+        feil.message shouldBe "Uttrekket tok for lang tid og ble stoppet. Prøv igjen senere, eller ta kontakt med Team Melosys."
+        verify(exactly = 0) { andrePersonerOppslag.finn(any(), any(), any()) }
+        verify(exactly = 1) { persondataService.hentIdenterMedHistorikk(any()) }
+        logglinjer.single { it.formattedMessage.contains("tok for lang tid") }.formattedMessage.let {
+            it shouldContain "database"
+            it shouldNotContain FNR
+            it shouldNotContain DNR
+        }
+    }
+
+    @Test
+    fun `databaseuttrekket og oppslaget av andre personer får fristen for hele uttrekket`() {
+        val service = InnsynService(
+            auditLogger, persondataService, tilgangsmaskinen, uttrekkService, andrePersonerOppslag, Duration.ofSeconds(30)
+        )
+        val databasefrist = slot<Tidsfrist>()
+        val oppslagsfrist = slot<Tidsfrist>()
+        every { uttrekkService.hent(any(), any(), capture(databasefrist)) } returns tomtUttrekk
+        every { andrePersonerOppslag.finn(any(), any(), capture(oppslagsfrist)) } returns emptyList()
+
+        service.hentUttrekk(InnsynForespørsel(DNR, REFERANSE))
+
+        databasefrist.captured.gjenstår shouldBeLessThan 30.seconds
+        databasefrist.captured.gjenstår shouldBeGreaterThan 29.seconds
+        oppslagsfrist.captured shouldBeSameInstanceAs databasefrist.captured
     }
 
     private fun medLoggfanger(blokk: () -> Unit): List<ILoggingEvent> {
@@ -217,6 +273,7 @@ class InnsynServiceTest {
     }
 
     companion object {
+        private val tomtUttrekk = InnsynUttrekkService.Databaseuttrekk(emptyList(), emptyList(), emptyList(), emptyList(), 0)
         private const val FNR = "15858540043"
         private const val DNR = "55858540037"
         private const val AKTØR_ID = "1000000000001"
