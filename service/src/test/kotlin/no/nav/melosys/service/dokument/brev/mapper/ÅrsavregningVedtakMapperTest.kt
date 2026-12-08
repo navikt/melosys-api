@@ -106,11 +106,10 @@ class ÅrsavregningVedtakMapperTest {
             fom = LocalDate.of(2023, 1, 1),
             tom = LocalDate.of(2023, 12, 31),
             avgiftssats = BigDecimal(1000),
-            avgiftPerMd = BigDecimal(500),
-            avgiftspliktigInntektPerMd = BigDecimal(2800),
             totalavgift = BigDecimal(6000),
             totalinntekt = BigDecimal(33600),
             inntektskilde = Inntektskildetype.INNTEKT_FRA_UTLANDET.beskrivelse,
+            harSammenslåtteInntektskilder = false,
             trygdedekning = Trygdedekninger.FULL_DEKNING.name,
             arbeidsgiveravgiftBetalt = SvarAlternativ.JA,
             skatteplikt = true,
@@ -120,11 +119,10 @@ class ÅrsavregningVedtakMapperTest {
             fom = LocalDate.of(2023, 1, 1),
             tom = LocalDate.of(2023, 12, 31),
             avgiftssats = BigDecimal(900),
-            avgiftPerMd = BigDecimal(450),
-            avgiftspliktigInntektPerMd = BigDecimal(2800),
             totalavgift = BigDecimal(5400),
             totalinntekt = BigDecimal(33600),
             inntektskilde = Inntektskildetype.INNTEKT_FRA_UTLANDET.beskrivelse,
+            harSammenslåtteInntektskilder = false,
             trygdedekning = Trygdedekninger.FULL_DEKNING.name,
             arbeidsgiveravgiftBetalt = SvarAlternativ.NEI,
             skatteplikt = false,
@@ -479,10 +477,9 @@ class ÅrsavregningVedtakMapperTest {
             it.trygdedekning shouldBe Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_HELSE_PENSJON.name
         }
 
-        val avgiftPerMdPerAvgiftsdel = result.endeligTrygdeavgift.associate { it.avgiftsdel to it.avgiftPerMd }
-        avgiftPerMdPerAvgiftsdel shouldBe mapOf(
-            Avgiftsdel.HELSE to helseAvgiftPerMd,
-            Avgiftsdel.PENSJON to pensjonAvgiftPerMd,
+        result.endeligTrygdeavgift.associate { it.avgiftsdel to it.totalavgift } shouldBe mapOf(
+            Avgiftsdel.HELSE to BigDecimal(3600),
+            Avgiftsdel.PENSJON to BigDecimal(2400),
         )
     }
 
@@ -704,7 +701,7 @@ class ÅrsavregningVedtakMapperTest {
     }
 
     @Test
-    fun `mapÅrsavregning markerer periode med sammenslåtte inntektskilder`() {
+    fun `mapÅrsavregning markerer sammenslåtte inntektskilder og summerer inntekten for dem`() {
         val (brevbestilling, behandlingsresultat) = lagFellesTestdata()
         val sammenslåtte = lagTjuefemProsentTrygdeavgiftsperiode().apply {
             leggTilGrunnlag(grunnlag(this, Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE))

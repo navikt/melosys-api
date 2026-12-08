@@ -145,14 +145,12 @@ class ÅrsavregningVedtakMapper(
                 fom = trygdeavgiftsperiode.fom,
                 tom = trygdeavgiftsperiode.tom,
                 avgiftssats = trygdeavgiftsperiode.trygdesats,
-                avgiftPerMd = trygdeavgiftsperiode.trygdeavgiftsbeløpMd.hentVerdi(),
-                avgiftspliktigInntektPerMd = grunnlagsInntektsperiode.kalkulertMndInntekt(),
                 totalavgift = TotalbeløpBeregner.totalbeløpForPeriode(
                     trygdeavgiftsperiode.fom,
                     trygdeavgiftsperiode.tom,
                     trygdeavgiftsperiode.trygdeavgiftsbeløpMd.hentVerdi()
                 ).setScale(0, RoundingMode.HALF_UP),
-                totalinntekt = trygdeavgiftsperiode.totalinntekt().setScale(0, RoundingMode.HALF_UP),
+                totalinntekt = totalinntekt(trygdeavgiftsperiode).setScale(0, RoundingMode.HALF_UP),
                 inntektskilde = grunnlagsInntektsperiode.type.beskrivelse,
                 harSammenslåtteInntektskilder = trygdeavgiftsperiode.harSammenslåtteInntektskilder,
                 trygdedekning = trygdeavgiftsperiode.hentGrunnlagAvgiftsperiode().hentTrygdedekning().name,
@@ -169,15 +167,13 @@ class ÅrsavregningVedtakMapper(
         }.sortedWith(compareBy({ it.fom }, { it.avgiftsdel }))
     }
 
-    /**
-     * Inntekten i perioden, summert over inntektskildene når flere er slått sammen (25 %-regelen).
-     */
-    private fun Trygdeavgiftsperiode.totalinntekt(): BigDecimal =
-        grunnlagListe.map { it.inntektsperiode }.distinctBy { it.id ?: it }
-            .ifEmpty { listOf(hentGrunnlagInntekstperiode()) }
+    /** Etter 25 %-regelen kan flere inntektskilder være slått sammen i én periode, og da summeres inntekten. */
+    private fun totalinntekt(trygdeavgiftsperiode: Trygdeavgiftsperiode): BigDecimal =
+        trygdeavgiftsperiode.alleInntektsperioder()
+            .distinctBy { it.id ?: it }
             .sumOf { inntektsperiode ->
-                val fom = maxOf(inntektsperiode.fom, periodeFra)
-                val tom = minOf(inntektsperiode.tom, periodeTil)
+                val fom = maxOf(inntektsperiode.fom, trygdeavgiftsperiode.periodeFra)
+                val tom = minOf(inntektsperiode.tom, trygdeavgiftsperiode.periodeTil)
                 if (fom > tom) BigDecimal.ZERO
                 else TotalbeløpBeregner.totalbeløpForPeriode(fom, tom, inntektsperiode.kalkulertMndInntekt())
             }
