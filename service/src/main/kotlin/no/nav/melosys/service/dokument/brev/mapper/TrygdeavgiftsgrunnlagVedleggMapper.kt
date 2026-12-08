@@ -56,7 +56,7 @@ class TrygdeavgiftsgrunnlagVedleggMapper(private val unleash: Unleash) {
         trygdeavgiftsperioder: Collection<Trygdeavgiftsperiode>,
     ): TrygdeavgiftssatserForÅr? {
         val iÅr = LocalDate.now().year
-        val raderPerÅr = raderPerÅr(trygdeavgiftsperioder)
+        val raderPerÅr = tilRaderPerÅr(trygdeavgiftsperioder)
         val valgtÅr = velgÅrForSatsene(raderPerÅr.keys, iÅr) ?: return null
         val rader = raderForSatstabellen(raderPerÅr, valgtÅr, iÅr).ifEmpty { return null }
 
@@ -67,7 +67,7 @@ class TrygdeavgiftsgrunnlagVedleggMapper(private val unleash: Unleash) {
      * Satser på 0 % tas ikke med, fordi det da ikke betales avgift til Nav. Et år med bare 0 % er likevel med, uten
      * rader, så det kan bli valgt år.
      */
-    private fun raderPerÅr(trygdeavgiftsperioder: Collection<Trygdeavgiftsperiode>): SortedMap<Int, List<Trygdeavgiftssats>> =
+    private fun tilRaderPerÅr(trygdeavgiftsperioder: Collection<Trygdeavgiftsperiode>): SortedMap<Int, List<Trygdeavgiftssats>> =
         trygdeavgiftsperioder
             .flatMap { trygdeavgiftsperiode ->
                 trygdeavgiftsperiode.beregningsdetaljer?.satserPerAvgiftsdel().orEmpty().map { trygdeavgiftsperiode to it }
@@ -109,7 +109,7 @@ class TrygdeavgiftsgrunnlagVedleggMapper(private val unleash: Unleash) {
         arbeidsgiversavgiftBetalesTilSkatt = satsForAvgiftsdel.arbeidsgiverBetalerAvgift,
         avgiftsdel = satsForAvgiftsdel.avgiftsdel,
         trygdedekning = satsForAvgiftsdel.avgiftsdel?.let { trygdeavgiftsperiode.trygdedekningPå(satsForAvgiftsdel.periode.fom) },
-        avgiftssats = satsForAvgiftsdel.sats.normalisert(),
+        avgiftssats = satsForAvgiftsdel.sats.utenAvsluttendeNuller(),
     )
 
     /** Etter 25 %-regelen kan én trygdeavgiftsperiode dekke flere medlemskapsperioder med ulik dekning. */
@@ -137,7 +137,7 @@ class TrygdeavgiftsgrunnlagVedleggMapper(private val unleash: Unleash) {
     )
 
     /** Lik sats skal gi én rad selv om skalaen er ulik (6.8 og 6.80), uten å gi eksponent (1E+1) i brevet. */
-    private fun BigDecimal.normalisert(): BigDecimal = stripTrailingZeros().let { if (it.scale() < 0) it.setScale(0) else it }
+    private fun BigDecimal.utenAvsluttendeNuller(): BigDecimal = stripTrailingZeros().let { if (it.scale() < 0) it.setScale(0) else it }
 
     /** Samme regel som trygdeavgift-steget i melosys-web (bruttoInntektKreves). */
     private fun bruttoinntektErRelevant(inntektsperiode: InntektsperiodeModel, erSkattepliktigIHelePerioden: Boolean): Boolean =
