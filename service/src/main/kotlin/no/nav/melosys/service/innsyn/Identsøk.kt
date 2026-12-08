@@ -27,11 +27,15 @@ internal object Identsøk {
         fun treffer(verdi: String) = mønstre.any { it.containsMatchIn(verdi) }
 
         val tekst = dokument.trim()
-        val plassering = when {
-            tekst.startsWith("{") || tekst.startsWith("[") -> lesJson(tekst)?.let { Identplassering("JSON", jsonStier(it, "$", ::treffer)) }
+        val struktur = when {
+            tekst.startsWith("{") || tekst.startsWith("[") ->
+                lesJson(tekst)?.let { Identplassering("JSON", jsonStier(it, "$", ::treffer).distinct()) }
             tekst.startsWith("<") -> lesXml(tekst)?.let { Identplassering("XML", xmlStier(it, "", ::treffer)) }
             else -> null
-        } ?: Identplassering("TEKST", mønstre.flatMap { it.findAll(dokument).map { treff -> "tegn ${treff.range.first}" } }.distinct())
+        }
+        // Stiene dekker ikke alt, for eksempel et elementnavn eller en kommentar i XML, så et treff i teksten beholdes.
+        val plassering = struktur?.takeIf { it.stier.isNotEmpty() }
+            ?: Identplassering("TEKST", mønstre.flatMap { it.findAll(dokument).map { treff -> "tegn ${treff.range.first}" } }.distinct())
 
         return plassering.takeIf { it.stier.isNotEmpty() }
     }
@@ -44,7 +48,9 @@ internal object Identsøk {
         }
 
     private fun jsonStier(node: JsonNode, sti: String, treffer: (String) -> Boolean): List<String> = when {
-        node.isObject -> node.properties().flatMap { (navn, verdi) -> jsonStier(verdi, "$sti.$navn", treffer) }
+        node.isObject -> node.properties().flatMap { (navn, verdi) ->
+            listOfNotNull("$sti.$navn".takeIf { treffer(navn) }) + jsonStier(verdi, "$sti.$navn", treffer)
+        }
         node.isArray -> node.values().flatMapIndexed { i, verdi -> jsonStier(verdi, "$sti[$i]", treffer) }
         node.isValueNode && treffer(node.asString()) -> listOf(sti)
         else -> emptyList()

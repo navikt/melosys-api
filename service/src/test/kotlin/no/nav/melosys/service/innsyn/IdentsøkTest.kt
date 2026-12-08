@@ -42,6 +42,16 @@ class IdentsøkTest {
     }
 
     @Test
+    fun `identen som navn på et felt i JSON gir stien til feltet`() {
+        Identsøk.finn("""{"x": {"$FNR": 1}}""", listOf(FNR)) shouldBe Identplassering("JSON", listOf("$.x.$FNR"))
+    }
+
+    @Test
+    fun `XML der identen bare står i et elementnavn gir tegnposisjonen`() {
+        Identsøk.finn("<a><f$FNR/></a>", listOf(FNR)) shouldBe Identplassering("TEKST", listOf("tegn 5"))
+    }
+
+    @Test
     fun `tekst som verken er JSON eller XML gir tegnposisjonen`() {
         Identsøk.finn("fnr: $FNR", listOf(FNR, ANNEN)) shouldBe Identplassering("TEKST", listOf("tegn 5"))
     }

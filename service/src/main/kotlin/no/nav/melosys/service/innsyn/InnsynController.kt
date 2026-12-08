@@ -1,12 +1,19 @@
 package no.nav.melosys.service.innsyn
 
 import io.swagger.v3.oas.annotations.Operation
+import mu.KotlinLogging
+import no.nav.melosys.config.observability.Traceparent
 import no.nav.security.token.support.core.api.Protected
+import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+
+private val log = KotlinLogging.logger { }
 
 @Protected
 @RestController
@@ -31,4 +38,21 @@ class InnsynController(private val innsynService: InnsynService) {
     @PostMapping("/person")
     fun hentInnsynForPerson(@RequestBody forespørsel: InnsynForespørsel): ResponseEntity<InnsynUttrekk> =
         ResponseEntity.ok(innsynService.hentUttrekk(forespørsel))
+
+    /**
+     * Meldingen fra Jackson gjentar tegnene den ikke kunne lese, og det kan være fødselsnummeret uten skilletegn foran,
+     * som maskeringen i loggen ikke kjenner igjen. Derfor logges bare typen, og svaret er fast.
+     */
+    @ExceptionHandler(HttpMessageNotReadableException::class)
+    fun håndterUlesbarForespørsel(e: HttpMessageNotReadableException): ResponseEntity<Map<String, Any?>> {
+        log.info { "Innsynsforespørselen kunne ikke leses: ${e.javaClass.simpleName}" }
+        return ResponseEntity.badRequest().body(
+            mapOf(
+                "status" to HttpStatus.BAD_REQUEST.value(),
+                "error" to HttpStatus.BAD_REQUEST.reasonPhrase,
+                "message" to "Forespørselen kunne ikke leses. Body må være JSON med feltene ident og referanse som tekst.",
+                "traceId" to Traceparent.traceId(),
+            )
+        )
+    }
 }

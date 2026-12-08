@@ -42,7 +42,7 @@ class InnsynService(
         val ident = validerIdent(forespørsel.ident)
         val referanse = validerReferanse(forespørsel.referanse)
         auditlogg(ident, referanse)
-        log.info { "Innsynsuttrekk startet for $referanse" }
+        log.info { "Innsynsuttrekk startet" }
 
         val (identer, pdlTid) = measureTimedValue { hentIdenter(ident) }
         val (_, tilgangTid) = measureTimedValue { sjekkTilgang(identer) }
@@ -53,7 +53,7 @@ class InnsynService(
         }
 
         log.info {
-            "Innsynsuttrekk ferdig for $referanse: ${uttrekk.saker.size} saker, ${uttrekk.saker.sumOf { it.behandlinger.size }} " +
+            "Innsynsuttrekk ferdig: ${uttrekk.saker.size} saker, ${uttrekk.saker.sumOf { it.behandlinger.size }} " +
                 "behandlinger, ${uttrekk.fullmektigRoller.size} roller i andre saker, ${uttrekk.treffIAndresSøknader.size} treff i " +
                 "andres søknader, ${andrePersoner.size} andre personer, ${uttrekk.tegn} tegn. Tid i ms: PDL " +
                 "${pdlTid.inWholeMilliseconds}, Tilgangsmaskinen ${tilgangTid.inWholeMilliseconds}, database " +
@@ -92,18 +92,21 @@ class InnsynService(
         return trimmet
     }
 
-    /** D37: referansen står i CEF-linja i auditloggen, som ikke escapes. Feilmeldingene gjentar den ikke. */
+    /**
+     * Referansen står i CEF-linja i auditloggen, som ikke escapes. Feilmeldingene og applikasjonsloggen gjentar den
+     * ikke. Elleve sifre med skilletegn mellom avvises også, fordi de kan være et fødselsnummer skrevet på en annen måte.
+     */
     private fun validerReferanse(referanse: String?): String {
         val trimmet = referanse?.trim().orEmpty()
         if (trimmet.isEmpty()) {
             throw FunksjonellException("referanse er påkrevd: Jira-nøkkelen eller saksnummeret fra NKS for innsynskravet")
         }
-        if (ELLEVE_SIFRE.containsMatchIn(trimmet)) {
+        if (ELLEVE_SIFRE_MED_SKILLETEGN.containsMatchIn(trimmet)) {
             throw FunksjonellException("referanse kan ikke inneholde et fødselsnummer")
         }
         if (!GYLDIG_REFERANSE.matches(trimmet)) {
             throw FunksjonellException(
-                "referanse må være en Jira-nøkkel eller et saksnummer fra NKS: 2 til 64 tegn, bare bokstaver, tall, " +
+                "referanse må være en Jira-nøkkel eller et saksnummer fra NKS: 2 til 64 tegn, bare bokstaver, sifrene 0-9, " +
                     "mellomrom og . _ / # : -"
             )
         }
@@ -157,6 +160,7 @@ class InnsynService(
         const val MAKS_TEGN = 50_000_000L
         private const val IDTYP_MASKIN = "app"
         private val ELLEVE_SIFRE = Regex("""\d{11}""")
-        private val GYLDIG_REFERANSE = Regex("""[\p{L}\p{N}][\p{L}\p{N} ._/#:-]{1,63}""")
+        private val ELLEVE_SIFRE_MED_SKILLETEGN = Regex("""[0-9](?:[ ._/#:-]*[0-9]){10}""")
+        private val GYLDIG_REFERANSE = Regex("""[\p{L}0-9][\p{L}0-9 ._/#:-]{1,63}""")
     }
 }

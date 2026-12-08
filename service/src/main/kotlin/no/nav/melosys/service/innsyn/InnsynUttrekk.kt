@@ -5,17 +5,24 @@ import java.time.LocalDateTime
 /** En rad i svaret: kolonnenavnene i camelCase, og `registrertAv`, `registrert`, `endretAv`, `endret` der tabellen har dem. */
 typealias Uttrekksrad = Map<String, Any?>
 
+// toString i klassene under viser ingen identer, fordi Spring logger forespørsel og svar på DEBUG.
 data class InnsynForespørsel(
     val ident: String?,
     val referanse: String?,
-)
+) {
+    override fun toString() = "InnsynForespørsel(ident=***, referanse=***)"
+}
 
 data class InnsynUttrekk(
     val omUttrekket: OmUttrekket,
     val saker: List<InnsynSak>,
     val fullmektigRoller: List<RolleIAnnenSak>,
     val treffIAndresSøknader: List<SøknadTreff>,
-)
+) {
+    override fun toString() =
+        "InnsynUttrekk(omUttrekket=$omUttrekket, saker=${saker.size}, fullmektigRoller=${fullmektigRoller.size}, " +
+            "treffIAndresSøknader=${treffIAndresSøknader.size})"
+}
 
 data class OmUttrekket(
     val tidspunkt: LocalDateTime,
@@ -25,7 +32,11 @@ data class OmUttrekket(
     val aktørIder: List<String>,
     val begrensninger: List<String>,
     val andrePersoner: List<AnnenPerson>,
-)
+) {
+    override fun toString() =
+        "OmUttrekket(tidspunkt=$tidspunkt, referanse=$referanse, identer=${identer.size}, aktørIder=${aktørIder.size}, " +
+            "begrensninger=${begrensninger.size}, andrePersoner=$andrePersoner)"
+}
 
 /** En annen person i uttrekket, for eksempel familie i søknaden eller en fullmektig (D36). */
 data class AnnenPerson(
@@ -34,7 +45,9 @@ data class AnnenPerson(
     /** `null` når PDL ikke kunne svare. */
     val adressebeskyttet: Boolean?,
     val gradering: String,
-)
+) {
+    override fun toString() = "AnnenPerson(ident=***, funnetI=$funnetI, adressebeskyttet=$adressebeskyttet, gradering=$gradering)"
+}
 
 /** En sak der personen er bruker. */
 data class InnsynSak(

@@ -1,7 +1,11 @@
 package no.nav.melosys.service.innsyn
 
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
@@ -28,6 +32,7 @@ import no.nav.melosys.sikkerhet.logging.AuditEventType
 import no.nav.melosys.sikkerhet.logging.AuditLogger
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.slf4j.LoggerFactory
 
 class InnsynServiceTest {
 
@@ -102,6 +107,29 @@ class InnsynServiceTest {
     }
 
     @Test
+    fun `referanse med et fødselsnummer delt opp eller skrevet med andre sifre avvises`() {
+        val fullbredde = FNR.map { '\uFF10' + (it - '0') }.joinToString("")
+        val arabiskIndisk = FNR.map { '\u0660' + (it - '0') }.joinToString("")
+        listOf(
+            "NKS 158585 40043", "NKS 158585-40043", "NKS 158585.40043", "NKS 15.85.85.40043", "NKS 15 85 85 - 40043",
+            "NKS $fullbredde", "NKS $arabiskIndisk", "MELOSYS-1\u2028x",
+        ).forEach { referanse ->
+            val feil = shouldThrow<FunksjonellException> { service.hentUttrekk(InnsynForespørsel(DNR, referanse)) }
+            feil.message!! shouldNotContain referanse
+        }
+
+        verify(exactly = 0) { auditLogger.log(any()) }
+    }
+
+    @Test
+    fun `referansen står bare i auditloggen, ikke i applikasjonsloggen`() {
+        val logglinjer = medLoggfanger { service.hentUttrekk(InnsynForespørsel(DNR, REFERANSE)) }
+
+        logglinjer.shouldNotBeEmpty()
+        logglinjer.forEach { it.formattedMessage shouldNotContain REFERANSE }
+    }
+
+    @Test
     fun `Jira-nøkkel og saksnummer fra NKS godtas`() {
         listOf("MELOSYS-8462", "NKS 00123456", "Sak 2026/123").forEach { referanse ->
             service.hentUttrekk(InnsynForespørsel(DNR, referanse)).omUttrekket.referanse shouldBe referanse
@@ -168,6 +196,18 @@ class InnsynServiceTest {
         val uttrekk = service.hentUttrekk(InnsynForespørsel(DNR, REFERANSE))
 
         uttrekk.omUttrekket.begrensninger shouldContain Begrensninger.ikkeSjekketForAdressebeskyttelse(1)
+    }
+
+    private fun medLoggfanger(blokk: () -> Unit): List<ILoggingEvent> {
+        val rot = LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) as Logger
+        val fanger = ListAppender<ILoggingEvent>().apply { start() }
+        rot.addAppender(fanger)
+        try {
+            blokk()
+        } finally {
+            rot.detachAppender(fanger)
+        }
+        return fanger.list
     }
 
     private fun auditEvent(): AuditEvent {
