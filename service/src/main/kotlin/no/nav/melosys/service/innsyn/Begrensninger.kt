@@ -35,14 +35,16 @@ internal object Begrensninger {
             "etterlater spor. Et slettet vedtaksresultat får aldri en rad i historikken, bare en rad i " +
             "feiledeHistorikkrader som sier at behandlingen eller vedtaksresultatet ble slettet, og når. " +
             "En slettet rad viser når den ble slettet (slettet), men ikke hvem som slettet den (slettetAv er ukjent): " +
-            "funksjonellAv og endretAv er den som endret raden sist.",
+            "funksjonellAv og endretAv er den som endret raden sist. Fullmakter lagrer ikke hvem som endret dem, så en " +
+            "slettet fullmakt viser bare når den ble slettet.",
         "Inntekt og skatteforhold som ikke lenger brukes: Når trygdeavgiften blir beregnet på nytt, fjernet eller flyttet " +
             "til nye perioder, kan inntekt og skatteforhold til Norge som var registrert før, fortsatt være lagret. De kan " +
             "ikke knyttes til personen og er ikke med i uttrekket. Uttrekket har bare inntekt og skatteforhold som de " +
             "lagrede trygdeavgiftsperiodene er beregnet av.",
         "Endringer som mangler i historikken: Når historikken ikke fikk lagret en endring av en behandling, et " +
             "vedtaksresultat eller en aktør, står bare hva slags endring det var og når (feiledeHistorikkrader), ikke hva " +
-            "som ble endret. For en behandling skiller ikke Melosys mellom endringer av behandlingen og av vedtaksresultatet.",
+            "som ble endret. I feiledeHistorikkrader skilles det ikke mellom endringer av behandlingen og av " +
+            "vedtaksresultatet.",
         "Hvem som har sett på saken: Står i auditloggen, ikke i Melosys-databasen. Det er logginnsyn.",
         "Henne i andres saker: Søknader i andres saker er søkt slik de kom inn (treffIAndresSøknader), med saksnummer og " +
             "hvor i søknaden identen står. Søknadsdata registrert i Melosys i andres saker er ikke søkt, bare søknadene " +
@@ -50,8 +52,8 @@ internal object Begrensninger {
             "fra PDL, er heller ikke søkt.",
         "Tilbakelagte oppgaver: Bare for den nåværende oppgaven på hver behandling; tabellen har ingen kobling til eldre " +
             "oppgaver.",
-        "Tekniske data: Saksflytens data, steg og feilmeldinger, feilkøer, låser, versjonsnumre, kodeverk og tekstblokker " +
-            "er ikke med. Noe av dette kan inneholde personopplysninger.",
+        "Tekniske data: Saksflytens data, steg og feilmeldinger, låser, versjonsnumre, kodeverk og tekstblokker er ikke " +
+            "med. Noe av dette kan inneholde personopplysninger. Saksflytens type, status og tidspunkter er med (prosessinstanser).",
         "melosys-eessi: Lagrer ikke hvem som gjorde noe. Koblingen mellom RINA-sak og fødselsnummer har ikke tidspunkt, og " +
             "sendte SED-er har ikke tidspunkt.",
         "Andre Melosys-tjenester: melosys-skjema-api (digitale søknadsskjemaer, også utkast som aldri ble sendt) og " +

@@ -47,4 +47,30 @@ class BegrensningerTest {
         treff.single() shouldContain "Utkast til brev, tilbakelagte oppgaver og anmodningsperioder"
         treff.single() shouldContain "Utenom statushistorikken og versjonene lagres ikke før-verdiene"
     }
+
+    @Test
+    fun `sier at en slettet fullmakt ikke viser hvem`() {
+        val treff = Begrensninger.faste.filter { it.startsWith("Slettinger:") }
+
+        treff shouldHaveSize 1
+        treff.single() shouldContain "Fullmakter lagrer ikke hvem som endret dem, så en slettet fullmakt viser bare når"
+    }
+
+    @Test
+    fun `sier at det bare er i feiledeHistorikkrader at behandling og vedtaksresultat ikke skilles`() {
+        val treff = Begrensninger.faste.filter { it.startsWith("Endringer som mangler i historikken:") }
+
+        treff shouldHaveSize 1
+        treff.single() shouldContain "I feiledeHistorikkrader skilles det ikke mellom endringer av behandlingen og av vedtaksresultatet"
+        treff.single() shouldNotContain "skiller ikke Melosys"
+    }
+
+    @Test
+    fun `sier at saksflytens type, status og tidspunkter er med, og nevner ingen feilkø`() {
+        val treff = Begrensninger.faste.filter { it.startsWith("Tekniske data:") }
+
+        treff shouldHaveSize 1
+        treff.single() shouldContain "Saksflytens type, status og tidspunkter er med (prosessinstanser)"
+        treff.single() shouldNotContain "feilkø"
+    }
 }
