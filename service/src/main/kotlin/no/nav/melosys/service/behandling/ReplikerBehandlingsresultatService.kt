@@ -517,6 +517,7 @@ private fun replikerAnmodningsperioder(
         // og replikaen har ingen sendt anmodning ennå. Uten nullingen ville revurderingen blitt telt som en
         // ekstra sak i rammeavtale-uttrekket, siden replikaen får sin egen behandling_id og sitt eget vedtak.
         anmodningsperiodeReplika.erFjernarbeidTWFA = null
+        // skalBeregneTrygdeavgift beholdes, slik at ny vurdering får samme valg om trygdeavgift som originalen.
         behandlingsresultatReplika.anmodningsperioder.add(anmodningsperiodeReplika)
     }
 }

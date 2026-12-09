@@ -11,6 +11,7 @@ public class AnmodningUnntakDto {
     private String begrunnelseFritekst;
     private Collection<VedleggDto> vedlegg = new ArrayList<>();
     private Boolean erFjernarbeidTWFA;
+    private Boolean skalBeregneTrygdeavgift;
 
     public String getBegrunnelseFritekst() {
         return begrunnelseFritekst;
@@ -49,5 +50,13 @@ public class AnmodningUnntakDto {
 
     public void setErFjernarbeidTWFA(Boolean erFjernarbeidTWFA) {
         this.erFjernarbeidTWFA = erFjernarbeidTWFA;
+    }
+
+    public Boolean getSkalBeregneTrygdeavgift() {
+        return skalBeregneTrygdeavgift;
+    }
+
+    public void setSkalBeregneTrygdeavgift(Boolean skalBeregneTrygdeavgift) {
+        this.skalBeregneTrygdeavgift = skalBeregneTrygdeavgift;
     }
 }

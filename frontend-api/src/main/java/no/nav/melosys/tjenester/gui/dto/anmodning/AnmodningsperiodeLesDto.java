@@ -11,6 +11,7 @@ import no.nav.melosys.tjenester.gui.dto.periode.PeriodeDto;
 
 public final class AnmodningsperiodeLesDto extends AnmodningsperiodeSkrivDto {
     public final boolean sendtUtland;
+    public final Boolean skalBeregneTrygdeavgift;
 
     private AnmodningsperiodeLesDto(String id,
                                     PeriodeDto periodeDto,
@@ -21,10 +22,12 @@ public final class AnmodningsperiodeLesDto extends AnmodningsperiodeSkrivDto {
                                     Land_iso2 unntakFraLovvalgsland,
                                     Trygdedekninger trygdedekning,
                                     String medlemskapsperiodeID,
-                                    boolean sendtUtland) {
+                                    boolean sendtUtland,
+                                    Boolean skalBeregneTrygdeavgift) {
         super(id, periodeDto, bestemmelse, tilleggsbestemmelse, lovvalgsland, unntakFraBestemmelse,
             unntakFraLovvalgsland, trygdedekning, medlemskapsperiodeID);
         this.sendtUtland = sendtUtland;
+        this.skalBeregneTrygdeavgift = skalBeregneTrygdeavgift;
     }
 
     @JsonCreator
@@ -32,6 +35,9 @@ public final class AnmodningsperiodeLesDto extends AnmodningsperiodeSkrivDto {
     public AnmodningsperiodeLesDto(Map<String, String> json) {
         super(json);
         this.sendtUtland = json.containsKey("sendtUtland") && Boolean.valueOf(json.get("sendtUtland"));
+        this.skalBeregneTrygdeavgift = json.get("skalBeregneTrygdeavgift") != null
+            ? Boolean.valueOf(json.get("skalBeregneTrygdeavgift"))
+            : null;
     }
 
     public static AnmodningsperiodeLesDto av(Anmodningsperiode anmodningsperiode) {
@@ -44,6 +50,7 @@ public final class AnmodningsperiodeLesDto extends AnmodningsperiodeSkrivDto {
             anmodningsperiode.getUnntakFraLovvalgsland(),
             anmodningsperiode.getDekning(),
             anmodningsperiode.getMedlPeriodeID() != null ? anmodningsperiode.getMedlPeriodeID().toString() : null,
-            anmodningsperiode.erSendtUtland());
+            anmodningsperiode.erSendtUtland(),
+            anmodningsperiode.getSkalBeregneTrygdeavgift());
     }
 }

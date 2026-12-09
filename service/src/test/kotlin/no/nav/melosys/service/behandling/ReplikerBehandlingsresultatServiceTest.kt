@@ -175,6 +175,7 @@ class ReplikerBehandlingsresultatServiceTest {
             erSendtUtland() shouldBe false
             anmodningsperiodeSvar shouldBe null
             erFjernarbeidTWFA shouldBe null
+            skalBeregneTrygdeavgift shouldBe true
             fom shouldBe anmodningsperiodeOriginal.fom
             tom shouldBe anmodningsperiodeOriginal.tom
             lovvalgsland shouldBe anmodningsperiodeOriginal.lovvalgsland
@@ -372,6 +373,7 @@ class ReplikerBehandlingsresultatServiceTest {
             erSendtUtland() shouldBe false
             anmodningsperiodeSvar shouldBe null
             erFjernarbeidTWFA shouldBe null
+            skalBeregneTrygdeavgift shouldBe true
             fom shouldBe anmodningsperiodeOriginal.fom
             tom shouldBe anmodningsperiodeOriginal.tom
             lovvalgsland shouldBe anmodningsperiodeOriginal.lovvalgsland
@@ -773,6 +775,7 @@ class ReplikerBehandlingsresultatServiceTest {
         tilleggsbestemmelse = Lovvalgbestemmelser_883_2004.FO_883_2004_ART11_1
         sendtUtland = true
         erFjernarbeidTWFA = true
+        skalBeregneTrygdeavgift = true
         anmodningsperiodeSvar { }
         dekning = Trygdedekninger.FULL_DEKNING_EOSFO
     }
