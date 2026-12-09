@@ -13,6 +13,7 @@ public class InnvilgelseTrygdeavtale {
     private final Soknad soknad;
     private final Familie familie;
     private final boolean virksomhetArbeidsgiverSkalHaKopi;
+    private final boolean forskuddsfakturering;
 
     public Innvilgelse getInnvilgelse() {
         return innvilgelse;
@@ -38,6 +39,10 @@ public class InnvilgelseTrygdeavtale {
         return virksomhetArbeidsgiverSkalHaKopi;
     }
 
+    public boolean isForskuddsfakturering() {
+        return forskuddsfakturering;
+    }
+
     public InnvilgelseTrygdeavtale(Builder builder) {
         this.innvilgelse = builder.innvilgelse;
         this.artikkel = builder.artikkel;
@@ -45,6 +50,7 @@ public class InnvilgelseTrygdeavtale {
         this.soknad = builder.soknad;
         this.familie = builder.familie;
         this.virksomhetArbeidsgiverSkalHaKopi = builder.virksomhetArbeidsgiverSkalHaKopi;
+        this.forskuddsfakturering = builder.forskuddsfakturering;
     }
 
     public static class Builder {
@@ -54,6 +60,7 @@ public class InnvilgelseTrygdeavtale {
         private Soknad soknad;
         private Familie familie;
         private boolean virksomhetArbeidsgiverSkalHaKopi;
+        private boolean forskuddsfakturering;
 
         public Builder innvilgelse(Innvilgelse innvilgelse) {
             this.innvilgelse = innvilgelse;
@@ -82,6 +89,11 @@ public class InnvilgelseTrygdeavtale {
 
         public Builder virksomhetArbeidsgiverSkalHaKopi(boolean virksomhetArbeidsgiverSkalHaKopi) {
             this.virksomhetArbeidsgiverSkalHaKopi = virksomhetArbeidsgiverSkalHaKopi;
+            return this;
+        }
+
+        public Builder forskuddsfakturering(boolean forskuddsfakturering) {
+            this.forskuddsfakturering = forskuddsfakturering;
             return this;
         }
 

@@ -1,5 +1,6 @@
 package no.nav.melosys.service.dokument.brev.mapper;
 
+import io.getunleash.Unleash;
 import jakarta.transaction.Transactional;
 import no.nav.melosys.domain.Behandling;
 import no.nav.melosys.domain.Lovvalgsperiode;
@@ -16,6 +17,7 @@ import no.nav.melosys.domain.mottatteopplysninger.data.MedfolgendeFamilie;
 import no.nav.melosys.domain.person.Persondata;
 import no.nav.melosys.domain.person.familie.IkkeOmfattetFamilie;
 import no.nav.melosys.exception.FunksjonellException;
+import no.nav.melosys.featuretoggle.ToggleName;
 import no.nav.melosys.integrasjon.dokgen.dto.InnvilgelseOgAttestTrygdeavtale;
 import no.nav.melosys.integrasjon.dokgen.dto.felles.Innvilgelse;
 import no.nav.melosys.integrasjon.dokgen.dto.felles.Person;
@@ -46,15 +48,18 @@ public class TrygdeavtaleMapper {
     private final AvklarteVirksomheterService avklarteVirksomheterService;
     private final LovvalgsperiodeService lovvalgsperiodeService;
     private final UtledMottaksdato utledMottaksdato;
+    private final Unleash unleash;
 
     public TrygdeavtaleMapper(AvklarteMedfolgendeFamilieService avklarteMedfølgendeFamilieService,
                               AvklarteVirksomheterService avklarteVirksomheterService,
                               LovvalgsperiodeService lovvalgsperiodeService,
-                              UtledMottaksdato utledMottaksdato) {
+                              UtledMottaksdato utledMottaksdato,
+                              Unleash unleash) {
         this.avklarteMedfølgendeFamilieService = avklarteMedfølgendeFamilieService;
         this.avklarteVirksomheterService = avklarteVirksomheterService;
         this.lovvalgsperiodeService = lovvalgsperiodeService;
         this.utledMottaksdato = utledMottaksdato;
+        this.unleash = unleash;
     }
 
     @Transactional
@@ -81,6 +86,7 @@ public class TrygdeavtaleMapper {
             .soknad(lagSøknad(behandling, lovvalgsperiode, soknadsland))
             .familie(lagFamile(behandling.getId()))
             .virksomhetArbeidsgiverSkalHaKopi(brevbestilling.isVirksomhetArbeidsgiverSkalHaKopi())
+            .forskuddsfakturering(unleash.isEnabled(ToggleName.MELOSYS_AVTALELAND_FORSKUDDSFAKTURERING))
             .build();
     }
 

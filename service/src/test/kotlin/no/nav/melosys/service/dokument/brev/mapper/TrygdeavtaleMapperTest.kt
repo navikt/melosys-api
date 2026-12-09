@@ -1,6 +1,7 @@
 package no.nav.melosys.service.dokument.brev.mapper
 
 import tools.jackson.databind.ObjectMapper
+import io.getunleash.FakeUnleash
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.should
 import io.kotest.matchers.shouldBe
@@ -26,6 +27,7 @@ import no.nav.melosys.domain.person.familie.AvklarteMedfolgendeFamilie
 import no.nav.melosys.domain.person.familie.IkkeOmfattetFamilie
 import no.nav.melosys.domain.person.familie.OmfattetFamilie
 import no.nav.melosys.exception.FunksjonellException
+import no.nav.melosys.featuretoggle.ToggleName
 import no.nav.melosys.service.LovvalgsperiodeService
 import no.nav.melosys.service.avklartefakta.AvklarteMedfolgendeFamilieService
 import no.nav.melosys.service.avklartefakta.AvklarteVirksomheterService
@@ -57,16 +59,20 @@ class TrygdeavtaleMapperTest {
     @MockK
     private lateinit var utledMottaksdato: UtledMottaksdato
 
+    private val unleash = FakeUnleash()
+
     private lateinit var trygdeavtaleMapper: TrygdeavtaleMapper
 
     @BeforeEach
     fun setup() {
         MockKAnnotations.init(this)
+        unleash.resetAll()
         trygdeavtaleMapper = TrygdeavtaleMapper(
             mockAvklarteMedfolgendeFamilieService,
             mockAvklarteVirksomheterService,
             mockLovvalgsperiodeService,
-            utledMottaksdato
+            utledMottaksdato,
+            unleash
         )
     }
 
@@ -107,6 +113,28 @@ class TrygdeavtaleMapperTest {
         val result = trygdeavtaleMapper.map(brevbestilling, Land_iso2.GB)
 
         result shouldNotBe null
+    }
+
+    @Test
+    fun `map setter forskuddsfakturering til false når toggle er av`() {
+        mockHappyCase()
+        unleash.disable(ToggleName.MELOSYS_AVTALELAND_FORSKUDDSFAKTURERING)
+        val brevbestilling = lagStorbritanniaBrevbestilling(medPeriode(DokgenTestData.lagTrygdeavtaleBehandling()))
+
+        val result = trygdeavtaleMapper.map(brevbestilling, Land_iso2.GB)
+
+        result.innvilgelse.isForskuddsfakturering shouldBe false
+    }
+
+    @Test
+    fun `map setter forskuddsfakturering til true når toggle er på`() {
+        mockHappyCase()
+        unleash.enable(ToggleName.MELOSYS_AVTALELAND_FORSKUDDSFAKTURERING)
+        val brevbestilling = lagStorbritanniaBrevbestilling(medPeriode(DokgenTestData.lagTrygdeavtaleBehandling()))
+
+        val result = trygdeavtaleMapper.map(brevbestilling, Land_iso2.GB)
+
+        result.innvilgelse.isForskuddsfakturering shouldBe true
     }
 
     @ParameterizedTest(name = "{6}")
@@ -501,6 +529,7 @@ class TrygdeavtaleMapperTest {
                   "foedselsdato" : "%s"
                 } ]
               },
+              "forskuddsfakturering" : false,
               "innvilgelse" : {
                 "innledningFritekst" : "innledningFritekst",
                 "begrunnelseFritekst" : "begrunnelse",
