@@ -21,7 +21,7 @@ class BegrensningerTest {
         val treff = Begrensninger.faste.filter { it.startsWith("Roller i andres saker:") }
 
         treff shouldHaveSize 1
-        treff.single() shouldContain "versjonene bare med fra tiden hun hadde rollen, og bare fra 21.12.2023"
+        treff.single() shouldContain "versjonene bare med fra tiden hun hadde rollen, og bare fra 4.1.2024"
         treff.single() shouldContain "bare med når rollen var registrert på aktør-id-en hennes"
         treff.single() shouldContain "en fullmektig som er registrert med fødselsnummer, har ingen statushistorikk i uttrekket"
         treff.single() shouldContain "feiledeHistorikkrader alltid tom"

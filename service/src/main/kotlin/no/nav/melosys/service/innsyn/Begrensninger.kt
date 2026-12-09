@@ -7,19 +7,26 @@ internal object Begrensninger {
             "raden og hvem som endret den sist (registrertAv, registrert, endretAv, endret). Før-verdiene lagres ikke. Av det " +
             "som gjelder personen, har bare aktører og fullmakter versjonshistorikk (aktørVersjoner og fullmaktVersjoner), og " +
             "bare sak, behandling, resultat og aktør har en rad per endring i statushistorikken (historikk).",
-        "Overskrevet «endret av» og «registrert av»: En migrering i 2019 satte endretAv = MELOSYS på alle saker og " +
-            "behandlinger, og registrertAv = MELOSYS på saker og behandlinger av typene REGISTRERING_UNNTAK_NORSK_TRYGD, " +
-            "VURDER_TRYGDETID og ØVRIGE_SED. Hvem det var før, finnes ikke.",
-        "Versjonshistorikken er ny: Versjonene av aktører og fullmakter finnes fra 21.12.2023. Endringer og slettinger før " +
-            "det etterlater ingen versjoner.",
+        "Overskrevet «endret av» og «registrert av»: En migrering i desember 2019 satte endretAv = MELOSYS på alle saker " +
+            "og behandlinger som fantes da. Den satte også registrertAv = MELOSYS på behandlinger som da gjaldt forespørsel " +
+            "om trygdetid eller øvrige SED-er (i dag behandlingstema TRYGDETID og FORESPØRSEL_TRYGDEMYNDIGHET), og på sakene " +
+            "deres. Statushistorikken (historikk) kan vise hvem det var før, for endringer etter april 2019. Senere " +
+            "migreringer satte også MELOSYS på vedtaksmetadata (2019), på inngangsvilkåret i EU/EØS-saker (2020) og som " +
+            "endretAv på noen vedtaksresultater (2022).",
+        "Versjonshistorikken er ny: Versjonene av aktører og fullmakter finnes fra 4.1.2024. Endringer og slettinger før " +
+            "det etterlater ingen versjoner, og aktører og fullmakter som ikke er endret siden, har ingen versjoner.",
         "Roller i andres saker: En aktør i en annen sak kan ha blitt endret fra én person eller virksomhet til en annen. " +
             "For en rolle hun har eller har hatt der, er versjonene bare med fra tiden hun hadde rollen, og bare fra " +
-            "21.12.2023, da versjonshistorikken startet. Når rollen gikk over til en annen, står bare at det skjedde og når, " +
+            "4.1.2024, da versjonshistorikken startet. Når rollen gikk over til en annen, står bare at det skjedde og når, " +
             "ikke hvem den gikk til. Statushistorikken (aktørHistorikk) for slike roller er bare med når rollen var registrert " +
             "på aktør-id-en hennes, så en fullmektig som er registrert med fødselsnummer, har ingen statushistorikk i " +
             "uttrekket. For slike roller er feiledeHistorikkrader alltid tom, fordi en feilet historikkrad ikke kan knyttes til " +
             "henne.",
-        "MELOSYS som navn: Betyr at systemet gjorde endringen, uten innlogget saksbehandler.",
+        "Navn i registrertAv og endretAv: MELOSYS betyr at systemet gjorde endringen uten at en saksbehandler var " +
+            "knyttet til den, for eksempel ved mottak av en SED, eller at en migrering skrev over navnet. En NAV-ident " +
+            "betyr ikke alltid at saksbehandleren gjorde endringen selv: steg i saksflyten som en saksbehandler startet, " +
+            "får identen hennes. Et applikasjonsnavn betyr at en annen tjeneste gjorde endringen. MELOSYS-8174-PATCH og " +
+            "MELOSYS-8351-PATCH betyr at en datafiks laget raden.",
         "Slettinger: De er harde. En slettet periode, avklart faktum, mottatt opplysning eller vedtaksmetadata finnes ikke " +
             "etterpå. Bare aktører og fullmakter (versjonene) og sak, behandling og aktør (rader med dmlFlagg D i historikken) " +
             "etterlater spor. Et slettet vedtaksresultat får aldri en rad i historikken, bare en rad i " +
