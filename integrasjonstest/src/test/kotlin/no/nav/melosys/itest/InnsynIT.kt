@@ -426,8 +426,8 @@ class InnsynIT(
         om["begrensninger"].values().joinToString { it.asString() }.also {
             it shouldContain "melosys-skjema-api"
             it shouldContain "melosys-skattehendelser"
-            it shouldContain "Søknadsdata registrert i Melosys i andres saker er ikke søkt"
-            it shouldContain "1 av de andre personene i uttrekket kunne ikke slås opp i PDL"
+            it shouldContain "Søknader som ble registrert for hånd, og søknadsdata registrert i Melosys i andres saker, er ikke søkt"
+            it shouldContain "1 av de andre personene i uttrekket er ikke sjekket for adressebeskyttelse"
         }
         om["andrePersoner"].values().associate { it["ident"].asString() to (it["adressebeskyttet"].asBoolean() to it["gradering"].asString()) }
             .let {
