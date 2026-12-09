@@ -87,7 +87,13 @@ class BegrensningerTest {
         val treff = Begrensninger.faste.filter { it.startsWith("Tekniske data:") }
 
         treff shouldHaveSize 1
-        treff.single() shouldContain "Saksflytens type, status og tidspunkter er med (prosessinstanser)"
+        assertSoftly(treff.single()) {
+            shouldContain(
+                "Saksflytens type, status og tidspunkter er med for saksflyter som er knyttet til en behandling i sakene " +
+                    "hennes (prosessinstanser)",
+            )
+            shouldContain("Saksflyter som ikke er knyttet til en behandling, er ikke med")
+        }
         treff.single() shouldNotContain "feilkø"
     }
 

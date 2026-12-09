@@ -61,8 +61,10 @@ internal object Begrensninger {
             "fra PDL, er heller ikke søkt.",
         "Tilbakelagte oppgaver: Bare for den nåværende oppgaven på hver behandling; tabellen har ingen kobling til eldre " +
             "oppgaver.",
-        "Tekniske data: Saksflytens data, steg og feilmeldinger, låser, versjonsnumre, kodeverk og tekstblokker er ikke " +
-            "med. Noe av dette kan inneholde personopplysninger. Saksflytens type, status og tidspunkter er med (prosessinstanser).",
+        "Tekniske data: Saksflytens data, steg og feilmeldinger, låser, versjonsnumre, kodeverk og tekstblokker er " +
+            "ikke med. Noe av dette kan inneholde personopplysninger. Saksflytens type, status og tidspunkter er " +
+            "med for saksflyter som er knyttet til en behandling i sakene hennes (prosessinstanser). Saksflyter som " +
+            "ikke er knyttet til en behandling, er ikke med.",
         "melosys-eessi: Lagrer ikke hvem som gjorde noe. Koblingen mellom RINA-sak og fødselsnummer har ikke tidspunkt, og " +
             "sendte SED-er har ikke tidspunkt.",
         "Andre Melosys-tjenester: melosys-skjema-api (digitale søknadsskjemaer, også utkast som aldri ble sendt), " +
