@@ -73,4 +73,33 @@ class BegrensningerTest {
         treff.single() shouldContain "Saksflytens type, status og tidspunkter er med (prosessinstanser)"
         treff.single() shouldNotContain "feilkø"
     }
+
+    @Test
+    fun `sier at auditloggen ikke har oppslag direkte i databasen`() {
+        val treff = Begrensninger.faste.filter { it.startsWith("Hvem som har sett på saken:") }
+
+        treff shouldHaveSize 1
+        treff.single() shouldContain "ikke oppslag gjort direkte i databasen"
+    }
+
+    @Test
+    fun `nevner faktureringskomponenten blant tjenestene med egen database`() {
+        val treff = Begrensninger.faste.filter { it.startsWith("Andre Melosys-tjenester:") }
+
+        treff shouldHaveSize 1
+        treff.single() shouldContain "faktureringskomponenten (fakturaserier)"
+    }
+
+    @Test
+    fun `sier hvilke andre personer som er slått opp`() {
+        val treff = Begrensninger.faste.filter { it.startsWith("Andre personer med adressebeskyttelse:") }
+
+        treff shouldHaveSize 1
+        treff.single() shouldContain "bare står med navn eller utenlandsk ident, blir ikke slått opp eller merket"
+    }
+
+    @Test
+    fun `sier at personer PDL ikke fant, heller ikke er sjekket`() {
+        Begrensninger.ikkeSjekketForAdressebeskyttelse(2) shouldContain "IKKE_FUNNET_I_PDL"
+    }
 }

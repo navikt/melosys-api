@@ -45,7 +45,8 @@ internal object Begrensninger {
             "vedtaksresultat eller en aktør, står bare hva slags endring det var og når (feiledeHistorikkrader), ikke hva " +
             "som ble endret. I feiledeHistorikkrader skilles det ikke mellom endringer av behandlingen og av " +
             "vedtaksresultatet.",
-        "Hvem som har sett på saken: Står i auditloggen, ikke i Melosys-databasen. Det er logginnsyn.",
+        "Hvem som har sett på saken: Står i auditloggen, ikke i Melosys-databasen. Det er logginnsyn. Auditloggen har " +
+            "oppslag gjort gjennom Melosys, ikke oppslag gjort direkte i databasen.",
         "Henne i andres saker: Søknader i andres saker er søkt slik de kom inn (treffIAndresSøknader), med saksnummer og " +
             "hvor i søknaden identen står. Søknadsdata registrert i Melosys i andres saker er ikke søkt, bare søknadene " +
             "slik de kom inn. Registeropplysninger om henne som er lagret i andres saker, for eksempel familieopplysninger " +
@@ -56,11 +57,14 @@ internal object Begrensninger {
             "med. Noe av dette kan inneholde personopplysninger. Saksflytens type, status og tidspunkter er med (prosessinstanser).",
         "melosys-eessi: Lagrer ikke hvem som gjorde noe. Koblingen mellom RINA-sak og fødselsnummer har ikke tidspunkt, og " +
             "sendte SED-er har ikke tidspunkt.",
-        "Andre Melosys-tjenester: melosys-skjema-api (digitale søknadsskjemaer, også utkast som aldri ble sendt) og " +
-            "melosys-skattehendelser (skattehendelser og inntekt) har egne databaser med personopplysninger. De er ikke med " +
+        "Andre Melosys-tjenester: melosys-skjema-api (digitale søknadsskjemaer, også utkast som aldri ble sendt), " +
+            "melosys-skattehendelser (skattehendelser og inntekt) og faktureringskomponenten (fakturaserier) har egne " +
+            "databaser med personopplysninger. De er ikke med " +
             "i dette uttrekket og krever et eget oppslag.",
-        "Andre personer med adressebeskyttelse: Uttrekket kan ha opplysninger om familiemedlemmer og fullmektiger. Har noen " +
-            "av dem adressebeskyttelse, er de merket i andrePersoner, og NKS må vurdere dem før noe sendes brukeren.",
+        "Andre personer med adressebeskyttelse: Uttrekket kan ha opplysninger om andre personer, for eksempel " +
+            "familiemedlemmer og fullmektiger. De som står med fødselsnummer, d-nummer eller aktør-id, slås opp i PDL, og " +
+            "de som har adressebeskyttelse, er merket i andrePersoner. Personer som bare står med navn eller utenlandsk " +
+            "ident, blir ikke slått opp eller merket. NKS må vurdere dem før noe sendes brukeren.",
         "Innhold i andre systemer: Dokumenter og brev ligger i Joark og ses i Gosys. SED-innhold ligger i RINA, og de " +
             "fleste SED-er er også journalført i Joark. Oppgaver ligger i Oppgave og fakturaer i faktureringskomponenten og " +
             "OEBS. Medlemskaps- og unntaksperioder ligger i MEDL, der også andre enn Melosys kan ha registrert perioder. " +
@@ -69,6 +73,8 @@ internal object Begrensninger {
     )
 
     fun ikkeSjekketForAdressebeskyttelse(antall: Int) =
-        "Andre personer som ikke er sjekket: $antall av de andre personene i uttrekket kunne ikke slås opp i PDL for " +
-            "adressebeskyttelse (adressebeskyttet er tom). NKS må sjekke dem før noe sendes brukeren."
+        "Andre personer som ikke er sjekket: $antall av de andre personene i uttrekket er ikke sjekket for " +
+            "adressebeskyttelse (adressebeskyttet er tom): enten ble de ikke slått opp eller oppslaget feilet " +
+            "(gradering IKKE_SJEKKET), eller så fant ikke PDL dem (IKKE_FUNNET_I_PDL). NKS må sjekke dem før noe sendes " +
+            "brukeren."
 }
