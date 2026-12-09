@@ -57,8 +57,8 @@ internal object Begrensninger {
             "i saken. Oppslag direkte i databasen står ikke der.",
         "Personen i andres saker: Digitale søknader i andres saker er søkt slik de kom inn (treffIAndresSøknader), med " +
             "saksnummer og hvor i søknaden identen står. Søknader som ble registrert for hånd, og søknadsdata " +
-            "registrert i Melosys i andres saker, er ikke søkt. Registeropplysninger om personen som er lagret i " +
-            "andres saker, for eksempel familieopplysninger fra PDL, er heller ikke søkt.",
+            "registrert i Melosys i andres saker, er ikke søkt. Registeropplysninger som er lagret i andres saker og " +
+            "nevner personen, for eksempel familieopplysninger fra PDL, er heller ikke søkt.",
         "Tilbakelagte oppgaver: Bare for den nåværende oppgaven på hver behandling; tabellen har ingen kobling til eldre " +
             "oppgaver.",
         "Tekniske data: Saksflytens data, steg og feilmeldinger, låser, versjonsnumre, kodeverk og tekstblokker er " +

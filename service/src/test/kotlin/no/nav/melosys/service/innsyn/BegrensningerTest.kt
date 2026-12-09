@@ -148,6 +148,9 @@ class BegrensningerTest {
         assertSoftly(treff.single()) {
             shouldContain("Digitale søknader i andres saker er søkt slik de kom inn (treffIAndresSøknader)")
             shouldContain("Søknader som ble registrert for hånd, og søknadsdata registrert i Melosys i andres saker, er ikke søkt")
+            shouldContain("Registeropplysninger som er lagret i andres saker og nevner personen, for eksempel " +
+                "familieopplysninger fra PDL, er heller ikke søkt.")
+            shouldNotContain("om personen som er lagret")
         }
     }
 
