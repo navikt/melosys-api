@@ -1,5 +1,6 @@
 package no.nav.melosys.integrasjon.pdl;
 
+import java.time.Duration;
 import java.util.Collection;
 
 import no.nav.melosys.integrasjon.pdl.dto.identer.Identliste;
@@ -16,6 +17,10 @@ public interface PDLClient {
     /** Også historiske identer, for eksempel et d-nummer personen har fått fødselsnummer for. */
     Identliste hentIdenterMedHistorikk(String ident);
 
+    /** Ett forsøk, avbrutt etter tidsgrensen, for den som må holde en frist selv. */
+    @Retryable(maxAttempts = 1)
+    Identliste hentIdenterMedHistorikk(String ident, Duration tidsgrense);
+
     Person hentBarn(String ident);
 
     Person hentForelder(String ident);
@@ -31,6 +36,10 @@ public interface PDLClient {
     Person hentEktefelleEllerPartner(String ident);
 
     Collection<Adressebeskyttelse> hentAdressebeskyttelser(String ident);
+
+    /** Ett forsøk, avbrutt etter tidsgrensen, for den som må holde en frist selv. */
+    @Retryable(maxAttempts = 1)
+    Collection<Adressebeskyttelse> hentAdressebeskyttelser(String ident, Duration tidsgrense);
 
     Collection<Navn> hentNavn(String fnr);
 
