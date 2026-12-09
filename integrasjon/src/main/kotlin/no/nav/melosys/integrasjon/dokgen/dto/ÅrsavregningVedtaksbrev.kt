@@ -81,13 +81,14 @@ class ÅrsavregningVedtaksbrev(
         val fom: LocalDate,
         val tom: LocalDate,
         val avgiftssats: BigDecimal?,
-        val avgiftPerMd: BigDecimal,
-        val avgiftspliktigInntektPerMd: BigDecimal,
+        val trygdeavgift: BigDecimal,
+        val avgiftspliktigInntekt: BigDecimal,
         val inntektskilde: String,
+        val harSammenslåtteInntektskilder: Boolean,
         val trygdedekning: String,
         val avgiftsdel: Avgiftsdel? = null,
-        val arbeidsgiveravgiftBetalt: SvarAlternativ,
-        val skatteplikt: Boolean,
+        val arbeidsgiversavgiftBetalesTilSkatt: SvarAlternativ,
+        val erSkattepliktig: Boolean,
         val beregningsregel: Avgiftsberegningsregel
     )
 }
