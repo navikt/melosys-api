@@ -46,4 +46,30 @@ data class Beregningsdetaljer(
         val fom: LocalDate,
         val tom: LocalDate,
     )
+
+    /** Satsen for én avgiftsdel i én grunnlagsperiode, med tilleggene for sykepenger og yrkesskadetrygd regnet inn. */
+    data class SatsForAvgiftsdel(
+        val sats: BigDecimal,
+        val avgiftsdel: Avgiftsdel?,
+        val periode: Periode,
+        val inntektskilde: Inntektskildetype,
+        val skatteplikt: Skatteplikttype,
+        val arbeidsgiverBetalerAvgift: Boolean?,
+    )
+
+    /** Én sats per avgiftsdel og grunnlag. */
+    fun satserPerAvgiftsdel(): List<SatsForAvgiftsdel> =
+        satser
+            .groupBy { with(it.grunnlag) { listOf(it.avgiftsdel, periode, inntektskilde, skatteplikt, arbeidsgiverBetalerAvgift) } }
+            .values.map { satserForDel ->
+                val (_, avgiftsdel, grunnlag) = satserForDel.first()
+                SatsForAvgiftsdel(
+                    sats = satserForDel.sumOf { it.sats },
+                    avgiftsdel = avgiftsdel,
+                    periode = grunnlag.periode,
+                    inntektskilde = grunnlag.inntektskilde,
+                    skatteplikt = grunnlag.skatteplikt,
+                    arbeidsgiverBetalerAvgift = grunnlag.arbeidsgiverBetalerAvgift,
+                )
+            }
 }

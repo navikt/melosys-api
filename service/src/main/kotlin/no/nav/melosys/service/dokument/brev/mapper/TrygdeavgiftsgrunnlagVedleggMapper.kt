@@ -1,15 +1,22 @@
 package no.nav.melosys.service.dokument.brev.mapper
 
 import io.getunleash.Unleash
+import no.nav.melosys.domain.avgift.Beregningsdetaljer
 import no.nav.melosys.domain.avgift.Trygdeavgiftsperiode
 import no.nav.melosys.domain.kodeverk.Inntektskildetype
 import no.nav.melosys.domain.kodeverk.Skatteplikttype
 import no.nav.melosys.domain.kodeverk.Trygdeavgiftmottaker
+import no.nav.melosys.domain.kodeverk.Trygdedekninger
 import no.nav.melosys.featuretoggle.ToggleName
 import no.nav.melosys.integrasjon.dokgen.dto.TrygdeavgiftsgrunnlagVedlegg
+import no.nav.melosys.integrasjon.dokgen.dto.TrygdeavgiftsgrunnlagVedlegg.Trygdeavgiftssats
+import no.nav.melosys.integrasjon.dokgen.dto.TrygdeavgiftsgrunnlagVedlegg.TrygdeavgiftssatserForÅr
 import no.nav.melosys.service.avgift.model.InntektsperiodeModel
 import no.nav.melosys.service.avgift.skalBetalesTilNav
 import org.springframework.stereotype.Component
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.util.SortedMap
 
 @Component
 class TrygdeavgiftsgrunnlagVedleggMapper(private val unleash: Unleash) {
@@ -37,8 +44,84 @@ class TrygdeavgiftsgrunnlagVedleggMapper(private val unleash: Unleash) {
             inntektsperioder = inntektsperioder
                 .map { tilInntektsperiode(it, erSkattepliktigIHelePerioden) }
                 .sortedWith(compareBy({ it.fom }, { it.tom })),
+            trygdeavgiftssatser = trygdeavgiftssatserForÅr(trygdeavgiftsperioder),
         )
     }
+
+    /**
+     * Ligger alle periodene frem i tid, er de beregnet med satsene for inneværende år, så overskriften sier inneværende
+     * år.
+     */
+    private fun trygdeavgiftssatserForÅr(
+        trygdeavgiftsperioder: Collection<Trygdeavgiftsperiode>,
+    ): TrygdeavgiftssatserForÅr? {
+        val iÅr = LocalDate.now().year
+        val raderPerÅr = tilRaderPerÅr(trygdeavgiftsperioder)
+        val valgtÅr = velgÅrForSatsene(raderPerÅr.keys, iÅr) ?: return null
+        val rader = raderForSatstabellen(raderPerÅr, valgtÅr, iÅr).ifEmpty { return null }
+
+        return TrygdeavgiftssatserForÅr(år = minOf(valgtÅr, iÅr), satser = rader)
+    }
+
+    /**
+     * Satser på 0 % tas ikke med, fordi det da ikke betales avgift til Nav. Et år med bare 0 % er likevel med, uten
+     * rader, så det kan bli valgt år.
+     */
+    private fun tilRaderPerÅr(trygdeavgiftsperioder: Collection<Trygdeavgiftsperiode>): SortedMap<Int, List<Trygdeavgiftssats>> =
+        trygdeavgiftsperioder
+            .flatMap { trygdeavgiftsperiode ->
+                trygdeavgiftsperiode.beregningsdetaljer?.satserPerAvgiftsdel().orEmpty().map { trygdeavgiftsperiode to it }
+            }
+            .groupBy { (_, satsForAvgiftsdel) -> satsForAvgiftsdel.periode.fom.year }
+            .mapValues { (_, satserIÅret) ->
+                satserIÅret
+                    .filter { (_, satsForAvgiftsdel) -> satsForAvgiftsdel.sats.signum() != 0 }
+                    .map { (trygdeavgiftsperiode, satsForAvgiftsdel) -> tilTrygdeavgiftssats(trygdeavgiftsperiode, satsForAvgiftsdel) }
+            }
+            .toSortedMap()
+
+    private fun velgÅrForSatsene(årMedSatser: Set<Int>, iÅr: Int): Int? = iÅr.takeIf { it in årMedSatser } ?: årMedSatser.minOrNull()
+
+    /**
+     * Radene fra valgt år, og kombinasjoner som først kommer i et senere år. Senere år beregnes med de siste satsene vi
+     * har, og det er satsene for valgt år bare når valgt år ikke er passert.
+     */
+    private fun raderForSatstabellen(
+        raderPerÅr: SortedMap<Int, List<Trygdeavgiftssats>>,
+        valgtÅr: Int,
+        iÅr: Int,
+    ): List<Trygdeavgiftssats> {
+        val raderIValgtÅr = raderPerÅr[valgtÅr].orEmpty()
+        val raderBareISenereÅr = if (valgtÅr < iÅr) emptyList() else raderPerÅr.filterKeys { it > valgtÅr }.values.flatten()
+            .filter { senere -> raderIValgtÅr.none { it.utenAvgiftssats() == senere.utenAvgiftssats() } }
+            .distinctBy { it.utenAvgiftssats() }
+        return (raderIValgtÅr + raderBareISenereÅr)
+            .distinct()
+            .sortedWith(compareBy({ it.inntektskildetype }, { it.avgiftsdel }, { it.skatteplikttype }, { it.arbeidsgiversavgiftBetalesTilSkatt }))
+    }
+
+    private fun tilTrygdeavgiftssats(
+        trygdeavgiftsperiode: Trygdeavgiftsperiode,
+        satsForAvgiftsdel: Beregningsdetaljer.SatsForAvgiftsdel,
+    ) = Trygdeavgiftssats(
+        inntektskildetype = satsForAvgiftsdel.inntektskilde,
+        skatteplikttype = satsForAvgiftsdel.skatteplikt,
+        arbeidsgiversavgiftBetalesTilSkatt = satsForAvgiftsdel.arbeidsgiverBetalerAvgift,
+        avgiftsdel = satsForAvgiftsdel.avgiftsdel,
+        trygdedekning = satsForAvgiftsdel.avgiftsdel?.let { trygdeavgiftsperiode.trygdedekningPå(satsForAvgiftsdel.periode.fom) },
+        avgiftssats = satsForAvgiftsdel.sats.utenAvsluttendeNuller(),
+    )
+
+    /** Etter 25 %-regelen kan én trygdeavgiftsperiode dekke flere medlemskapsperioder med ulik dekning. */
+    private fun Trygdeavgiftsperiode.trygdedekningPå(dato: LocalDate): Trygdedekninger =
+        grunnlagListe.map { it.hentAvgiftspliktigperiode() }
+            .filter { it.inkluderer(dato) }
+            .map { it.hentTrygdedekning() }
+            .distinct()
+            .singleOrNull()
+            ?: hentGrunnlagAvgiftsperiode().hentTrygdedekning()
+
+    private fun Trygdeavgiftssats.utenAvgiftssats() = copy(avgiftssats = BigDecimal.ZERO)
 
     private fun tilInntektsperiode(
         inntektsperiode: InntektsperiodeModel,
@@ -52,6 +135,9 @@ class TrygdeavgiftsgrunnlagVedleggMapper(private val unleash: Unleash) {
             .takeIf { bruttoinntektErRelevant(inntektsperiode, erSkattepliktigIHelePerioden) },
         erMaanedsbelop = inntektsperiode.erMaanedsbelop,
     )
+
+    /** Lik sats skal gi én rad selv om skalaen er ulik (6.8 og 6.80), uten å gi eksponent (1E+1) i brevet. */
+    private fun BigDecimal.utenAvsluttendeNuller(): BigDecimal = stripTrailingZeros().let { if (it.scale() < 0) it.setScale(0) else it }
 
     /** Samme regel som trygdeavgift-steget i melosys-web (bruttoInntektKreves). */
     private fun bruttoinntektErRelevant(inntektsperiode: InntektsperiodeModel, erSkattepliktigIHelePerioden: Boolean): Boolean =
