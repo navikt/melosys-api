@@ -51,8 +51,10 @@ internal object Begrensninger {
             "vedtaksresultat eller en aktør, står bare hva slags endring det var og når (feiledeHistorikkrader), ikke hva " +
             "som ble endret. I feiledeHistorikkrader skilles det ikke mellom endringer av behandlingen og av " +
             "vedtaksresultatet.",
-        "Hvem som har sett på saken: Står i auditloggen, ikke i Melosys-databasen. Det er logginnsyn. Auditloggen har " +
-            "oppslag gjort gjennom Melosys, ikke oppslag gjort direkte i databasen.",
+        "Hvem som har sett på saken: Står i auditloggen, ikke i Melosys-databasen. Det er logginnsyn. Auditloggen " +
+            "har bare noen av oppslagene i Melosys, blant annet når en behandling eller et dokument åpnes og ved " +
+            "søk på sak eller person. Oppslaget logges på brukeren i saken eller dokumentet, ikke på andre personer " +
+            "i saken. Oppslag direkte i databasen står ikke der.",
         "Henne i andres saker: Søknader i andres saker er søkt slik de kom inn (treffIAndresSøknader), med saksnummer og " +
             "hvor i søknaden identen står. Søknadsdata registrert i Melosys i andres saker er ikke søkt, bare søknadene " +
             "slik de kom inn. Registeropplysninger om henne som er lagret i andres saker, for eksempel familieopplysninger " +
@@ -68,9 +70,11 @@ internal object Begrensninger {
             "databaser med personopplysninger. De er ikke med " +
             "i dette uttrekket og krever et eget oppslag.",
         "Andre personer med adressebeskyttelse: Uttrekket kan ha opplysninger om andre personer, for eksempel " +
-            "familiemedlemmer og fullmektiger. De som står med fødselsnummer, d-nummer eller aktør-id, slås opp i PDL, og " +
-            "de som har adressebeskyttelse, er merket i andrePersoner. Personer som bare står med navn eller utenlandsk " +
-            "ident, blir ikke slått opp eller merket. NKS må vurdere dem før noe sendes brukeren.",
+            "familiemedlemmer og fullmektiger. Melosys finner dem ved aktørene i sakene hennes og ved fødselsnumre " +
+            "og d-numre (11 sifre) andre steder i det som er lagret, og slår dem opp i PDL. Personer som bare står " +
+            "med navn, eller med aktør-id eller et utenlandsk nummer utenfor aktørene, blir ikke funnet. Et " +
+            "utenlandsk nummer som ser ut som et fødselsnummer, kan bli slått opp. De som har adressebeskyttelse, " +
+            "er merket i andrePersoner, og NKS må vurdere dem før noe sendes brukeren.",
         "Innhold i andre systemer: Dokumenter og brev ligger i Joark og ses i Gosys. SED-innhold ligger i RINA, og de " +
             "fleste SED-er er også journalført i Joark. Oppgaver ligger i Oppgave og fakturaer i faktureringskomponenten og " +
             "OEBS. Medlemskaps- og unntaksperioder ligger i MEDL, der også andre enn Melosys kan ha registrert perioder. " +

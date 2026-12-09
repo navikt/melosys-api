@@ -3,6 +3,7 @@ package no.nav.melosys.service.innsyn
 import io.kotest.assertions.assertSoftly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldEndWith
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 
@@ -95,7 +96,12 @@ class BegrensningerTest {
         val treff = Begrensninger.faste.filter { it.startsWith("Hvem som har sett på saken:") }
 
         treff shouldHaveSize 1
-        treff.single() shouldContain "ikke oppslag gjort direkte i databasen"
+        assertSoftly(treff.single()) {
+            shouldContain("Auditloggen har bare noen av oppslagene i Melosys")
+            shouldContain("logges på brukeren i saken eller dokumentet, ikke på andre personer i saken")
+            shouldContain("Oppslag direkte i databasen står ikke der")
+            shouldNotContain("har oppslag gjort gjennom Melosys")
+        }
     }
 
     @Test
@@ -111,7 +117,12 @@ class BegrensningerTest {
         val treff = Begrensninger.faste.filter { it.startsWith("Andre personer med adressebeskyttelse:") }
 
         treff shouldHaveSize 1
-        treff.single() shouldContain "bare står med navn eller utenlandsk ident, blir ikke slått opp eller merket"
+        assertSoftly(treff.single()) {
+            shouldContain("Melosys finner dem ved aktørene i sakene hennes og ved fødselsnumre og d-numre")
+            shouldContain("Et utenlandsk nummer som ser ut som et fødselsnummer, kan bli slått opp")
+            shouldEndWith("De som har adressebeskyttelse, er merket i andrePersoner, og NKS må vurdere dem før noe sendes brukeren.")
+            shouldNotContain("blir ikke slått opp eller merket")
+        }
     }
 
     @Test
