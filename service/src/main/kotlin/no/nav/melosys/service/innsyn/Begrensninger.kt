@@ -7,8 +7,8 @@ internal object Begrensninger {
             "og hvem som endret den sist (registrertAv, registrert, endretAv, endret). Utkast til brev og " +
             "tilbakelagte oppgaver har hvem som lagret utkastet eller la oppgaven tilbake. anmodetAv på " +
             "anmodningsperioder kan mangle, og i en behandling som er kopiert fra en tidligere, kan den vise hvem " +
-            "som sendte anmodningen i den tidligere. Utenom statushistorikken, versjonene og søknadene slik de kom " +
-            "inn (originalData), lagres ikke før-verdiene. Av det som gjelder personen, har bare aktører og " +
+            "som sendte anmodningen i den tidligere. Utenom statushistorikken, versjonene og digitale søknader slik " +
+            "de kom inn (originalData), lagres ikke før-verdiene. Av det som gjelder personen, har bare aktører og " +
             "fullmakter versjonshistorikk (aktørVersjoner og fullmaktVersjoner), og bare sak, behandling, resultat " +
             "og aktør har en rad per endring i statushistorikken (historikk). Migreringer har senere skrevet om " +
             "koder i gamle historikkrader, blant annet behandlingstype, behandlingstema, resultattype, " +
@@ -36,13 +36,13 @@ internal object Begrensninger {
             "betyr ikke alltid at saksbehandleren gjorde endringen selv: steg i saksflyten som en saksbehandler startet, " +
             "får identen hennes. Et applikasjonsnavn betyr at en annen tjeneste gjorde endringen. MELOSYS-8174-PATCH og " +
             "MELOSYS-8351-PATCH betyr at en datafiks laget raden.",
-        "Slettinger: De er harde. En slettet periode, avklart faktum, mottatt opplysning eller vedtaksmetadata finnes ikke " +
-            "etterpå. Bare aktører og fullmakter (versjonene) og sak, behandling og aktør (rader med dmlFlagg D i historikken) " +
-            "etterlater spor. Et slettet vedtaksresultat får aldri en rad i historikken, bare en rad i " +
-            "feiledeHistorikkrader som sier at behandlingen eller vedtaksresultatet ble slettet, og når. " +
-            "En slettet rad viser når den ble slettet (slettet), men ikke hvem som slettet den (slettetAv er ukjent): " +
-            "funksjonellAv og endretAv er den som endret raden sist. Fullmakter lagrer ikke hvem som endret dem, så en " +
-            "slettet fullmakt viser bare når den ble slettet.",
+        "Slettinger: De er harde. En slettet periode, avklart faktum, mottatt opplysning eller vedtaksmetadata " +
+            "finnes ikke etterpå. Bare aktører og fullmakter (versjonene) og sak, behandling og aktør (rader med " +
+            "dmlFlagg D i historikken) etterlater spor. Et slettet vedtaksresultat får aldri en rad i historikken, " +
+            "bare en rad i feiledeHistorikkrader som sier at behandlingen eller vedtaksresultatet ble slettet, og " +
+            "når. En slettet rad viser når den ble slettet (slettet), men ikke hvem som slettet den (slettetAv er " +
+            "ukjent): funksjonellAv og endretAv er den som endret raden sist. Fullmakter lagrer ikke hvem som " +
+            "endret dem, så en slettet fullmakt viser når den ble slettet, men ikke hvem.",
         "Inntekt og skatteforhold som ikke lenger brukes: Når trygdeavgiften blir beregnet på nytt, fjernet eller flyttet " +
             "til nye perioder, kan inntekt og skatteforhold til Norge som var registrert før, fortsatt være lagret. De kan " +
             "ikke knyttes til personen og er ikke med i uttrekket. Uttrekket har bare inntekt og skatteforhold som de " +
@@ -55,10 +55,10 @@ internal object Begrensninger {
             "har bare noen av oppslagene i Melosys, blant annet når en behandling eller et dokument åpnes og ved " +
             "søk på sak eller person. Oppslaget logges på brukeren i saken eller dokumentet, ikke på andre personer " +
             "i saken. Oppslag direkte i databasen står ikke der.",
-        "Henne i andres saker: Søknader i andres saker er søkt slik de kom inn (treffIAndresSøknader), med saksnummer og " +
-            "hvor i søknaden identen står. Søknadsdata registrert i Melosys i andres saker er ikke søkt, bare søknadene " +
-            "slik de kom inn. Registeropplysninger om henne som er lagret i andres saker, for eksempel familieopplysninger " +
-            "fra PDL, er heller ikke søkt.",
+        "Henne i andres saker: Digitale søknader i andres saker er søkt slik de kom inn (treffIAndresSøknader), med " +
+            "saksnummer og hvor i søknaden identen står. Søknader som ble registrert for hånd, og søknadsdata " +
+            "registrert i Melosys i andres saker, er ikke søkt. Registeropplysninger om henne som er lagret i " +
+            "andres saker, for eksempel familieopplysninger fra PDL, er heller ikke søkt.",
         "Tilbakelagte oppgaver: Bare for den nåværende oppgaven på hver behandling; tabellen har ingen kobling til eldre " +
             "oppgaver.",
         "Tekniske data: Saksflytens data, steg og feilmeldinger, låser, versjonsnumre, kodeverk og tekstblokker er " +
@@ -74,7 +74,7 @@ internal object Begrensninger {
         "Andre personer med adressebeskyttelse: Uttrekket kan ha opplysninger om andre personer, for eksempel " +
             "familiemedlemmer og fullmektiger. Melosys finner dem ved aktørene i sakene hennes og ved fødselsnumre " +
             "og d-numre (11 sifre) andre steder i det som er lagret, og slår dem opp i PDL. Personer som bare står " +
-            "med navn, eller med aktør-id eller et utenlandsk nummer utenfor aktørene, blir ikke funnet. Et " +
+            "med navn, med aktør-id utenfor aktørene, eller med et utenlandsk nummer, blir ikke funnet. Et " +
             "utenlandsk nummer som ser ut som et fødselsnummer, kan bli slått opp. De som har adressebeskyttelse, " +
             "er merket i andrePersoner, og NKS må vurdere dem før noe sendes brukeren.",
         "Innhold i andre systemer: Dokumenter og brev ligger i Joark og ses i Gosys. SED-innhold ligger i RINA, og de " +

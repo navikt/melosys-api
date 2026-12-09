@@ -49,7 +49,7 @@ class BegrensningerTest {
         assertSoftly(treff.single()) {
             shouldContain("Utkast til brev og tilbakelagte oppgaver har hvem")
             shouldContain("anmodetAv på anmodningsperioder kan mangle")
-            shouldContain("søknadene slik de kom inn (originalData)")
+            shouldContain("digitale søknader slik de kom inn (originalData)")
             shouldNotContain("eller sendte anmodningen")
         }
     }
@@ -70,7 +70,7 @@ class BegrensningerTest {
         val treff = Begrensninger.faste.filter { it.startsWith("Slettinger:") }
 
         treff shouldHaveSize 1
-        treff.single() shouldContain "Fullmakter lagrer ikke hvem som endret dem, så en slettet fullmakt viser bare når"
+        treff.single() shouldContain "Fullmakter lagrer ikke hvem som endret dem, så en slettet fullmakt viser når den ble slettet, men ikke hvem"
     }
 
     @Test
@@ -128,11 +128,24 @@ class BegrensningerTest {
             shouldContain("Et utenlandsk nummer som ser ut som et fødselsnummer, kan bli slått opp")
             shouldEndWith("De som har adressebeskyttelse, er merket i andrePersoner, og NKS må vurdere dem før noe sendes brukeren.")
             shouldNotContain("blir ikke slått opp eller merket")
+            shouldContain("med aktør-id utenfor aktørene, eller med et utenlandsk nummer, blir ikke funnet")
+            shouldNotContain("et utenlandsk nummer utenfor aktørene")
         }
     }
 
     @Test
     fun `sier at personer PDL ikke fant, heller ikke er sjekket`() {
         Begrensninger.ikkeSjekketForAdressebeskyttelse(2) shouldContain "IKKE_FUNNET_I_PDL"
+    }
+
+    @Test
+    fun `sier at bare digitale søknader i andres saker er søkt`() {
+        val treff = Begrensninger.faste.filter { it.startsWith("Henne i andres saker:") }
+
+        treff shouldHaveSize 1
+        assertSoftly(treff.single()) {
+            shouldContain("Digitale søknader i andres saker er søkt slik de kom inn (treffIAndresSøknader)")
+            shouldContain("Søknader som ble registrert for hånd, og søknadsdata registrert i Melosys i andres saker, er ikke søkt")
+        }
     }
 }
