@@ -1,5 +1,6 @@
 package no.nav.melosys.service.innsyn
 
+import io.kotest.assertions.assertSoftly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
@@ -44,8 +45,23 @@ class BegrensningerTest {
         val treff = Begrensninger.faste.filter { it.startsWith("Endringer:") }
 
         treff shouldHaveSize 1
-        treff.single() shouldContain "Utkast til brev, tilbakelagte oppgaver og anmodningsperioder"
-        treff.single() shouldContain "Utenom statushistorikken og versjonene lagres ikke før-verdiene"
+        assertSoftly(treff.single()) {
+            shouldContain("Utkast til brev og tilbakelagte oppgaver har hvem")
+            shouldContain("anmodetAv på anmodningsperioder kan mangle")
+            shouldContain("søknadene slik de kom inn (originalData)")
+            shouldNotContain("eller sendte anmodningen")
+        }
+    }
+
+    @Test
+    fun `sier at navn fra før desember 2019 kan være feil`() {
+        val treff = Begrensninger.faste.filter { it.startsWith("Overskrevet «endret av» og «registrert av»:") }
+
+        treff shouldHaveSize 1
+        assertSoftly(treff.single()) {
+            shouldContain("Navn fra før desember 2019, også i statushistorikken (historikk), kan være feil")
+            shouldNotContain("kan vise hvem det var før")
+        }
     }
 
     @Test

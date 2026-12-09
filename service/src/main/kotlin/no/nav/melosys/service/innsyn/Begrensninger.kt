@@ -3,28 +3,34 @@ package no.nav.melosys.service.innsyn
 /** Det Melosys ikke kan svare på. Står i «Om uttrekket», så et tomt felt ikke leses som «ingen har endret dette». */
 internal object Begrensninger {
     val faste: List<String> = listOf(
-        "Endringer: De fleste tabellene lagrer ikke hvem som endret dem. Ni tabeller har hvem som registrerte raden og " +
-            "hvem som endret den sist (registrertAv, registrert, endretAv, endret). Utkast til brev, tilbakelagte oppgaver " +
-            "og anmodningsperioder har hvem som lagret utkastet, la oppgaven tilbake eller sendte anmodningen. Utenom " +
-            "statushistorikken og versjonene lagres ikke før-verdiene. Av det som gjelder personen, har bare aktører og " +
-            "fullmakter versjonshistorikk (aktørVersjoner og fullmaktVersjoner), og bare sak, behandling, resultat og aktør " +
-            "har en rad per endring i statushistorikken (historikk). Migreringer har senere skrevet om koder i gamle " +
-            "historikkrader, blant annet behandlingstype, behandlingstema, resultattype, behandlingsmåte og rolle.",
-        "Overskrevet «endret av» og «registrert av»: En migrering i desember 2019 satte endretAv = MELOSYS på alle saker " +
-            "og behandlinger som fantes da. Den satte også registrertAv = MELOSYS på behandlinger som da gjaldt forespørsel " +
-            "om trygdetid eller øvrige SED-er (i dag behandlingstema TRYGDETID og FORESPØRSEL_TRYGDEMYNDIGHET), og på sakene " +
-            "deres. Statushistorikken (historikk) kan vise hvem det var før, for endringer etter april 2019. Senere " +
-            "migreringer satte også MELOSYS på vedtaksmetadata (2019), på inngangsvilkåret i EU/EØS-saker (2020) og som " +
-            "endretAv på noen vedtaksresultater (2022).",
+        "Endringer: De fleste tabellene lagrer ikke hvem som endret dem. Ni tabeller har hvem som registrerte raden " +
+            "og hvem som endret den sist (registrertAv, registrert, endretAv, endret). Utkast til brev og " +
+            "tilbakelagte oppgaver har hvem som lagret utkastet eller la oppgaven tilbake. anmodetAv på " +
+            "anmodningsperioder kan mangle, og i en behandling som er kopiert fra en tidligere, kan den vise hvem " +
+            "som sendte anmodningen i den tidligere. Utenom statushistorikken, versjonene og søknadene slik de kom " +
+            "inn (originalData), lagres ikke før-verdiene. Av det som gjelder personen, har bare aktører og " +
+            "fullmakter versjonshistorikk (aktørVersjoner og fullmaktVersjoner), og bare sak, behandling, resultat " +
+            "og aktør har en rad per endring i statushistorikken (historikk). Migreringer har senere skrevet om " +
+            "koder i gamle historikkrader, blant annet behandlingstype, behandlingstema, resultattype, " +
+            "behandlingsmåte og rolle.",
+        "Overskrevet «endret av» og «registrert av»: En migrering i desember 2019 satte endretAv = MELOSYS på alle " +
+            "saker og behandlinger som fantes da. Den satte også registrertAv = MELOSYS på behandlinger som da " +
+            "gjaldt forespørsel om trygdetid eller øvrige SED-er (i dag behandlingstema TRYGDETID og " +
+            "FORESPØRSEL_TRYGDEMYNDIGHET), og på sakene deres. Navn fra før desember 2019, også i statushistorikken " +
+            "(historikk), kan være feil: en feil i Melosys kunne lagre navnet på en saksbehandler som ikke gjorde " +
+            "endringen, og det var grunnen til at navnene ble overskrevet. Senere migreringer satte også MELOSYS på " +
+            "vedtaksmetadata (2019), på inngangsvilkåret i EU/EØS-saker (2020) og som endretAv på noen " +
+            "vedtaksresultater (2022).",
         "Versjonshistorikken er ny: Versjonene av aktører og fullmakter finnes fra 4.1.2024. Endringer og slettinger før " +
             "det etterlater ingen versjoner, og aktører og fullmakter som ikke er endret siden, har ingen versjoner.",
-        "Roller i andres saker: En aktør i en annen sak kan ha blitt endret fra én person eller virksomhet til en annen. " +
-            "For en rolle hun har eller har hatt der, er versjonene bare med fra tiden hun hadde rollen, og bare fra " +
-            "4.1.2024, da versjonshistorikken startet. Når rollen gikk over til en annen, står bare at det skjedde, når og " +
-            "hvem som gjorde endringen, ikke hvem rollen gikk til. Statushistorikken (aktørHistorikk) for slike roller er bare med når rollen var registrert " +
-            "på aktør-id-en hennes, så en fullmektig som er registrert med fødselsnummer, har ingen statushistorikk i " +
-            "uttrekket. For slike roller er feiledeHistorikkrader alltid tom, fordi en feilet historikkrad bare viser hvilken " +
-            "aktørrad det gjaldt, ikke hvem som hadde rollen da.",
+        "Roller i andres saker: En aktør i en annen sak kan ha blitt endret fra én person eller virksomhet til en " +
+            "annen. For en rolle hun har eller har hatt der, er versjonene bare med fra tiden hun hadde rollen, og " +
+            "bare fra 4.1.2024, da versjonshistorikken startet. Når rollen gikk over til en annen, står bare at det " +
+            "skjedde, når og hvem som gjorde endringen, ikke hvem rollen gikk til. Statushistorikken " +
+            "(aktørHistorikk) for slike roller er bare med når rollen var registrert på aktør-id-en hennes, så en " +
+            "fullmektig som er registrert med fødselsnummer, har ingen statushistorikk i uttrekket. For slike " +
+            "roller er feiledeHistorikkrader alltid tom, fordi en feilet historikkrad bare viser hvilken aktørrad " +
+            "det gjaldt, ikke hvem som hadde rollen da.",
         "Navn i registrertAv og endretAv: MELOSYS betyr at systemet gjorde endringen uten at en saksbehandler var " +
             "knyttet til den, for eksempel ved mottak av en SED, eller at en migrering skrev over navnet. En NAV-ident " +
             "betyr ikke alltid at saksbehandleren gjorde endringen selv: steg i saksflyten som en saksbehandler startet, " +
