@@ -196,7 +196,7 @@ class InnsynIT(
         assertSoftly {
             sjekkOmUttrekket(uttrekk["omUttrekket"])
             sjekkBrukersSak(uttrekk["saker"].single(), slettetBehandlingId)
-            sjekkRollerIAndreSaker(uttrekk["fullmektigRoller"])
+            sjekkRollerIAndreSaker(uttrekk["rollerIAndreSaker"])
             sjekkTreffIAndresSøknader(uttrekk["treffIAndresSøknader"])
             svar.contentAsString shouldNotContain TEKNISK
         }
@@ -349,7 +349,7 @@ class InnsynIT(
         endreFullmektig(ROLLE_OVERTATT_SAK) { personIdent = FNR }
 
         val roller = uttrekkService.hent(Personidenter(listOf(DNR, FNR), listOf(AKTØR_ID)), Long.MAX_VALUE)
-            .fullmektigRoller.associateBy { it.saksnummer }
+            .rollerIAndreSaker.associateBy { it.saksnummer }
 
         assertSoftly {
             with(roller.getValue(ROLLE_BYTTET_SAK)) {
@@ -396,7 +396,7 @@ class InnsynIT(
         endreFullmektig(ROLLE_TILBAKE_SAK) { utenlandskPersonId = "UTL-HENNES-2" }
 
         val rolle = uttrekkService.hent(Personidenter(listOf(DNR, FNR), listOf(AKTØR_ID)), Long.MAX_VALUE)
-            .fullmektigRoller.single { it.saksnummer == ROLLE_TILBAKE_SAK }
+            .rollerIAndreSaker.single { it.saksnummer == ROLLE_TILBAKE_SAK }
 
         assertSoftly {
             rolle.aktører.single()["aktoerId"] shouldBe AKTØR_ID

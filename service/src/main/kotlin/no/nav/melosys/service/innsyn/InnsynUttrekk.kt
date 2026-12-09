@@ -16,11 +16,11 @@ data class InnsynForespørsel(
 data class InnsynUttrekk(
     val omUttrekket: OmUttrekket,
     val saker: List<InnsynSak>,
-    val fullmektigRoller: List<RolleIAnnenSak>,
+    val rollerIAndreSaker: List<RolleIAnnenSak>,
     val treffIAndresSøknader: List<SøknadTreff>,
 ) {
     override fun toString() =
-        "InnsynUttrekk(omUttrekket=$omUttrekket, saker=${saker.size}, fullmektigRoller=${fullmektigRoller.size}, " +
+        "InnsynUttrekk(omUttrekket=$omUttrekket, saker=${saker.size}, rollerIAndreSaker=${rollerIAndreSaker.size}, " +
             "treffIAndresSøknader=${treffIAndresSøknader.size})"
 }
 

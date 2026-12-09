@@ -89,7 +89,7 @@ class InnsynUttrekkServiceTest {
         )
         lagDatabase()
 
-        val rolle = service.hent(Personidenter(listOf(FNR), listOf(AKTØR_ID)), Long.MAX_VALUE).fullmektigRoller.single()
+        val rolle = service.hent(Personidenter(listOf(FNR), listOf(AKTØR_ID)), Long.MAX_VALUE).rollerIAndreSaker.single()
 
         rolle.aktørHistorikk.map { it["dmlFlagg"] } shouldBe listOf("U")
         rolle.feiledeHistorikkrader.shouldBeEmpty()
@@ -114,7 +114,7 @@ class InnsynUttrekkServiceTest {
         )
         lagDatabase()
 
-        val rolle = service.hent(Personidenter(listOf(FNR), listOf(AKTØR_ID)), Long.MAX_VALUE).fullmektigRoller.single()
+        val rolle = service.hent(Personidenter(listOf(FNR), listOf(AKTØR_ID)), Long.MAX_VALUE).rollerIAndreSaker.single()
 
         rolle.aktørVersjoner.map { it["revtype"] } shouldBe listOf("ADD")
         rolle.aktørHistorikk.map { it["aktoerId"] to it["dmlFlagg"] } shouldBe listOf(AKTØR_ID to "U")
@@ -135,7 +135,7 @@ class InnsynUttrekkServiceTest {
             repository.hent(InnsynTabeller.AKTOER, listOf("person_ident" to listOf(FNR), "aktoer_id" to listOf(AKTØR_ID)), any(), any())
         } returns listOf(rad + mapOf("person_ident" to FNR))
 
-        val rolle = service.hent(Personidenter(listOf(FNR), listOf(AKTØR_ID)), Long.MAX_VALUE).fullmektigRoller.single()
+        val rolle = service.hent(Personidenter(listOf(FNR), listOf(AKTØR_ID)), Long.MAX_VALUE).rollerIAndreSaker.single()
 
         rolle.aktører.shouldBeEmpty()
         rolle.fullmakter.shouldBeEmpty()

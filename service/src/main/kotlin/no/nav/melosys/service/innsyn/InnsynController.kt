@@ -32,7 +32,8 @@ class InnsynController(private val innsynService: InnsynService) {
             "Kallet auditlogges før personen slås opp. Maskintoken avvises (403). Tilgangsmaskinen sjekker den som tar " +
             "uttrekket med kjerneregelsettet; et avslag gir 403 uten begrunnelse. Finnes ikke personen i PDL, gir det 404.\n\n" +
             "Svaret har `omUttrekket` (identene som er søkt, det Melosys ikke kan svare på, og andre personer i uttrekket " +
-            "med adressebeskyttelse), `saker` der personen er bruker, `fullmektigRoller` i andre saker, og " +
+            "med adressebeskyttelse), `saker` der personen er bruker, `rollerIAndreSaker` med rollene personen har eller " +
+            "har hatt i andre saker, for eksempel fullmektig eller representant, og " +
             "`treffIAndresSøknader` med hvor identen står i andres søknader.",
     )
     @PostMapping("/person")

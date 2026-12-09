@@ -73,7 +73,7 @@ class InnsynService(
 
         log.info {
             "Innsynsuttrekk ferdig: ${uttrekk.saker.size} saker, ${uttrekk.saker.sumOf { it.behandlinger.size }} " +
-                "behandlinger, ${uttrekk.fullmektigRoller.size} roller i andre saker, ${uttrekk.treffIAndresSøknader.size} treff i " +
+                "behandlinger, ${uttrekk.rollerIAndreSaker.size} roller i andre saker, ${uttrekk.treffIAndresSøknader.size} treff i " +
                 "andres søknader, ${andrePersoner.size} andre personer, ${uttrekk.tegn} tegn. Tid i ms: $tider"
         }
 
@@ -89,7 +89,7 @@ class InnsynService(
                 andrePersoner = andrePersoner,
             ),
             saker = uttrekk.saker,
-            fullmektigRoller = uttrekk.fullmektigRoller,
+            rollerIAndreSaker = uttrekk.rollerIAndreSaker,
             treffIAndresSøknader = uttrekk.treffIAndresSøknader,
         )
     }

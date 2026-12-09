@@ -64,7 +64,7 @@ data class Personidenter(
 class InnsynUttrekkService(private val repository: InnsynRepository) {
     data class Databaseuttrekk(
         val saker: List<InnsynSak>,
-        val fullmektigRoller: List<RolleIAnnenSak>,
+        val rollerIAndreSaker: List<RolleIAnnenSak>,
         val treffIAndresSøknader: List<SøknadTreff>,
         /** Rader fra sakene der hun er bruker, med tabellnavnet i [TABELL], til søket etter andre personer. */
         val brukerrader: List<Rad>,
@@ -81,7 +81,7 @@ class InnsynUttrekkService(private val repository: InnsynRepository) {
         val sakstabeller = hentSakstabeller(saksnumre, grense)
         val behandlingstabeller = hentBehandlingstabeller(sakstabeller.getValue(BEHANDLING), grense)
 
-        val rollerIAndreSaker = finnRollerIAndreSaker(identer, saksnumre, grense)
+        val aktørraderIAndreSaker = finnRollerIAndreSaker(identer, saksnumre, grense)
         val hennesVersjoner = repository.hentVersjoner(
             AKTOER_AUD,
             listOf(
@@ -91,7 +91,7 @@ class InnsynUttrekkService(private val repository: InnsynRepository) {
             ),
             grense,
         )
-        val rolleradIder = (rollerIAndreSaker.map { it.id } +
+        val rolleradIder = (aktørraderIAndreSaker.map { it.id } +
             hennesVersjoner.filter { it["saksnummer"] !in saksnumre }.map { it.getValue("id") as Long }).distinct()
         val rolleversjoner = repository.hentVersjoner(AKTOER_AUD, listOf("id" to rolleradIder), grense)
             .groupBy { it.getValue("id") as Long }
@@ -120,14 +120,14 @@ class InnsynUttrekkService(private val repository: InnsynRepository) {
         val saker = saksnumre.map { saksnummer ->
             lagSak(saksnummer, sakstabeller, behandlingstabeller, aktørVersjoner, fullmaktVersjoner, aktørHistorikk, feiledeHistorikkrader)
         }
-        val fullmektigRoller =
-            lagRollerIAndreSaker(identer, saksnumre, rollerIAndreSaker, aktørVersjoner, fullmaktVersjoner, aktørHistorikk, grense)
+        val rollerIAndreSaker =
+            lagRollerIAndreSaker(identer, saksnumre, aktørraderIAndreSaker, aktørVersjoner, fullmaktVersjoner, aktørHistorikk, grense)
         val treff = søkIAndresSøknader(identer.folkeregisteridenter, saksnumre.toSet(), grense)
 
         val brukerrader = sakstabeller.values.flatten() + behandlingstabeller.values.flatten() +
             (aktørVersjoner + aktørHistorikk).filter { it["saksnummer"] in saksnumre }
 
-        return Databaseuttrekk(saker, fullmektigRoller, treff, brukerrader, grense.tegn)
+        return Databaseuttrekk(saker, rollerIAndreSaker, treff, brukerrader, grense.tegn)
     }
 
     private fun hentSakstabeller(saksnumre: List<String>, grense: Uttrekksgrense): Map<InnsynTabell, List<Rad>> {
