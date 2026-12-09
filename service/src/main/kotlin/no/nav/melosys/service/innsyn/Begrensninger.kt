@@ -3,10 +3,13 @@ package no.nav.melosys.service.innsyn
 /** Det Melosys ikke kan svare på. Står i «Om uttrekket», så et tomt felt ikke leses som «ingen har endret dette». */
 internal object Begrensninger {
     val faste: List<String> = listOf(
-        "Endringer: De fleste tabellene lagrer ikke hvem som endret dem. De ni som gjør det, har bare hvem som registrerte " +
-            "raden og hvem som endret den sist (registrertAv, registrert, endretAv, endret). Før-verdiene lagres ikke. Av det " +
-            "som gjelder personen, har bare aktører og fullmakter versjonshistorikk (aktørVersjoner og fullmaktVersjoner), og " +
-            "bare sak, behandling, resultat og aktør har en rad per endring i statushistorikken (historikk).",
+        "Endringer: De fleste tabellene lagrer ikke hvem som endret dem. Ni tabeller har hvem som registrerte raden og " +
+            "hvem som endret den sist (registrertAv, registrert, endretAv, endret). Utkast til brev, tilbakelagte oppgaver " +
+            "og anmodningsperioder har hvem som lagret utkastet, la oppgaven tilbake eller sendte anmodningen. Utenom " +
+            "statushistorikken og versjonene lagres ikke før-verdiene. Av det som gjelder personen, har bare aktører og " +
+            "fullmakter versjonshistorikk (aktørVersjoner og fullmaktVersjoner), og bare sak, behandling, resultat og aktør " +
+            "har en rad per endring i statushistorikken (historikk). Migreringer har senere skrevet om koder i gamle " +
+            "historikkrader, blant annet behandlingstype, behandlingstema, resultattype, behandlingsmåte og rolle.",
         "Overskrevet «endret av» og «registrert av»: En migrering i desember 2019 satte endretAv = MELOSYS på alle saker " +
             "og behandlinger som fantes da. Den satte også registrertAv = MELOSYS på behandlinger som da gjaldt forespørsel " +
             "om trygdetid eller øvrige SED-er (i dag behandlingstema TRYGDETID og FORESPØRSEL_TRYGDEMYNDIGHET), og på sakene " +
@@ -17,11 +20,11 @@ internal object Begrensninger {
             "det etterlater ingen versjoner, og aktører og fullmakter som ikke er endret siden, har ingen versjoner.",
         "Roller i andres saker: En aktør i en annen sak kan ha blitt endret fra én person eller virksomhet til en annen. " +
             "For en rolle hun har eller har hatt der, er versjonene bare med fra tiden hun hadde rollen, og bare fra " +
-            "4.1.2024, da versjonshistorikken startet. Når rollen gikk over til en annen, står bare at det skjedde og når, " +
-            "ikke hvem den gikk til. Statushistorikken (aktørHistorikk) for slike roller er bare med når rollen var registrert " +
+            "4.1.2024, da versjonshistorikken startet. Når rollen gikk over til en annen, står bare at det skjedde, når og " +
+            "hvem som gjorde endringen, ikke hvem rollen gikk til. Statushistorikken (aktørHistorikk) for slike roller er bare med når rollen var registrert " +
             "på aktør-id-en hennes, så en fullmektig som er registrert med fødselsnummer, har ingen statushistorikk i " +
-            "uttrekket. For slike roller er feiledeHistorikkrader alltid tom, fordi en feilet historikkrad ikke kan knyttes til " +
-            "henne.",
+            "uttrekket. For slike roller er feiledeHistorikkrader alltid tom, fordi en feilet historikkrad bare viser hvilken " +
+            "aktørrad det gjaldt, ikke hvem som hadde rollen da.",
         "Navn i registrertAv og endretAv: MELOSYS betyr at systemet gjorde endringen uten at en saksbehandler var " +
             "knyttet til den, for eksempel ved mottak av en SED, eller at en migrering skrev over navnet. En NAV-ident " +
             "betyr ikke alltid at saksbehandleren gjorde endringen selv: steg i saksflyten som en saksbehandler startet, " +
@@ -56,9 +59,11 @@ internal object Begrensninger {
             "i dette uttrekket og krever et eget oppslag.",
         "Andre personer med adressebeskyttelse: Uttrekket kan ha opplysninger om familiemedlemmer og fullmektiger. Har noen " +
             "av dem adressebeskyttelse, er de merket i andrePersoner, og NKS må vurdere dem før noe sendes brukeren.",
-        "Innhold i andre systemer: Dokumenter og brev ligger i Joark og ses i Gosys. SED-innhold ligger i RINA og er " +
-            "journalført i Joark. Oppgaver ligger i Oppgave, fakturaer i faktureringskomponenten og OEBS, medlemsperioder " +
-            "i MEDL. Uttrekket har bare referansene Melosys lagrer.",
+        "Innhold i andre systemer: Dokumenter og brev ligger i Joark og ses i Gosys. SED-innhold ligger i RINA, og de " +
+            "fleste SED-er er også journalført i Joark. Oppgaver ligger i Oppgave og fakturaer i faktureringskomponenten og " +
+            "OEBS. Medlemskaps- og unntaksperioder ligger i MEDL, der også andre enn Melosys kan ha registrert perioder. " +
+            "Uttrekket har referansene og kopiene Melosys selv har lagret (saksopplysninger og mottatteOpplysninger), men " +
+            "ikke selve dokumentene, brevene eller fakturaene.",
     )
 
     fun ikkeSjekketForAdressebeskyttelse(antall: Int) =
