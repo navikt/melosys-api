@@ -28,6 +28,7 @@ import io.mockk.verifyOrder
 import no.nav.melosys.exception.FunksjonellException
 import no.nav.melosys.exception.IkkeFunnetException
 import no.nav.melosys.exception.IntegrasjonException
+import no.nav.melosys.exception.KonfliktException
 import no.nav.melosys.exception.SikkerhetsbegrensningException
 import no.nav.melosys.exception.TekniskException
 import no.nav.melosys.integrasjon.pdl.PDLClientImpl
@@ -300,6 +301,31 @@ class InnsynServiceTest {
         } finally {
             pdl.stop()
         }
+    }
+
+    @Test
+    fun `nytt uttrekk mens et annet kjører gir 409 uten auditlogg og uten oppslag`() {
+        var feilIAndreUttrekk: Throwable? = null
+        every { uttrekkService.hent(any(), any(), any()) } answers {
+            feilIAndreUttrekk = runCatching { service.hentUttrekk(InnsynForespørsel(DNR, REFERANSE)) }.exceptionOrNull()
+            tomtUttrekk
+        }
+
+        service.hentUttrekk(InnsynForespørsel(DNR, REFERANSE))
+
+        feilIAndreUttrekk.shouldBeInstanceOf<KonfliktException>().message shouldBe
+            "Et annet innsynsuttrekk kjører allerede. Prøv igjen om ett minutt."
+        verify(exactly = 1) { auditLogger.log(any()) }
+        verify(exactly = 1) { persondataService.hentIdenterMedHistorikk(any(), any()) }
+    }
+
+    @Test
+    fun `et uttrekk som feiler, hindrer ikke neste uttrekk`() {
+        every { tilgangsmaskinen.harTilgangEtterKjerneregler(FNR) } returns false andThen true
+
+        shouldThrow<SikkerhetsbegrensningException> { service.hentUttrekk(InnsynForespørsel(DNR, REFERANSE)) }
+
+        service.hentUttrekk(InnsynForespørsel(DNR, REFERANSE)).omUttrekket.referanse shouldBe REFERANSE
     }
 
     private fun medLoggfanger(blokk: () -> Unit): List<ILoggingEvent> {

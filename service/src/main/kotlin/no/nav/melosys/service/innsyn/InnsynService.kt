@@ -5,6 +5,7 @@ import no.nav.melosys.config.observability.Traceparent
 import no.nav.melosys.exception.FunksjonellException
 import no.nav.melosys.exception.IkkeFunnetException
 import no.nav.melosys.exception.IntegrasjonException
+import no.nav.melosys.exception.KonfliktException
 import no.nav.melosys.exception.SikkerhetsbegrensningException
 import no.nav.melosys.exception.TekniskException
 import no.nav.melosys.integrasjon.pdl.dto.identer.Ident
@@ -19,6 +20,7 @@ import no.nav.melosys.sikkerhet.logging.AuditLogger
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Service
 import java.time.LocalDateTime
+import java.util.concurrent.Semaphore
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 import kotlin.time.toJavaDuration
@@ -41,12 +43,28 @@ class InnsynService(
     private val andrePersonerOppslag: AndrePersonerOppslag,
     private val tidsfrist: java.time.Duration = TIDSFRIST,
 ) {
+    /**
+     * Et uttrekk kan holde om lag 85 MB av heapen podden deler med saksbehandlingen, og leser hele
+     * `mottatteopplysninger`. Gjelder per pod.
+     */
+    private val ettUttrekkOmGangen = Semaphore(1)
 
     fun hentUttrekk(forespørsel: InnsynForespørsel): InnsynUttrekk {
         val frist = Tidsfrist(tidsfrist.toKotlinDuration())
         avvisMaskintoken()
         val ident = validerIdent(forespørsel.ident)
         val referanse = validerReferanse(forespørsel.referanse)
+        if (!ettUttrekkOmGangen.tryAcquire()) {
+            throw KonfliktException("Et annet innsynsuttrekk kjører allerede. Prøv igjen om ett minutt.")
+        }
+        try {
+            return taUttrekk(ident, referanse, frist)
+        } finally {
+            ettUttrekkOmGangen.release()
+        }
+    }
+
+    private fun taUttrekk(ident: String, referanse: String, frist: Tidsfrist): InnsynUttrekk {
         auditlogg(ident, referanse)
         log.info { "Innsynsuttrekk startet" }
 
