@@ -77,7 +77,7 @@ class InnsynUttrekkServiceTest {
     }
 
     @Test
-    fun `rolle i en annen sak uten versjoner har bare historikken med aktør-id-en hennes`() {
+    fun `rolle i en annen sak uten versjoner har bare historikken med personens aktør-id`() {
         val rad = mapOf("id" to 7L, "saksnummer" to ANNEN_SAK)
         tabeller[InnsynTabeller.AKTOER] = listOf(rad + mapOf("rolle" to "FULLMEKTIG", "person_ident" to FNR))
         tabeller[InnsynTabeller.AKTOR_DVH] = listOf(
@@ -96,7 +96,7 @@ class InnsynUttrekkServiceTest {
     }
 
     @Test
-    fun `rolle i en annen sak med versjoner har bare historikken med aktør-id-en hennes og ingen feilede historikkrader`() {
+    fun `rolle i en annen sak med versjoner har bare historikken med personens aktør-id og ingen feilede historikkrader`() {
         val rad = mapOf("id" to 7L, "saksnummer" to ANNEN_SAK)
         tabeller[InnsynTabeller.AKTOER] = listOf(rad + mapOf("rolle" to "FULLMEKTIG", "person_ident" to FNR))
         versjoner[InnsynTabeller.AKTOER_AUD] = listOf(

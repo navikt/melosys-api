@@ -1,6 +1,8 @@
 package no.nav.melosys.service.innsyn
 
 import io.kotest.assertions.assertSoftly
+import io.kotest.assertions.withClue
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldEndWith
@@ -24,8 +26,8 @@ class BegrensningerTest {
         val treff = Begrensninger.faste.filter { it.startsWith("Roller i andres saker:") }
 
         treff shouldHaveSize 1
-        treff.single() shouldContain "versjonene bare med fra tiden hun hadde rollen, og bare fra 4.1.2024"
-        treff.single() shouldContain "bare med når rollen var registrert på aktør-id-en hennes"
+        treff.single() shouldContain "versjonene bare med fra tiden personen hadde rollen, og bare fra 4.1.2024"
+        treff.single() shouldContain "bare med når rollen var registrert på personens aktør-id"
         treff.single() shouldContain "en fullmektig som er registrert med fødselsnummer, har ingen statushistorikk i uttrekket"
         treff.single() shouldContain "feiledeHistorikkrader alltid tom"
         treff.single() shouldContain "står bare at det skjedde, når og hvem som gjorde endringen, ikke hvem rollen gikk til"
@@ -89,8 +91,8 @@ class BegrensningerTest {
         treff shouldHaveSize 1
         assertSoftly(treff.single()) {
             shouldContain(
-                "Saksflytens type, status og tidspunkter er med for saksflyter som er knyttet til en behandling i sakene " +
-                    "hennes (prosessinstanser)",
+                "Saksflytens type, status og tidspunkter er med for saksflyter som er knyttet til en behandling i " +
+                    "personens saker (prosessinstanser)",
             )
             shouldContain("Saksflyter som ikke er knyttet til en behandling, er ikke med")
         }
@@ -124,7 +126,7 @@ class BegrensningerTest {
 
         treff shouldHaveSize 1
         assertSoftly(treff.single()) {
-            shouldContain("Melosys finner dem ved aktørene i sakene hennes og ved fødselsnumre og d-numre")
+            shouldContain("Melosys finner dem ved aktørene i personens saker og ved fødselsnumre og d-numre")
             shouldContain("Et utenlandsk nummer som ser ut som et fødselsnummer, kan bli slått opp")
             shouldEndWith("De som har adressebeskyttelse, er merket i andrePersoner, og NKS må vurdere dem før noe sendes brukeren.")
             shouldNotContain("blir ikke slått opp eller merket")
@@ -140,12 +142,26 @@ class BegrensningerTest {
 
     @Test
     fun `sier at bare digitale søknader i andres saker er søkt`() {
-        val treff = Begrensninger.faste.filter { it.startsWith("Henne i andres saker:") }
+        val treff = Begrensninger.faste.filter { it.startsWith("Personen i andres saker:") }
 
         treff shouldHaveSize 1
         assertSoftly(treff.single()) {
             shouldContain("Digitale søknader i andres saker er søkt slik de kom inn (treffIAndresSøknader)")
             shouldContain("Søknader som ble registrert for hånd, og søknadsdata registrert i Melosys i andres saker, er ikke søkt")
+        }
+    }
+
+    @Test
+    fun `omtaler personen uten kjønnede pronomen`() {
+        val pronomen = Regex("""(?iU)\b(hun|henne|hennes|han|ham|hans)\b""")
+        val tekster = Begrensninger.faste + Begrensninger.ikkeSjekketForAdressebeskyttelse(2)
+
+        assertSoftly {
+            tekster.forEach { tekst ->
+                withClue(tekst.substringBefore(":")) {
+                    pronomen.findAll(tekst).map { it.value }.toList().shouldBeEmpty()
+                }
+            }
         }
     }
 }

@@ -32,13 +32,13 @@ class RolleversjonerTest {
     )
 
     @Test
-    fun `hennes versjoner i revisjonsrekkefølge, og versjonen som ga rollen til en annen uten hvem den gikk til`() {
-        val iHennesTid = Rolleversjoner(versjoner.shuffled(java.util.Random(1)), identer).iHennesTid
+    fun `personens versjoner i revisjonsrekkefølge, og versjonen som ga rollen til en annen uten hvem den gikk til`() {
+        val iPersonensTid = Rolleversjoner(versjoner.shuffled(java.util.Random(1)), identer).iPersonensTid
 
-        iHennesTid.map { it[InnsynRepository.REVISJON] } shouldBe listOf(10L, 12L, 15L, 20L, 22L)
-        InnsynUttrekkService.tilUttrekksrad(iHennesTid[2]).keys shouldBe
+        iPersonensTid.map { it[InnsynRepository.REVISJON] } shouldBe listOf(10L, 12L, 15L, 20L, 22L)
+        InnsynUttrekkService.tilUttrekksrad(iPersonensTid[2]).keys shouldBe
             setOf("id", "saksnummer", "revtype", "revisjonstidspunkt", "registrertAv", "endretAv")
-        iHennesTid.toString().let {
+        iPersonensTid.toString().let {
             it shouldNotContain ANNEN_FNR
             it shouldNotContain ANNEN_AKTØR_ID
             it shouldNotContain "UTL-5"
@@ -48,7 +48,7 @@ class RolleversjonerTest {
     }
 
     @Test
-    fun `fullmaktversjoner bare fra hennes tid, ikke fra revisjonen rollen gikk til en annen eller slettingen av den andres fullmakt`() {
+    fun `fullmaktversjoner bare fra personens tid, ikke fra revisjonen rollen gikk til en annen eller slettingen av den andres fullmakt`() {
         val rolleversjoner = Rolleversjoner(versjoner, identer)
         val fullmaktversjoner = listOf(
             fullmaktversjon(5, "ADD"),
@@ -64,16 +64,16 @@ class RolleversjonerTest {
             fullmaktversjon(30, "MOD"),
         )
 
-        fullmaktversjoner.filter(rolleversjoner::erFraHennesTid).map { it[InnsynRepository.REVISJON] to it["revtype"] } shouldBe
+        fullmaktversjoner.filter(rolleversjoner::erFraPersonensTid).map { it[InnsynRepository.REVISJON] to it["revtype"] } shouldBe
             listOf(10L to "ADD", 12L to "MOD", 20L to "ADD", 22L to "DEL", 30L to "MOD")
     }
 
     @Test
-    fun `uten versjoner er ingen fullmaktversjoner fra hennes tid`() {
+    fun `uten versjoner er ingen fullmaktversjoner fra personens tid`() {
         val rolleversjoner = Rolleversjoner(emptyList(), identer)
 
-        rolleversjoner.iHennesTid.shouldBeEmpty()
-        listOf(fullmaktversjon(1, "ADD")).filter(rolleversjoner::erFraHennesTid).shouldBeEmpty()
+        rolleversjoner.iPersonensTid.shouldBeEmpty()
+        listOf(fullmaktversjon(1, "ADD")).filter(rolleversjoner::erFraPersonensTid).shouldBeEmpty()
     }
 
     companion object {

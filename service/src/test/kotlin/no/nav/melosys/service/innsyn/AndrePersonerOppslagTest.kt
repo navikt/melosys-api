@@ -24,16 +24,16 @@ class AndrePersonerOppslagTest {
     private val oppslag = AndrePersonerOppslag(persondataService)
 
     @Test
-    fun `finner personer i tekst, dokumenter og aktørrader, men ikke henne selv eller tall som ikke er fødselsnumre`() {
+    fun `finner personer i tekst, dokumenter og aktørrader, men ikke personen selv eller tall som ikke er fødselsnumre`() {
         every { persondataService.hentAdressebeskyttelser(any(), any()) } returns emptyList()
         val rader = listOf(
             mapOf(TABELL to "aktoer", "rolle" to "FULLMEKTIG", "person_ident" to FULLMEKTIG, "aktoer_id" to null),
-            mapOf(TABELL to "aktoer", "rolle" to "BRUKER", "person_ident" to null, "aktoer_id" to HENNES_AKTØR_ID),
-            mapOf(TABELL to "mottatteopplysninger", "data" to Tekstdokument("""{"barn": "$BARN", "bruker": "$HENNES_FNR"}""")),
+            mapOf(TABELL to "aktoer", "rolle" to "BRUKER", "person_ident" to null, "aktoer_id" to PERSONENS_AKTØR_ID),
+            mapOf(TABELL to "mottatteopplysninger", "data" to Tekstdokument("""{"barn": "$BARN", "bruker": "$PERSONENS_FNR"}""")),
             mapOf(TABELL to "behandlingsnotat", "tekst" to "Kontonummer 12345678911 og ${BARN}1, ektefelle $EKTEFELLE"),
         )
 
-        val personer = oppslag.finn(rader, setOf(HENNES_FNR, HENNES_AKTØR_ID), Tidsfrist.INGEN)
+        val personer = oppslag.finn(rader, setOf(PERSONENS_FNR, PERSONENS_AKTØR_ID), Tidsfrist.INGEN)
 
         personer.map { it.ident to it.funnetI } shouldBe listOf(
             FULLMEKTIG to listOf("aktoer.person_ident"),
@@ -128,8 +128,8 @@ class AndrePersonerOppslagTest {
     }
 
     companion object {
-        private const val HENNES_FNR = "15858540043"
-        private const val HENNES_AKTØR_ID = "1000000000101"
+        private const val PERSONENS_FNR = "15858540043"
+        private const val PERSONENS_AKTØR_ID = "1000000000101"
         private const val FULLMEKTIG = "11857040084"
         private const val BARN = "01881040014"
         private const val EKTEFELLE = "25928840045"

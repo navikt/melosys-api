@@ -333,7 +333,7 @@ class InnsynIT(
     }
 
     @Test
-    fun `rolle i en annen sak har bare versjonene fra tiden hun hadde den, og ingen historikk uten aktør-id-en hennes`() {
+    fun `rolle i en annen sak har bare versjonene fra tiden personen hadde den, og ingen historikk uten personens aktør-id`() {
         transaksjon.execute {
             fagsakRepository.save(annenSak(ROLLE_BYTTET_SAK, "1000000000206") {
                 medFullmektig { personIdent = FNR; setFullmaktstype(Fullmaktstype.FULLMEKTIG_SØKNAD) }
@@ -377,13 +377,13 @@ class InnsynIT(
     }
 
     @Test
-    fun `rolle hun mistet til en annen og fikk tilbake, har bare hennes versjoner, fullmakter og historikk fra begge periodene`() {
+    fun `rolle personen mistet til en annen og fikk tilbake, har bare personens versjoner, fullmakter og historikk fra begge periodene`() {
         transaksjon.execute {
             fagsakRepository.save(annenSak(ROLLE_TILBAKE_SAK, "1000000000208") {
                 medFullmektig { aktørId = AKTØR_ID; setFullmaktstype(Fullmaktstype.FULLMEKTIG_SØKNAD) }
             })
         }
-        endreFullmektig(ROLLE_TILBAKE_SAK) { utenlandskPersonId = "UTL-HENNES-1" }
+        endreFullmektig(ROLLE_TILBAKE_SAK) { utenlandskPersonId = "UTL-PERSONEN-1" }
         endreFullmektig(ROLLE_TILBAKE_SAK) {
             aktørId = ANNEN_AKTØR_ID; personIdent = FULLMEKTIG; utenlandskPersonId = null
             setFullmaktstype(Fullmaktstype.FULLMEKTIG_ARBEIDSGIVER)
@@ -393,7 +393,7 @@ class InnsynIT(
             aktørId = AKTØR_ID; personIdent = null; utenlandskPersonId = null
             setFullmaktstype(Fullmaktstype.FULLMEKTIG_SØKNAD)
         }
-        endreFullmektig(ROLLE_TILBAKE_SAK) { utenlandskPersonId = "UTL-HENNES-2" }
+        endreFullmektig(ROLLE_TILBAKE_SAK) { utenlandskPersonId = "UTL-PERSONEN-2" }
 
         val rolle = uttrekkService.hent(Personidenter(listOf(DNR, FNR), listOf(AKTØR_ID)), Long.MAX_VALUE)
             .rollerIAndreSaker.single { it.saksnummer == ROLLE_TILBAKE_SAK }
@@ -401,7 +401,7 @@ class InnsynIT(
         assertSoftly {
             rolle.aktører.single()["aktoerId"] shouldBe AKTØR_ID
             rolle.aktørVersjoner.map { it["revtype"] to it["utenlandskPersonId"] } shouldBe listOf(
-                "ADD" to null, "MOD" to "UTL-HENNES-1", "MOD" to null, "MOD" to null, "MOD" to "UTL-HENNES-2",
+                "ADD" to null, "MOD" to "UTL-PERSONEN-1", "MOD" to null, "MOD" to null, "MOD" to "UTL-PERSONEN-2",
             )
             rolle.aktørVersjoner.map { it["aktoerId"] } shouldBe listOf(AKTØR_ID, AKTØR_ID, null, AKTØR_ID, AKTØR_ID)
             rolle.aktørVersjoner[2].keys shouldContainExactlyInAnyOrder
@@ -409,7 +409,7 @@ class InnsynIT(
             rolle.fullmaktVersjoner.map { it["revtype"] to it["type"] } shouldBe
                 listOf("ADD" to "FULLMEKTIG_SØKNAD", "ADD" to "FULLMEKTIG_SØKNAD")
             rolle.aktørHistorikk.map { it["aktoerId"] }.toSet() shouldBe setOf(AKTØR_ID)
-            rolle.aktørHistorikk.mapNotNull { it["utenlandskPersonId"] } shouldBe listOf("UTL-HENNES-1", "UTL-HENNES-2")
+            rolle.aktørHistorikk.mapNotNull { it["utenlandskPersonId"] } shouldBe listOf("UTL-PERSONEN-1", "UTL-PERSONEN-2")
             rolle.feiledeHistorikkrader.shouldBeEmpty()
             listOf(rolle.toString(), jacksonObjectMapper().writeValueAsString(rolle)).forEach { tekst ->
                 listOf("FULLMEKTIG_ARBEIDSGIVER", "FULLMEKTIG_TRYGDEAVGIFT", ANNEN_AKTØR_ID, FULLMEKTIG, "UTL-ANNEN").forEach {
@@ -636,7 +636,7 @@ class InnsynIT(
         )
     }
 
-    /** Andres saker: hun har vært fullmektig på én, er fullmektig med d-nummeret på en annen, og står i søknader. */
+    /** Andres saker: personen har vært fullmektig på én, er fullmektig med d-nummeret på en annen, og står i søknader. */
     private fun lagAndresSaker() {
         transaksjon.execute {
             fagsakRepository.save(annenSak(FJERNET_FULLMEKTIG_SAK, "1000000000201") {

@@ -24,18 +24,18 @@ internal object Begrensninger {
         "Versjonshistorikken er ny: Versjonene av aktører og fullmakter finnes fra 4.1.2024. Endringer og slettinger før " +
             "det etterlater ingen versjoner, og aktører og fullmakter som ikke er endret siden, har ingen versjoner.",
         "Roller i andres saker: En aktør i en annen sak kan ha blitt endret fra én person eller virksomhet til en " +
-            "annen. For en rolle hun har eller har hatt der, er versjonene bare med fra tiden hun hadde rollen, og " +
-            "bare fra 4.1.2024, da versjonshistorikken startet. Når rollen gikk over til en annen, står bare at det " +
-            "skjedde, når og hvem som gjorde endringen, ikke hvem rollen gikk til. Statushistorikken " +
-            "(aktørHistorikk) for slike roller er bare med når rollen var registrert på aktør-id-en hennes, så en " +
+            "annen. For en rolle personen har eller har hatt der, er versjonene bare med fra tiden personen hadde " +
+            "rollen, og bare fra 4.1.2024, da versjonshistorikken startet. Når rollen gikk over til en annen, står " +
+            "bare at det skjedde, når og hvem som gjorde endringen, ikke hvem rollen gikk til. Statushistorikken " +
+            "(aktørHistorikk) for slike roller er bare med når rollen var registrert på personens aktør-id, så en " +
             "fullmektig som er registrert med fødselsnummer, har ingen statushistorikk i uttrekket. For slike " +
             "roller er feiledeHistorikkrader alltid tom, fordi en feilet historikkrad bare viser hvilken aktørrad " +
             "det gjaldt, ikke hvem som hadde rollen da.",
         "Navn i registrertAv og endretAv: MELOSYS betyr at systemet gjorde endringen uten at en saksbehandler var " +
             "knyttet til den, for eksempel ved mottak av en SED, eller at en migrering skrev over navnet. En NAV-ident " +
             "betyr ikke alltid at saksbehandleren gjorde endringen selv: steg i saksflyten som en saksbehandler startet, " +
-            "får identen hennes. Et applikasjonsnavn betyr at en annen tjeneste gjorde endringen. MELOSYS-8174-PATCH og " +
-            "MELOSYS-8351-PATCH betyr at en datafiks laget raden.",
+            "får saksbehandlerens ident. Et applikasjonsnavn betyr at en annen tjeneste gjorde endringen. " +
+            "MELOSYS-8174-PATCH og MELOSYS-8351-PATCH betyr at en datafiks laget raden.",
         "Slettinger: De er harde. En slettet periode, avklart faktum, mottatt opplysning eller vedtaksmetadata " +
             "finnes ikke etterpå. Bare aktører og fullmakter (versjonene) og sak, behandling og aktør (rader med " +
             "dmlFlagg D i historikken) etterlater spor. Et slettet vedtaksresultat får aldri en rad i historikken, " +
@@ -55,15 +55,15 @@ internal object Begrensninger {
             "har bare noen av oppslagene i Melosys, blant annet når en behandling eller et dokument åpnes og ved " +
             "søk på sak eller person. Oppslaget logges på brukeren i saken eller dokumentet, ikke på andre personer " +
             "i saken. Oppslag direkte i databasen står ikke der.",
-        "Henne i andres saker: Digitale søknader i andres saker er søkt slik de kom inn (treffIAndresSøknader), med " +
+        "Personen i andres saker: Digitale søknader i andres saker er søkt slik de kom inn (treffIAndresSøknader), med " +
             "saksnummer og hvor i søknaden identen står. Søknader som ble registrert for hånd, og søknadsdata " +
-            "registrert i Melosys i andres saker, er ikke søkt. Registeropplysninger om henne som er lagret i " +
+            "registrert i Melosys i andres saker, er ikke søkt. Registeropplysninger om personen som er lagret i " +
             "andres saker, for eksempel familieopplysninger fra PDL, er heller ikke søkt.",
         "Tilbakelagte oppgaver: Bare for den nåværende oppgaven på hver behandling; tabellen har ingen kobling til eldre " +
             "oppgaver.",
         "Tekniske data: Saksflytens data, steg og feilmeldinger, låser, versjonsnumre, kodeverk og tekstblokker er " +
             "ikke med. Noe av dette kan inneholde personopplysninger. Saksflytens type, status og tidspunkter er " +
-            "med for saksflyter som er knyttet til en behandling i sakene hennes (prosessinstanser). Saksflyter som " +
+            "med for saksflyter som er knyttet til en behandling i personens saker (prosessinstanser). Saksflyter som " +
             "ikke er knyttet til en behandling, er ikke med.",
         "melosys-eessi: Lagrer ikke hvem som gjorde noe. Koblingen mellom RINA-sak og fødselsnummer har ikke tidspunkt, og " +
             "sendte SED-er har ikke tidspunkt.",
@@ -72,7 +72,7 @@ internal object Begrensninger {
             "databaser med personopplysninger. De er ikke med " +
             "i dette uttrekket og krever et eget oppslag.",
         "Andre personer med adressebeskyttelse: Uttrekket kan ha opplysninger om andre personer, for eksempel " +
-            "familiemedlemmer og fullmektiger. Melosys finner dem ved aktørene i sakene hennes og ved fødselsnumre " +
+            "familiemedlemmer og fullmektiger. Melosys finner dem ved aktørene i personens saker og ved fødselsnumre " +
             "og d-numre (11 sifre) andre steder i det som er lagret, og slår dem opp i PDL. Personer som bare står " +
             "med navn, med aktør-id utenfor aktørene, eller med et utenlandsk nummer, blir ikke funnet. Et " +
             "utenlandsk nummer som ser ut som et fødselsnummer, kan bli slått opp. De som har adressebeskyttelse, " +

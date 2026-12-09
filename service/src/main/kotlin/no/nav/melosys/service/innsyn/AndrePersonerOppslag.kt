@@ -23,13 +23,13 @@ private val log = KotlinLogging.logger { }
 @Component
 class AndrePersonerOppslag(private val persondataService: PersondataService) {
 
-    fun finn(rader: List<Rad>, hennes: Set<String>, frist: Tidsfrist): List<AnnenPerson> {
+    fun finn(rader: List<Rad>, personensIdenter: Set<String>, frist: Tidsfrist): List<AnnenPerson> {
         val funnet = linkedMapOf<String, MutableSet<String>>()
         rader.forEach { rad ->
             rad.forEach { (kolonne, verdi) ->
                 if (kolonne != TABELL) {
                     identerI(rad.tabellnavn, kolonne, verdi)
-                        .filter { it !in hennes }
+                        .filter { it !in personensIdenter }
                         .forEach { funnet.getOrPut(it) { linkedSetOf() }.add("${rad.tabellnavn}.$kolonne") }
                 }
             }
