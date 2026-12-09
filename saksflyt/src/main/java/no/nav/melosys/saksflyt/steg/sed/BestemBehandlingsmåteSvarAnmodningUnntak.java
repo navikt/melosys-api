@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import io.getunleash.Unleash;
 import io.micrometer.core.instrument.Metrics;
 import no.nav.melosys.domain.Anmodningsperiode;
 import no.nav.melosys.domain.Behandlingsmaate;
@@ -19,6 +20,7 @@ import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingsstatus;
 import no.nav.melosys.exception.TekniskException;
 import no.nav.melosys.exception.ValideringException;
 import no.nav.melosys.exception.validering.KontrollfeilDto;
+import no.nav.melosys.featuretoggle.ToggleName;
 import no.nav.melosys.saksflyt.steg.StegBehandler;
 import no.nav.melosys.saksflytapi.domain.ProsessDataKey;
 import no.nav.melosys.saksflytapi.domain.ProsessSteg;
@@ -53,19 +55,22 @@ public class BestemBehandlingsmåteSvarAnmodningUnntak implements StegBehandler 
     private final VedtaksfattingFasade vedtaksfattingFasade;
     private final LovvalgsperiodeService lovvalgsperiodeService;
     private final FerdigbehandlingKontrollFacade ferdigbehandlingKontrollFacade;
+    private final Unleash unleash;
 
     public BestemBehandlingsmåteSvarAnmodningUnntak(AnmodningsperiodeService anmodningsperiodeService,
                                                     BehandlingService behandlingService,
                                                     BehandlingsresultatService behandlingsresultatService,
                                                     VedtaksfattingFasade vedtaksfattingFasade,
                                                     LovvalgsperiodeService lovvalgsperiodeService,
-                                                    FerdigbehandlingKontrollFacade ferdigbehandlingKontrollFacade) {
+                                                    FerdigbehandlingKontrollFacade ferdigbehandlingKontrollFacade,
+                                                    Unleash unleash) {
         this.anmodningsperiodeService = anmodningsperiodeService;
         this.behandlingService = behandlingService;
         this.behandlingsresultatService = behandlingsresultatService;
         this.vedtaksfattingFasade = vedtaksfattingFasade;
         this.lovvalgsperiodeService = lovvalgsperiodeService;
         this.ferdigbehandlingKontrollFacade = ferdigbehandlingKontrollFacade;
+        this.unleash = unleash;
     }
 
     static {
@@ -109,8 +114,15 @@ public class BestemBehandlingsmåteSvarAnmodningUnntak implements StegBehandler 
                                            Anmodningsperiode anmodningsperiode,
                                            MelosysEessiMelding melosysEessiMelding) {
         return anmodningsperiode.getAnmodningsperiodeSvar().erInnvilgelse()
+            && !skalBeregneTrygdeavgift(anmodningsperiode)
             && !melosysEessiMelding.inneholderYtterligereInformasjon()
             && behandlingService.hentBehandlingMedSaksopplysninger(behandlingID).harStatus(Behandlingsstatus.ANMODNING_UNNTAK_SENDT);
+    }
+
+    // Trygdeavgift beregnes av saksbehandler, så svaret må behandles manuelt.
+    private boolean skalBeregneTrygdeavgift(Anmodningsperiode anmodningsperiode) {
+        return unleash.isEnabled(ToggleName.MELOSYS_ARTIKKEL_16_FORSKUDDSFAKTURERING)
+            && Boolean.TRUE.equals(anmodningsperiode.getSkalBeregneTrygdeavgift());
     }
 
     private void fattVedtak(long behandlingID) {

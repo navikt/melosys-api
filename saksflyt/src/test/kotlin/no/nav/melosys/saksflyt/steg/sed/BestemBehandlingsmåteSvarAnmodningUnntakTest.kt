@@ -1,5 +1,6 @@
 package no.nav.melosys.saksflyt.steg.sed
 
+import io.getunleash.FakeUnleash
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.mockk.*
@@ -16,6 +17,7 @@ import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingsresultattyper
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingsstatus
 import no.nav.melosys.exception.ValideringException
 import no.nav.melosys.exception.validering.KontrollfeilDto
+import no.nav.melosys.featuretoggle.ToggleName
 import no.nav.melosys.saksflytapi.domain.*
 import no.nav.melosys.service.LovvalgsperiodeService
 import no.nav.melosys.service.behandling.BehandlingService
@@ -49,6 +51,8 @@ class BestemBehandlingsmåteSvarAnmodningUnntakTest {
     @MockK
     private lateinit var ferdigbehandlingKontrollFacade: FerdigbehandlingKontrollFacade
 
+    private val unleash = FakeUnleash()
+
     private lateinit var bestemBehandlingsmåteSvarAnmodningUnntak: BestemBehandlingsmåteSvarAnmodningUnntak
 
     private val lovvalgsperiodeSlot = slot<Collection<Lovvalgsperiode>>()
@@ -67,7 +71,8 @@ class BestemBehandlingsmåteSvarAnmodningUnntakTest {
             behandlingsresultatService,
             vedtakService,
             lovvalgsperiodeService,
-            ferdigbehandlingKontrollFacade
+            ferdigbehandlingKontrollFacade,
+            unleash
         )
         every { anmodningsperiodeService.hentAnmodningsperioder(any()) } returns Collections.singleton(anmodningsperiode)
         every { ferdigbehandlingKontrollFacade.kontroller(any(), any(), any(), any()) } returns emptyList()
@@ -259,6 +264,68 @@ class BestemBehandlingsmåteSvarAnmodningUnntakTest {
             .shouldHaveSize(1)
             .single()
             .innvilgelsesresultat shouldBe InnvilgelsesResultat.INNVILGET
+    }
+
+    @Test
+    fun `utfør skal sette status til svar anmodning mottatt når trygdeavgift skal beregnes og toggle er på`() {
+        unleash.enable(ToggleName.MELOSYS_ARTIKKEL_16_FORSKUDDSFAKTURERING)
+        anmodningsperiode.skalBeregneTrygdeavgift = true
+        val behandling = mockInnvilgelseUtenYtterligereInformasjon()
+
+
+        bestemBehandlingsmåteSvarAnmodningUnntak.utfør(lagProsessinstansMedInnvilgelse(behandling))
+
+
+        verify(exactly = 0) { vedtakService.fattVedtak(any(), any<FattVedtakRequest>()) }
+        verify { behandlingService.endreStatus(any<Long>(), Behandlingsstatus.SVAR_ANMODNING_MOTTATT) }
+    }
+
+    @Test
+    fun `utfør skal fatte vedtak når trygdeavgift skal beregnes men toggle er av`() {
+        unleash.disable(ToggleName.MELOSYS_ARTIKKEL_16_FORSKUDDSFAKTURERING)
+        anmodningsperiode.skalBeregneTrygdeavgift = true
+        val behandling = mockInnvilgelseUtenYtterligereInformasjon()
+
+
+        bestemBehandlingsmåteSvarAnmodningUnntak.utfør(lagProsessinstansMedInnvilgelse(behandling))
+
+
+        verify { vedtakService.fattVedtak(behandling.id, any<FattVedtakRequest>()) }
+        verify(exactly = 0) { behandlingService.endreStatus(any<Long>(), any()) }
+    }
+
+    @Test
+    fun `utfør skal fatte vedtak når trygdeavgift ikke skal beregnes og toggle er på`() {
+        unleash.enable(ToggleName.MELOSYS_ARTIKKEL_16_FORSKUDDSFAKTURERING)
+        anmodningsperiode.skalBeregneTrygdeavgift = false
+        val behandling = mockInnvilgelseUtenYtterligereInformasjon()
+
+
+        bestemBehandlingsmåteSvarAnmodningUnntak.utfør(lagProsessinstansMedInnvilgelse(behandling))
+
+
+        verify { vedtakService.fattVedtak(behandling.id, any<FattVedtakRequest>()) }
+        verify(exactly = 0) { behandlingService.endreStatus(any<Long>(), any()) }
+    }
+
+    private fun mockInnvilgelseUtenYtterligereInformasjon(): Behandling {
+        anmodningsperiode.anmodningsperiodeSvar.anmodningsperiodeSvarType = Anmodningsperiodesvartyper.INNVILGELSE
+        val behandling = lagBehandling(Behandlingsstatus.ANMODNING_UNNTAK_SENDT)
+        every { behandlingService.hentBehandlingMedSaksopplysninger(behandling.id) } returns behandling
+        every { behandlingService.endreStatus(any<Long>(), any()) } just Runs
+        every { vedtakService.fattVedtak(any(), any()) } just Runs
+        every { behandlingsresultatService.oppdaterBehandlingsMaate(any(), any()) } just Runs
+        every { lovvalgsperiodeService.lagreLovvalgsperioder(any(), any()) } returns emptyList()
+        return behandling
+    }
+
+    private fun lagProsessinstansMedInnvilgelse(behandling: Behandling) = Prosessinstans.forTest {
+        type = ProsessType.OPPRETT_SAK
+        status = ProsessStatus.KLAR
+        medData(ProsessDataKey.EESSI_MELDING, MelosysEessiMelding().apply {
+            svarAnmodningUnntak = SvarAnmodningUnntak(beslutning = SvarAnmodningUnntak.Beslutning.INNVILGELSE)
+        })
+        medBehandling(behandling)
     }
 
     private fun lagBehandling() = Behandling.forTest {
