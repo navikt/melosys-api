@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.time.ZoneOffset
 
 class ÅrsavregningIkkeSkattepliktigeIT(
     @Autowired private val årsavregningIkkeSkattepliktigeFinner: ÅrsavregningIkkeSkattepliktigeFinner,
@@ -136,21 +137,31 @@ class ÅrsavregningIkkeSkattepliktigeIT(
         }
 
         @Test
-        fun `skal ikke finne sak med tidligere FASTSATT_TRYGDEAVGIFT behandling`() {
-            val sakOppfyllerIkkeKrav = "MEL-OPPFYLLER-IKKE-KRAV"
+        fun `skal finne sak med fastsatt årsavregning for året før, registrert i året`() {
+            val sakOppfyllerKrav = "MEL-FASTSATT-ÅRET-FØR"
 
             lagBehandlingsresultat {
                 behandling {
-                    type = Behandlingstyper.ÅRSAVREGNING
                     status = Behandlingsstatus.AVSLUTTET
                     fagsak {
-                        saksnummer = sakOppfyllerIkkeKrav
+                        saksnummer = sakOppfyllerKrav
                         type = Sakstyper.FTRL
                         status = Saksstatuser.LOVVALG_AVKLART
                     }
                 }
-                type = Behandlingsresultattyper.FASTSATT_TRYGDEAVGIFT
+                type = Behandlingsresultattyper.MEDLEM_I_FOLKETRYGDEN
             }
+
+            lagFastsattÅrsavregning(sakOppfyllerKrav, ÅRSAVREGNING_ÅR - 1)
+
+            årsavregningIkkeSkattepliktigeFinner.finnSakerMedBehandlinger(FOM, TOM)
+                .filter { it.sak.saksnummer == sakOppfyllerKrav }
+                .shouldHaveSize(1)
+        }
+
+        @Test
+        fun `skal ikke finne sak med fastsatt årsavregning for året`() {
+            val sakOppfyllerIkkeKrav = "MEL-FASTSATT-ÅRET"
 
             lagBehandlingsresultat {
                 behandling {
@@ -164,13 +175,30 @@ class ÅrsavregningIkkeSkattepliktigeIT(
                 type = Behandlingsresultattyper.MEDLEM_I_FOLKETRYGDEN
             }
 
+            lagFastsattÅrsavregning(sakOppfyllerIkkeKrav, ÅRSAVREGNING_ÅR)
 
-            val sakerMedBehandlinger = årsavregningIkkeSkattepliktigeFinner.finnSakerMedBehandlinger(FOM, TOM)
-
-
-            sakerMedBehandlinger.filter { it.sak.saksnummer == sakOppfyllerIkkeKrav }
+            årsavregningIkkeSkattepliktigeFinner.finnSakerMedBehandlinger(FOM, TOM)
+                .filter { it.sak.saksnummer == sakOppfyllerIkkeKrav }
                 .shouldBeEmpty()
         }
+
+        private fun lagFastsattÅrsavregning(saksnummer: String, år: Int) =
+            lagBehandlingsresultat {
+                årsavregning {
+                    aar = år
+                }
+                behandling {
+                    type = Behandlingstyper.ÅRSAVREGNING
+                    status = Behandlingsstatus.AVSLUTTET
+                    fagsak {
+                        this.saksnummer = saksnummer
+                        type = Sakstyper.FTRL
+                        status = Saksstatuser.LOVVALG_AVKLART
+                    }
+                }
+                medlemskapsperioder.clear()
+                type = Behandlingsresultattyper.FASTSATT_TRYGDEAVGIFT
+            }
     }
 
     @Nested
@@ -333,6 +361,87 @@ class ÅrsavregningIkkeSkattepliktigeIT(
                 .shouldHaveSize(1)
                 .single()
                 .sak.saksnummer shouldBe sakOppfyllerKrav
+        }
+    }
+
+    @Nested
+    @DisplayName("Nyeste vedtak dekker året")
+    inner class NyesteVedtakDekkerÅret {
+        @Test
+        fun `skal ikke finne sak når nyeste vedtak har kuttet perioden før året`() {
+            val sakOppfyllerIkkeKrav = "MEL-KUTTET-FØR-ÅRET"
+
+            // Eldre vedtak: ikke-skattepliktig periode som dekker året
+            lagBehandlingsresultat {
+                behandling {
+                    status = Behandlingsstatus.AVSLUTTET
+                    fagsak {
+                        saksnummer = sakOppfyllerIkkeKrav
+                        type = Sakstyper.FTRL
+                        status = Saksstatuser.LOVVALG_AVKLART
+                    }
+                }
+                vedtakMetadata {
+                    vedtakstype = Vedtakstyper.FØRSTEGANGSVEDTAK
+                    vedtaksdato = VEDTAKSDATO_ELDST
+                }
+                medlemskapsperioder.clear()
+                medlemskapsperiode {
+                    innvilgelsesresultat = InnvilgelsesResultat.INNVILGET
+                    fom = FOM.minusYears(1)
+                    tom = TOM
+                    medlemskapstype = Medlemskapstyper.PLIKTIG
+                    trygdedekning = Trygdedekninger.FULL_DEKNING_FTRL
+                    bestemmelse = Folketrygdloven_kap2_bestemmelser.FTRL_KAP2_2_1
+                    trygdeavgiftsperiode {
+                        periodeFra = FOM.minusYears(1)
+                        periodeTil = TOM
+                        trygdeavgiftsbeløpMd = BigDecimal(500.0)
+                        trygdesats = BigDecimal(50)
+                        grunnlagSkatteforholdTilNorge {
+                            skatteplikttype = Skatteplikttype.IKKE_SKATTEPLIKTIG
+                        }
+                    }
+                }
+            }
+
+            // Nyere vedtak (ny vurdering eller delvis opphør): perioden slutter før året
+            lagBehandlingsresultat {
+                behandling {
+                    status = Behandlingsstatus.AVSLUTTET
+                    fagsak {
+                        saksnummer = sakOppfyllerIkkeKrav
+                        type = Sakstyper.FTRL
+                        status = Saksstatuser.LOVVALG_AVKLART
+                    }
+                }
+                vedtakMetadata {
+                    vedtakstype = Vedtakstyper.FØRSTEGANGSVEDTAK
+                    vedtaksdato = VEDTAKSDATO_NYEST
+                }
+                medlemskapsperioder.clear()
+                medlemskapsperiode {
+                    innvilgelsesresultat = InnvilgelsesResultat.INNVILGET
+                    fom = FOM.minusYears(1)
+                    tom = FOM.minusDays(1)
+                    medlemskapstype = Medlemskapstyper.PLIKTIG
+                    trygdedekning = Trygdedekninger.FULL_DEKNING_FTRL
+                    bestemmelse = Folketrygdloven_kap2_bestemmelser.FTRL_KAP2_2_1
+                    trygdeavgiftsperiode {
+                        periodeFra = FOM.minusYears(1)
+                        periodeTil = FOM.minusDays(1)
+                        trygdeavgiftsbeløpMd = BigDecimal(500.0)
+                        trygdesats = BigDecimal(50)
+                        grunnlagSkatteforholdTilNorge {
+                            skatteplikttype = Skatteplikttype.IKKE_SKATTEPLIKTIG
+                        }
+                    }
+                }
+            }
+
+            årsavregningIkkeSkattepliktigeFinner.finnSakerMedBehandlinger(FOM, TOM)
+                .filter { it.sak.saksnummer == sakOppfyllerIkkeKrav }
+                .shouldBeEmpty()
         }
     }
 
@@ -701,5 +810,7 @@ class ÅrsavregningIkkeSkattepliktigeIT(
         private val TOM = LocalDate.of(LocalDate.now().year, 12, 31)
         private val ÅRSAVREGNING_ÅR = FOM.year
         private const val TEST_FNR = "30856910039"
+        private val VEDTAKSDATO_ELDST = FOM.minusYears(1).atStartOfDay().toInstant(ZoneOffset.UTC)
+        private val VEDTAKSDATO_NYEST = FOM.minusMonths(1).atStartOfDay().toInstant(ZoneOffset.UTC)
     }
 }
