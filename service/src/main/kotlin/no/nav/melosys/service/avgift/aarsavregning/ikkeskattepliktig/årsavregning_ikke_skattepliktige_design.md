@@ -89,7 +89,8 @@ WHERE f.type = 'FTRL'
     - Siste vedtakstidspunkt
 4. **Medlemskapsperiode**: Delvis eller helt overlapp med oppgitt år
 5. **Skatteplikt**: "Ikke skattepliktig" for hele medlemskapsperioden
-6. **Unntak**: Ikke saker med tidligere årsavregningsbehandling med resultat FASTSATT_TRYGDEAVGIFT
+6. **Unntak**: Ikke saker med tidligere årsavregningsbehandling for året med resultat FASTSATT_TRYGDEAVGIFT
+7. **Nyeste vedtak dekker året**: Siste vedtak med avgiftspliktige perioder må ha en innvilget periode i året. Har et nyere vedtak kuttet perioden før året, gir ikke et eldre vedtak årsavregning for det.
 
 ### Behandlingsopprettelse
 

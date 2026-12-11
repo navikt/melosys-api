@@ -35,14 +35,14 @@ class ÅrsavregningIkkeSkattepliktigeIT(
     inner class Prosessgenerering {
         @Test
         fun `skal opprette årsavregningsbehandling via prosessinstans når sak oppfyller krav`() {
-            val sakOppfyllerKrav = "MEL-OPPFYLLER-KRAV"
+            val sakSomOppfyllerKrav = "MEL-OPPFYLLER-KRAV"
 
             lagBehandlingsresultat {
                 behandling {
                     tema = Behandlingstema.YRKESAKTIV
                     status = Behandlingsstatus.AVSLUTTET
                     fagsak {
-                        saksnummer = sakOppfyllerKrav
+                        saksnummer = sakSomOppfyllerKrav
                         type = Sakstyper.FTRL
                         status = Saksstatuser.LOVVALG_AVKLART
                         // Innhentingsbrevet (MELOSYS-8122) sendes til bruker, så saken må ha en bruker-aktør
@@ -91,7 +91,7 @@ class ÅrsavregningIkkeSkattepliktigeIT(
                 ThreadLocalAccessInfo.beforeExecuteProcess(randomUUID, "steg")
             }
 
-            fagsakRepository.findBySaksnummer(sakOppfyllerKrav)
+            fagsakRepository.findBySaksnummer(sakSomOppfyllerKrav)
                 .shouldBePresent().run {
                     withClue("Skal ha både førstegangsbehandling og årsavregning") {
                         behandlinger.shouldHaveSize(2)
@@ -114,13 +114,13 @@ class ÅrsavregningIkkeSkattepliktigeIT(
     inner class GrunnleggendeFiltrering {
         @Test
         fun `skal finne sak som oppfyller krav`() {
-            val sakOppfyllerKrav = "MEL-OPPFYLLER-KRAV"
+            val sakSomOppfyllerKrav = "MEL-OPPFYLLER-KRAV"
 
             lagBehandlingsresultat {
                 behandling {
                     status = Behandlingsstatus.AVSLUTTET
                     fagsak {
-                        saksnummer = sakOppfyllerKrav
+                        saksnummer = sakSomOppfyllerKrav
                         type = Sakstyper.FTRL
                         status = Saksstatuser.LOVVALG_AVKLART
                     }
@@ -130,21 +130,21 @@ class ÅrsavregningIkkeSkattepliktigeIT(
 
             val sakerMedBehandlinger = årsavregningIkkeSkattepliktigeFinner.finnSakerMedBehandlinger(FOM, TOM)
 
-            sakerMedBehandlinger.filter { it.sak.saksnummer == sakOppfyllerKrav }
+            sakerMedBehandlinger.filter { it.sak.saksnummer == sakSomOppfyllerKrav }
                 .shouldHaveSize(1)
                 .single()
-                .sak.saksnummer shouldBe sakOppfyllerKrav
+                .sak.saksnummer shouldBe sakSomOppfyllerKrav
         }
 
         @Test
         fun `skal finne sak med fastsatt årsavregning for året før, registrert i året`() {
-            val sakOppfyllerKrav = "MEL-FASTSATT-ÅRET-FØR"
+            val sakSomOppfyllerKrav = "MEL-FASTSATT-ÅRET-FØR"
 
             lagBehandlingsresultat {
                 behandling {
                     status = Behandlingsstatus.AVSLUTTET
                     fagsak {
-                        saksnummer = sakOppfyllerKrav
+                        saksnummer = sakSomOppfyllerKrav
                         type = Sakstyper.FTRL
                         status = Saksstatuser.LOVVALG_AVKLART
                     }
@@ -152,22 +152,22 @@ class ÅrsavregningIkkeSkattepliktigeIT(
                 type = Behandlingsresultattyper.MEDLEM_I_FOLKETRYGDEN
             }
 
-            lagFastsattÅrsavregning(sakOppfyllerKrav, ÅRSAVREGNING_ÅR - 1)
+            lagFastsattÅrsavregning(sakSomOppfyllerKrav, ÅRSAVREGNING_ÅR - 1)
 
             årsavregningIkkeSkattepliktigeFinner.finnSakerMedBehandlinger(FOM, TOM)
-                .filter { it.sak.saksnummer == sakOppfyllerKrav }
+                .filter { it.sak.saksnummer == sakSomOppfyllerKrav }
                 .shouldHaveSize(1)
         }
 
         @Test
         fun `skal ikke finne sak med fastsatt årsavregning for året`() {
-            val sakOppfyllerIkkeKrav = "MEL-FASTSATT-ÅRET"
+            val sakSomIkkeOppfyllerKrav = "MEL-FASTSATT-ÅRET"
 
             lagBehandlingsresultat {
                 behandling {
                     status = Behandlingsstatus.AVSLUTTET
                     fagsak {
-                        saksnummer = sakOppfyllerIkkeKrav
+                        saksnummer = sakSomIkkeOppfyllerKrav
                         type = Sakstyper.FTRL
                         status = Saksstatuser.LOVVALG_AVKLART
                     }
@@ -175,10 +175,10 @@ class ÅrsavregningIkkeSkattepliktigeIT(
                 type = Behandlingsresultattyper.MEDLEM_I_FOLKETRYGDEN
             }
 
-            lagFastsattÅrsavregning(sakOppfyllerIkkeKrav, ÅRSAVREGNING_ÅR)
+            lagFastsattÅrsavregning(sakSomIkkeOppfyllerKrav, ÅRSAVREGNING_ÅR)
 
             årsavregningIkkeSkattepliktigeFinner.finnSakerMedBehandlinger(FOM, TOM)
-                .filter { it.sak.saksnummer == sakOppfyllerIkkeKrav }
+                .filter { it.sak.saksnummer == sakSomIkkeOppfyllerKrav }
                 .shouldBeEmpty()
         }
 
@@ -215,7 +215,7 @@ class ÅrsavregningIkkeSkattepliktigeIT(
          */
         @Test
         fun `skal ikke finne sak når nyeste vurdering endrer til skattepliktig`() {
-            val sakOppfyllerIkkeKrav = "MEL-OPPFYLLER-IKKE-KRAV"
+            val sakSomIkkeOppfyllerKrav = "MEL-OPPFYLLER-IKKE-KRAV"
 
             // Første vurdering: IKKE_SKATTEPLIKTIG
             lagBehandlingsresultat {
@@ -223,7 +223,7 @@ class ÅrsavregningIkkeSkattepliktigeIT(
                     type = Behandlingstyper.FØRSTEGANG
                     status = Behandlingsstatus.AVSLUTTET
                     fagsak {
-                        saksnummer = sakOppfyllerIkkeKrav
+                        saksnummer = sakSomIkkeOppfyllerKrav
                         type = Sakstyper.FTRL
                         status = Saksstatuser.LOVVALG_AVKLART
                     }
@@ -252,7 +252,7 @@ class ÅrsavregningIkkeSkattepliktigeIT(
                     type = Behandlingstyper.FØRSTEGANG
                     status = Behandlingsstatus.AVSLUTTET
                     fagsak {
-                        saksnummer = sakOppfyllerIkkeKrav
+                        saksnummer = sakSomIkkeOppfyllerKrav
                         type = Sakstyper.FTRL
                         status = Saksstatuser.LOVVALG_AVKLART
                     }
@@ -279,7 +279,7 @@ class ÅrsavregningIkkeSkattepliktigeIT(
             val sakerMedBehandlinger = årsavregningIkkeSkattepliktigeFinner.finnSakerMedBehandlinger(FOM, TOM)
 
             // Verifiser at saken IKKE ble funnet
-            sakerMedBehandlinger.filter { it.sak.saksnummer == sakOppfyllerIkkeKrav }
+            sakerMedBehandlinger.filter { it.sak.saksnummer == sakSomIkkeOppfyllerKrav }
                 .shouldBeEmpty()
         }
 
@@ -294,7 +294,7 @@ class ÅrsavregningIkkeSkattepliktigeIT(
          */
         @Test
         fun `skal finne sak når nyeste vurdering endrer til ikke-skattepliktig`() {
-            val sakOppfyllerKrav = "MEL-OPPFYLLER-KRAV"
+            val sakSomOppfyllerKrav = "MEL-OPPFYLLER-KRAV"
 
             // Første vurdering: SKATTEPLIKTIG (eldre)
             lagBehandlingsresultat {
@@ -302,7 +302,7 @@ class ÅrsavregningIkkeSkattepliktigeIT(
                     status = Behandlingsstatus.AVSLUTTET
                     type = Behandlingstyper.FØRSTEGANG
                     fagsak {
-                        saksnummer = sakOppfyllerKrav
+                        saksnummer = sakSomOppfyllerKrav
                         type = Sakstyper.FTRL
                         status = Saksstatuser.LOVVALG_AVKLART
                     }
@@ -331,7 +331,7 @@ class ÅrsavregningIkkeSkattepliktigeIT(
                     status = Behandlingsstatus.AVSLUTTET
                     type = Behandlingstyper.FØRSTEGANG
                     fagsak {
-                        saksnummer = sakOppfyllerKrav
+                        saksnummer = sakSomOppfyllerKrav
                         type = Sakstyper.FTRL
                         status = Saksstatuser.LOVVALG_AVKLART
                     }
@@ -357,10 +357,10 @@ class ÅrsavregningIkkeSkattepliktigeIT(
             val sakerMedBehandlinger = årsavregningIkkeSkattepliktigeFinner.finnSakerMedBehandlinger(FOM, TOM)
 
             // Verifiser at saken ble funnet
-            sakerMedBehandlinger.filter { it.sak.saksnummer == sakOppfyllerKrav }
+            sakerMedBehandlinger.filter { it.sak.saksnummer == sakSomOppfyllerKrav }
                 .shouldHaveSize(1)
                 .single()
-                .sak.saksnummer shouldBe sakOppfyllerKrav
+                .sak.saksnummer shouldBe sakSomOppfyllerKrav
         }
     }
 
@@ -369,14 +369,14 @@ class ÅrsavregningIkkeSkattepliktigeIT(
     inner class NyesteVedtakDekkerÅret {
         @Test
         fun `skal ikke finne sak når nyeste vedtak har kuttet perioden før året`() {
-            val sakOppfyllerIkkeKrav = "MEL-KUTTET-FØR-ÅRET"
+            val sakSomIkkeOppfyllerKrav = "MEL-KUTTET-FØR-ÅRET"
 
             // Eldre vedtak: ikke-skattepliktig periode som dekker året
             lagBehandlingsresultat {
                 behandling {
                     status = Behandlingsstatus.AVSLUTTET
                     fagsak {
-                        saksnummer = sakOppfyllerIkkeKrav
+                        saksnummer = sakSomIkkeOppfyllerKrav
                         type = Sakstyper.FTRL
                         status = Saksstatuser.LOVVALG_AVKLART
                     }
@@ -410,7 +410,7 @@ class ÅrsavregningIkkeSkattepliktigeIT(
                 behandling {
                     status = Behandlingsstatus.AVSLUTTET
                     fagsak {
-                        saksnummer = sakOppfyllerIkkeKrav
+                        saksnummer = sakSomIkkeOppfyllerKrav
                         type = Sakstyper.FTRL
                         status = Saksstatuser.LOVVALG_AVKLART
                     }
@@ -440,7 +440,7 @@ class ÅrsavregningIkkeSkattepliktigeIT(
             }
 
             årsavregningIkkeSkattepliktigeFinner.finnSakerMedBehandlinger(FOM, TOM)
-                .filter { it.sak.saksnummer == sakOppfyllerIkkeKrav }
+                .filter { it.sak.saksnummer == sakSomIkkeOppfyllerKrav }
                 .shouldBeEmpty()
         }
     }
@@ -450,14 +450,14 @@ class ÅrsavregningIkkeSkattepliktigeIT(
     inner class Årsavregningsstatus {
         @Test
         fun `skal ikke finne sak med automatisk opprettet årsavregning for samme år`() {
-            val sakOppfyllerIkkeKrav = "MEL-OPPFYLLER-IKKE-KRAV"
+            val sakSomIkkeOppfyllerKrav = "MEL-OPPFYLLER-IKKE-KRAV"
 
             lagBehandlingsresultat {
                 behandling {
                     type = Behandlingstyper.FØRSTEGANG
                     status = Behandlingsstatus.AVSLUTTET
                     fagsak {
-                        saksnummer = sakOppfyllerIkkeKrav
+                        saksnummer = sakSomIkkeOppfyllerKrav
                         type = Sakstyper.FTRL
                         status = Saksstatuser.LOVVALG_AVKLART
                     }
@@ -474,7 +474,7 @@ class ÅrsavregningIkkeSkattepliktigeIT(
                     status = Behandlingsstatus.OPPRETTET
                     medBehandlingsårsakType(Behandlingsaarsaktyper.AUTOMATISK_OPPRETTELSE)
                     fagsak {
-                        saksnummer = sakOppfyllerIkkeKrav
+                        saksnummer = sakSomIkkeOppfyllerKrav
                         type = Sakstyper.FTRL
                         status = Saksstatuser.LOVVALG_AVKLART
                     }
@@ -486,20 +486,20 @@ class ÅrsavregningIkkeSkattepliktigeIT(
             val sakerMedBehandlinger = årsavregningIkkeSkattepliktigeFinner.finnSakerMedBehandlinger(FOM, TOM)
 
 
-            sakerMedBehandlinger.filter { it.sak.saksnummer == sakOppfyllerIkkeKrav }
+            sakerMedBehandlinger.filter { it.sak.saksnummer == sakSomIkkeOppfyllerKrav }
                 .shouldBeEmpty()
         }
 
         @Test
         fun `skal ikke finne sak med manuelt opprettet årsavregning for samme år`() {
-            val sakOppfyllerIkkeKrav = "MEL-MANUELL-ÅRSAVREGNING"
+            val sakSomIkkeOppfyllerKrav = "MEL-MANUELL-ÅRSAVREGNING"
 
             lagBehandlingsresultat {
                 behandling {
                     type = Behandlingstyper.FØRSTEGANG
                     status = Behandlingsstatus.AVSLUTTET
                     fagsak {
-                        saksnummer = sakOppfyllerIkkeKrav
+                        saksnummer = sakSomIkkeOppfyllerKrav
                         type = Sakstyper.FTRL
                         status = Saksstatuser.LOVVALG_AVKLART
                     }
@@ -516,7 +516,7 @@ class ÅrsavregningIkkeSkattepliktigeIT(
                     status = Behandlingsstatus.OPPRETTET
                     medBehandlingsårsakType(Behandlingsaarsaktyper.ANNET)
                     fagsak {
-                        saksnummer = sakOppfyllerIkkeKrav
+                        saksnummer = sakSomIkkeOppfyllerKrav
                         type = Sakstyper.FTRL
                         status = Saksstatuser.LOVVALG_AVKLART
                     }
@@ -528,20 +528,20 @@ class ÅrsavregningIkkeSkattepliktigeIT(
             val sakerMedBehandlinger = årsavregningIkkeSkattepliktigeFinner.finnSakerMedBehandlinger(FOM, TOM)
 
 
-            sakerMedBehandlinger.filter { it.sak.saksnummer == sakOppfyllerIkkeKrav }
+            sakerMedBehandlinger.filter { it.sak.saksnummer == sakSomIkkeOppfyllerKrav }
                 .shouldBeEmpty()
         }
 
         @Test
         fun `skal ikke finne sak med avsluttet årsavregning for samme år`() {
-            val sakOppfyllerIkkeKrav = "MEL-AVSLUTTET-ÅRSAVREGNING"
+            val sakSomIkkeOppfyllerKrav = "MEL-AVSLUTTET-ÅRSAVREGNING"
 
             lagBehandlingsresultat {
                 behandling {
                     type = Behandlingstyper.FØRSTEGANG
                     status = Behandlingsstatus.AVSLUTTET
                     fagsak {
-                        saksnummer = sakOppfyllerIkkeKrav
+                        saksnummer = sakSomIkkeOppfyllerKrav
                         type = Sakstyper.FTRL
                         status = Saksstatuser.LOVVALG_AVKLART
                     }
@@ -558,7 +558,7 @@ class ÅrsavregningIkkeSkattepliktigeIT(
                     status = Behandlingsstatus.AVSLUTTET
                     medBehandlingsårsakType(Behandlingsaarsaktyper.AUTOMATISK_OPPRETTELSE)
                     fagsak {
-                        saksnummer = sakOppfyllerIkkeKrav
+                        saksnummer = sakSomIkkeOppfyllerKrav
                         type = Sakstyper.FTRL
                         status = Saksstatuser.LOVVALG_AVKLART
                     }
@@ -570,7 +570,7 @@ class ÅrsavregningIkkeSkattepliktigeIT(
             val sakerMedBehandlinger = årsavregningIkkeSkattepliktigeFinner.finnSakerMedBehandlinger(FOM, TOM)
 
 
-            sakerMedBehandlinger.filter { it.sak.saksnummer == sakOppfyllerIkkeKrav }
+            sakerMedBehandlinger.filter { it.sak.saksnummer == sakSomIkkeOppfyllerKrav }
                 .shouldBeEmpty()
         }
     }
@@ -580,14 +580,14 @@ class ÅrsavregningIkkeSkattepliktigeIT(
     inner class Periodeoverlapp {
         @Test
         fun `skal finne sak når medlemskapsperiode starter før søkeperioden`() {
-            val sakOppfyllerKrav = "MEL-OVERLAPP-TIDLIG-START"
+            val sakSomOppfyllerKrav = "MEL-OVERLAPP-TIDLIG-START"
 
             lagBehandlingsresultat {
                 behandling {
                     type = Behandlingstyper.FØRSTEGANG
                     status = Behandlingsstatus.AVSLUTTET
                     fagsak {
-                        saksnummer = sakOppfyllerKrav
+                        saksnummer = sakSomOppfyllerKrav
                         type = Sakstyper.FTRL
                         status = Saksstatuser.LOVVALG_AVKLART
                     }
@@ -613,20 +613,20 @@ class ÅrsavregningIkkeSkattepliktigeIT(
 
             val sakerMedBehandlinger = årsavregningIkkeSkattepliktigeFinner.finnSakerMedBehandlinger(FOM, TOM)
 
-            sakerMedBehandlinger.single { it.sak.saksnummer == sakOppfyllerKrav }
-                .sak.saksnummer shouldBe sakOppfyllerKrav
+            sakerMedBehandlinger.single { it.sak.saksnummer == sakSomOppfyllerKrav }
+                .sak.saksnummer shouldBe sakSomOppfyllerKrav
         }
 
         @Test
         fun `skal finne sak når medlemskapsperiode slutter etter søkeperioden`() {
-            val sakOppfyllerKrav = "MEL-OVERLAPP-SEN-SLUTT"
+            val sakSomOppfyllerKrav = "MEL-OVERLAPP-SEN-SLUTT"
 
             lagBehandlingsresultat {
                 behandling {
                     type = Behandlingstyper.FØRSTEGANG
                     status = Behandlingsstatus.AVSLUTTET
                     fagsak {
-                        saksnummer = sakOppfyllerKrav
+                        saksnummer = sakSomOppfyllerKrav
                         type = Sakstyper.FTRL
                         status = Saksstatuser.LOVVALG_AVKLART
                     }
@@ -652,20 +652,20 @@ class ÅrsavregningIkkeSkattepliktigeIT(
 
             val sakerMedBehandlinger = årsavregningIkkeSkattepliktigeFinner.finnSakerMedBehandlinger(FOM, TOM)
 
-            sakerMedBehandlinger.single { it.sak.saksnummer == sakOppfyllerKrav }
-                .sak.saksnummer shouldBe sakOppfyllerKrav
+            sakerMedBehandlinger.single { it.sak.saksnummer == sakSomOppfyllerKrav }
+                .sak.saksnummer shouldBe sakSomOppfyllerKrav
         }
 
         @Test
         fun `skal finne sak når medlemskapsperiode spenner over flere år`() {
-            val sakOppfyllerKrav = "MEL-OVERLAPP-FLERE-ÅR"
+            val sakSomOppfyllerKrav = "MEL-OVERLAPP-FLERE-ÅR"
 
             lagBehandlingsresultat {
                 behandling {
                     type = Behandlingstyper.FØRSTEGANG
                     status = Behandlingsstatus.AVSLUTTET
                     fagsak {
-                        saksnummer = sakOppfyllerKrav
+                        saksnummer = sakSomOppfyllerKrav
                         type = Sakstyper.FTRL
                         status = Saksstatuser.LOVVALG_AVKLART
                     }
@@ -691,8 +691,8 @@ class ÅrsavregningIkkeSkattepliktigeIT(
 
             val sakerMedBehandlinger = årsavregningIkkeSkattepliktigeFinner.finnSakerMedBehandlinger(FOM, TOM)
 
-            sakerMedBehandlinger.single { it.sak.saksnummer == sakOppfyllerKrav }
-                .sak.saksnummer shouldBe sakOppfyllerKrav
+            sakerMedBehandlinger.single { it.sak.saksnummer == sakSomOppfyllerKrav }
+                .sak.saksnummer shouldBe sakSomOppfyllerKrav
         }
     }
 
