@@ -49,38 +49,27 @@ class TrygdeavgiftsgrunnlagVedleggMapper(private val unleash: Unleash) {
         )
     }
 
-    /**
-     * Ligger alle periodene frem i tid, er de beregnet med satsene for inneværende år, så overskriften sier inneværende
-     * år.
-     */
     private fun trygdeavgiftssatserForÅr(
         trygdeavgiftsperioder: Collection<Trygdeavgiftsperiode>,
     ): TrygdeavgiftssatserForÅr? {
         val iÅr = LocalDate.now().year
-        val raderPerÅr = tilRaderPerÅr(trygdeavgiftsperioder)
-        val valgtÅr = velgÅrForSatsene(raderPerÅr.keys, iÅr) ?: return null
-        val rader = raderForSatstabellen(raderPerÅr, valgtÅr, iÅr).ifEmpty { return null }
+        val satserPerÅr = satserPerÅr(trygdeavgiftsperioder)
+        val valgtÅr = velgÅrForSatsene(satserPerÅr.keys, iÅr) ?: return null
+        val rader = raderForSatstabellen(satserPerÅr, valgtÅr, iÅr).ifEmpty { return null }
 
-        return TrygdeavgiftssatserForÅr(år = minOf(valgtÅr, iÅr), satser = rader)
+        // Perioder frem i tid er beregnet med satsene for inneværende år.
+        val årSatseneGjelderFor = minOf(valgtÅr, iÅr)
+        return TrygdeavgiftssatserForÅr(år = årSatseneGjelderFor, satser = rader)
     }
 
-    /**
-     * Satser på 0 % tas ikke med, fordi det da ikke betales avgift til Nav. Et år med bare 0 % er likevel med, uten
-     * rader, så det kan bli valgt år.
-     */
-    private fun tilRaderPerÅr(trygdeavgiftsperioder: Collection<Trygdeavgiftsperiode>): SortedMap<Int, List<Trygdeavgiftssats>> =
+    private fun satserPerÅr(trygdeavgiftsperioder: Collection<Trygdeavgiftsperiode>): SortedMap<Int, List<Trygdeavgiftssats>> =
         trygdeavgiftsperioder
             .flatMap { trygdeavgiftsperiode ->
                 satsPerAvgiftsdel(trygdeavgiftsperiode.beregningsdetaljer).map { (grunnlag, sats) ->
-                    Triple(trygdeavgiftsperiode, grunnlag, sats)
+                    grunnlag.periode.fom.year to tilTrygdeavgiftssats(trygdeavgiftsperiode, grunnlag, sats)
                 }
             }
-            .groupBy { (_, grunnlag, _) -> grunnlag.periode.fom.year }
-            .mapValues { (_, satserIÅret) ->
-                satserIÅret
-                    .filter { (_, _, sats) -> sats.signum() != 0 }
-                    .map { (trygdeavgiftsperiode, grunnlag, sats) -> tilTrygdeavgiftssats(trygdeavgiftsperiode, grunnlag, sats) }
-            }
+            .groupBy({ (år, _) -> år }, { (_, sats) -> sats })
             .toSortedMap()
 
     private fun satsPerAvgiftsdel(beregningsdetaljer: Beregningsdetaljer?): Map<GrunnlagForAvgiftsdel, BigDecimal> =
@@ -102,23 +91,42 @@ class TrygdeavgiftsgrunnlagVedleggMapper(private val unleash: Unleash) {
         else -> årMedSatser.minOrNull()
     }
 
-    /**
-     * Radene fra valgt år, og kombinasjoner som først kommer i et senere år. Senere år beregnes med de siste satsene vi
-     * har, og det er satsene for valgt år bare når valgt år ikke er passert.
-     */
+    /** Satser på 0 % vises ikke, fordi det da ikke betales avgift til Nav. */
     private fun raderForSatstabellen(
-        raderPerÅr: SortedMap<Int, List<Trygdeavgiftssats>>,
+        satserPerÅr: SortedMap<Int, List<Trygdeavgiftssats>>,
         valgtÅr: Int,
         iÅr: Int,
     ): List<Trygdeavgiftssats> {
-        val raderIValgtÅr = raderPerÅr[valgtÅr].orEmpty()
-        val raderBareISenereÅr = if (valgtÅr < iÅr) emptyList() else raderPerÅr.filterKeys { it > valgtÅr }.values.flatten()
-            .filter { senere -> raderIValgtÅr.none { it.utenAvgiftssats() == senere.utenAvgiftssats() } }
-            .distinctBy { it.utenAvgiftssats() }
-        return (raderIValgtÅr + raderBareISenereÅr)
+        val satserMedAvgift = satserPerÅr.mapValues { (_, satser) -> satser.filter { it.avgiftssats.signum() != 0 } }
+        val satserIValgtÅr = satserMedAvgift[valgtÅr].orEmpty()
+        val satserBareISenereÅr = if (valgtÅr < iÅr) emptyList() else satserBareISenereÅr(satserMedAvgift, satserIValgtÅr, valgtÅr)
+        return (satserIValgtÅr + satserBareISenereÅr)
             .distinct()
             .sortedWith(compareBy({ it.inntektskildetype }, { it.avgiftsdel }, { it.skatteplikttype }, { it.arbeidsgiversavgiftBetalesTilSkatt }))
     }
+
+    /**
+     * Senere år beregnes med de siste satsene vi har. Er valgt år ikke passert, er det satsene for valgt år, så bare
+     * kombinasjoner som ikke finnes i valgt år, tas med.
+     */
+    private fun satserBareISenereÅr(
+        satserPerÅr: Map<Int, List<Trygdeavgiftssats>>,
+        satserIValgtÅr: List<Trygdeavgiftssats>,
+        valgtÅr: Int,
+    ): List<Trygdeavgiftssats> {
+        val kombinasjonerIValgtÅr = satserIValgtÅr.map(::kombinasjon).toSet()
+        return satserPerÅr.filterKeys { it > valgtÅr }.values.flatten()
+            .filter { kombinasjon(it) !in kombinasjonerIValgtÅr }
+            .distinctBy(::kombinasjon)
+    }
+
+    private fun kombinasjon(sats: Trygdeavgiftssats) = Kombinasjon(
+        inntektskildetype = sats.inntektskildetype,
+        skatteplikttype = sats.skatteplikttype,
+        arbeidsgiversavgiftBetalesTilSkatt = sats.arbeidsgiversavgiftBetalesTilSkatt,
+        avgiftsdel = sats.avgiftsdel,
+        trygdedekning = sats.trygdedekning,
+    )
 
     private fun tilTrygdeavgiftssats(
         trygdeavgiftsperiode: Trygdeavgiftsperiode,
@@ -141,8 +149,6 @@ class TrygdeavgiftsgrunnlagVedleggMapper(private val unleash: Unleash) {
             .distinct()
             .singleOrNull()
             ?: hentGrunnlagAvgiftsperiode().hentTrygdedekning()
-
-    private fun Trygdeavgiftssats.utenAvgiftssats() = copy(avgiftssats = BigDecimal.ZERO)
 
     private fun tilInntektsperiode(
         inntektsperiode: InntektsperiodeModel,
@@ -172,6 +178,14 @@ class TrygdeavgiftsgrunnlagVedleggMapper(private val unleash: Unleash) {
         val inntektskilde: Inntektskildetype,
         val skatteplikt: Skatteplikttype,
         val arbeidsgiverBetalerAvgift: Boolean?,
+    )
+
+    private data class Kombinasjon(
+        val inntektskildetype: Inntektskildetype,
+        val skatteplikttype: Skatteplikttype,
+        val arbeidsgiversavgiftBetalesTilSkatt: Boolean?,
+        val avgiftsdel: Avgiftsdel?,
+        val trygdedekning: Trygdedekninger?,
     )
 
     private companion object {
