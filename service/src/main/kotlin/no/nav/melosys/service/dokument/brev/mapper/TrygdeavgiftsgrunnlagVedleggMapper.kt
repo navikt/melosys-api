@@ -100,9 +100,7 @@ class TrygdeavgiftsgrunnlagVedleggMapper(private val unleash: Unleash) {
         val satserMedAvgift = satserPerÅr.mapValues { (_, satser) -> satser.filter { it.avgiftssats.signum() != 0 } }
         val satserIValgtÅr = satserMedAvgift[valgtÅr].orEmpty()
         val satserBareISenereÅr = if (valgtÅr < iÅr) emptyList() else satserBareISenereÅr(satserMedAvgift, satserIValgtÅr, valgtÅr)
-        return (satserIValgtÅr + satserBareISenereÅr)
-            .distinct()
-            .sortedWith(compareBy({ it.inntektskildetype }, { it.avgiftsdel }, { it.skatteplikttype }, { it.arbeidsgiversavgiftBetalesTilSkatt }))
+        return satserIValgtÅr + satserBareISenereÅr
     }
 
     /**
