@@ -80,7 +80,11 @@ class TrygdeavgiftsgrunnlagVedleggMapper(private val unleash: Unleash) {
             }
             .toSortedMap()
 
-    private fun velgÅrForSatsene(årMedSatser: Set<Int>, iÅr: Int): Int? = iÅr.takeIf { it in årMedSatser } ?: årMedSatser.minOrNull()
+    private fun velgÅrForSatsene(årMedSatser: Set<Int>, iÅr: Int): Int? = when {
+        iÅr in årMedSatser -> iÅr
+        årMedSatser.all { it < iÅr } -> årMedSatser.maxOrNull()
+        else -> årMedSatser.minOrNull()
+    }
 
     /**
      * Radene fra valgt år, og kombinasjoner som først kommer i et senere år. Senere år beregnes med de siste satsene vi
