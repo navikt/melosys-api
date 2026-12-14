@@ -1,6 +1,7 @@
 package no.nav.melosys.service.dokument.brev.mapper
 
 import io.getunleash.Unleash
+import no.nav.melosys.domain.avgift.Avgiftsdel
 import no.nav.melosys.domain.avgift.Beregningsdetaljer
 import no.nav.melosys.domain.avgift.Trygdeavgiftsperiode
 import no.nav.melosys.domain.kodeverk.Inntektskildetype
@@ -70,15 +71,30 @@ class TrygdeavgiftsgrunnlagVedleggMapper(private val unleash: Unleash) {
     private fun tilRaderPerÅr(trygdeavgiftsperioder: Collection<Trygdeavgiftsperiode>): SortedMap<Int, List<Trygdeavgiftssats>> =
         trygdeavgiftsperioder
             .flatMap { trygdeavgiftsperiode ->
-                trygdeavgiftsperiode.beregningsdetaljer?.satserPerAvgiftsdel().orEmpty().map { trygdeavgiftsperiode to it }
+                satsPerAvgiftsdel(trygdeavgiftsperiode.beregningsdetaljer).map { (grunnlag, sats) ->
+                    Triple(trygdeavgiftsperiode, grunnlag, sats)
+                }
             }
-            .groupBy { (_, satsForAvgiftsdel) -> satsForAvgiftsdel.periode.fom.year }
+            .groupBy { (_, grunnlag, _) -> grunnlag.periode.fom.year }
             .mapValues { (_, satserIÅret) ->
                 satserIÅret
-                    .filter { (_, satsForAvgiftsdel) -> satsForAvgiftsdel.sats.signum() != 0 }
-                    .map { (trygdeavgiftsperiode, satsForAvgiftsdel) -> tilTrygdeavgiftssats(trygdeavgiftsperiode, satsForAvgiftsdel) }
+                    .filter { (_, _, sats) -> sats.signum() != 0 }
+                    .map { (trygdeavgiftsperiode, grunnlag, sats) -> tilTrygdeavgiftssats(trygdeavgiftsperiode, grunnlag, sats) }
             }
             .toSortedMap()
+
+    private fun satsPerAvgiftsdel(beregningsdetaljer: Beregningsdetaljer?): Map<GrunnlagForAvgiftsdel, BigDecimal> =
+        beregningsdetaljer?.satser.orEmpty()
+            .groupBy { sats ->
+                GrunnlagForAvgiftsdel(
+                    avgiftsdel = sats.avgiftsdel,
+                    periode = sats.grunnlag.periode,
+                    inntektskilde = sats.grunnlag.inntektskilde,
+                    skatteplikt = sats.grunnlag.skatteplikt,
+                    arbeidsgiverBetalerAvgift = sats.grunnlag.arbeidsgiverBetalerAvgift,
+                )
+            }
+            .mapValues { (_, satserForDelen) -> satserForDelen.sumOf { it.sats } }
 
     private fun velgÅrForSatsene(årMedSatser: Set<Int>, iÅr: Int): Int? = when {
         iÅr in årMedSatser -> iÅr
@@ -106,14 +122,15 @@ class TrygdeavgiftsgrunnlagVedleggMapper(private val unleash: Unleash) {
 
     private fun tilTrygdeavgiftssats(
         trygdeavgiftsperiode: Trygdeavgiftsperiode,
-        satsForAvgiftsdel: Beregningsdetaljer.SatsForAvgiftsdel,
+        grunnlag: GrunnlagForAvgiftsdel,
+        sats: BigDecimal,
     ) = Trygdeavgiftssats(
-        inntektskildetype = satsForAvgiftsdel.inntektskilde,
-        skatteplikttype = satsForAvgiftsdel.skatteplikt,
-        arbeidsgiversavgiftBetalesTilSkatt = satsForAvgiftsdel.arbeidsgiverBetalerAvgift,
-        avgiftsdel = satsForAvgiftsdel.avgiftsdel,
-        trygdedekning = satsForAvgiftsdel.avgiftsdel?.let { trygdeavgiftsperiode.trygdedekningPå(satsForAvgiftsdel.periode.fom) },
-        avgiftssats = satsForAvgiftsdel.sats.utenAvsluttendeNuller(),
+        inntektskildetype = grunnlag.inntektskilde,
+        skatteplikttype = grunnlag.skatteplikt,
+        arbeidsgiversavgiftBetalesTilSkatt = grunnlag.arbeidsgiverBetalerAvgift,
+        avgiftsdel = grunnlag.avgiftsdel,
+        trygdedekning = grunnlag.avgiftsdel?.let { trygdeavgiftsperiode.trygdedekningPå(grunnlag.periode.fom) },
+        avgiftssats = sats.utenAvsluttendeNuller(),
     )
 
     /** Etter 25 %-regelen kan én trygdeavgiftsperiode dekke flere medlemskapsperioder med ulik dekning. */
@@ -148,6 +165,14 @@ class TrygdeavgiftsgrunnlagVedleggMapper(private val unleash: Unleash) {
         !erSkattepliktigIHelePerioden ||
             inntektsperiode.type in INNTEKTSKILDETYPER_MED_BRUTTOINNTEKT ||
             (inntektsperiode.type in INNTEKTSKILDETYPER_MED_BRUTTOINNTEKT_UTEN_ARBEIDSGIVERSAVGIFT && !inntektsperiode.arbeidsgiversavgiftBetalesTilSkatt)
+
+    private data class GrunnlagForAvgiftsdel(
+        val avgiftsdel: Avgiftsdel?,
+        val periode: Beregningsdetaljer.Periode,
+        val inntektskilde: Inntektskildetype,
+        val skatteplikt: Skatteplikttype,
+        val arbeidsgiverBetalerAvgift: Boolean?,
+    )
 
     private companion object {
         val INNTEKTSKILDETYPER_MED_BRUTTOINNTEKT = setOf(
