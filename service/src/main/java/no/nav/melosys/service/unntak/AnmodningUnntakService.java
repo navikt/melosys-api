@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
+import io.getunleash.Unleash;
 import no.nav.melosys.domain.AnmodningsperiodeSvar;
 import no.nav.melosys.domain.Behandling;
 import no.nav.melosys.domain.Fagsak;
@@ -20,6 +21,7 @@ import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingsstatus;
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingstema;
 import no.nav.melosys.exception.FunksjonellException;
 import no.nav.melosys.exception.ValideringException;
+import no.nav.melosys.featuretoggle.ToggleName;
 import no.nav.melosys.integrasjon.joark.HentJournalposterTilknyttetSakRequest;
 import no.nav.melosys.integrasjon.joark.JoarkFasade;
 import no.nav.melosys.saksflytapi.ProsessinstansService;
@@ -52,6 +54,7 @@ public class AnmodningUnntakService {
     private final EessiService eessiService;
     private final AnmodningUnntakKontrollService anmodningUnntakKontrollService;
     private final JoarkFasade joarkFasade;
+    private final Unleash unleash;
 
     public AnmodningUnntakService(BehandlingService behandlingService,
                                   BehandlingsresultatService behandlingsresultatService,
@@ -62,7 +65,8 @@ public class AnmodningUnntakService {
                                   LandvelgerService landvelgerService,
                                   EessiService eessiService,
                                   AnmodningUnntakKontrollService anmodningUnntakKontrollService,
-                                  JoarkFasade joarkFasade) {
+                                  JoarkFasade joarkFasade,
+                                  Unleash unleash) {
         this.behandlingService = behandlingService;
         this.behandlingsresultatService = behandlingsresultatService;
         this.oppgaveService = oppgaveService;
@@ -73,12 +77,14 @@ public class AnmodningUnntakService {
         this.eessiService = eessiService;
         this.anmodningUnntakKontrollService = anmodningUnntakKontrollService;
         this.joarkFasade = joarkFasade;
+        this.unleash = unleash;
     }
 
     @Transactional
     public void anmodningOmUnntak(long behandlingID, String mottakerinstitusjon,
                                   Set<DokumentReferanse> vedleggReferanser, String ytterligereInformasjonSed,
-                                  String begrunnelseFritekst, Boolean erFjernarbeidTWFA) throws ValideringException {
+                                  String begrunnelseFritekst, Boolean erFjernarbeidTWFA,
+                                  Boolean skalBeregneTrygdeavgift) throws ValideringException {
         Set<String> mottakerinstitusjoner = validerMottakerInstitusjon(behandlingID, mottakerinstitusjon);
 
         Behandling behandling = behandlingService.hentBehandlingMedSaksopplysninger(behandlingID);
@@ -89,7 +95,8 @@ public class AnmodningUnntakService {
         joarkFasade.validerDokumenterTilhørerSakOgHarTilgang(new HentJournalposterTilknyttetSakRequest(fagsak.getGsakSaksnummer(), fagsak.getSaksnummer()), vedleggReferanser);
         behandlingsresultatService.oppdaterBehandlingsresultattype(behandlingID, Behandlingsresultattyper.ANMODNING_OM_UNNTAK);
 
-        anmodningsperiodeService.registrerAnmodning(behandlingID, SubjectHandler.getInstance().getUserID(), erFjernarbeidTWFA);
+        anmodningsperiodeService.registrerAnmodning(behandlingID, SubjectHandler.getInstance().getUserID(), erFjernarbeidTWFA,
+            unleash.isEnabled(ToggleName.MELOSYS_ARTIKKEL_16_FORSKUDDSFAKTURERING) ? skalBeregneTrygdeavgift : null);
         prosessinstansService.opprettProsessinstansAnmodningOmUnntak(behandling, mottakerinstitusjoner,
             vedleggReferanser, ytterligereInformasjonSed, begrunnelseFritekst, erFjernarbeidTWFA);
         oppgaveService.leggTilbakeBehandlingsoppgaveMedSaksnummer(behandling.getFagsak().getSaksnummer());
