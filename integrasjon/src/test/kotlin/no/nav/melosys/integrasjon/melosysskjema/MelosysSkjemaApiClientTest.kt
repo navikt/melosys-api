@@ -160,7 +160,7 @@ class MelosysSkjemaApiClientTest(
                 ),
                 data = UtsendtArbeidstakerArbeidstakersSkjemaDataDto(
                     utsendingsperiodeOgLand = UtsendingsperiodeOgLandDto(
-                        utsendelseLand = LandKode.SE,
+                        utsendelseLand = listOf(LandKode.SE),
                         utsendelsePeriode = PeriodeDto(
                             fraDato = LocalDate.of(2024, 1, 1),
                             tilDato = LocalDate.of(2024, 12, 31)

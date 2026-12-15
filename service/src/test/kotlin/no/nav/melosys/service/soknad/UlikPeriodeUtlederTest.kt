@@ -96,7 +96,7 @@ internal class UlikPeriodeUtlederTest {
     }
 
     private fun periode(fom: String, tom: String) = UtsendingsperiodeOgLandDto(
-        utsendelseLand = LandKode.DE,
+        utsendelseLand = listOf(LandKode.DE),
         utsendelsePeriode = PeriodeDto(LocalDate.parse(fom), LocalDate.parse(tom))
     )
 

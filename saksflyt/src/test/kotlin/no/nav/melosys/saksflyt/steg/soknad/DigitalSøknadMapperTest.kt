@@ -30,6 +30,7 @@ import no.nav.melosys.skjema.types.utsendtarbeidstaker.FastEllerVekslendeArbeids
 import no.nav.melosys.skjema.types.utsendtarbeidstaker.InntektType
 import no.nav.melosys.skjema.types.utsendtarbeidstaker.OffshoreDto
 import no.nav.melosys.skjema.types.utsendtarbeidstaker.OmBordPaFlyDto
+import no.nav.melosys.skjema.types.utsendtarbeidstaker.PaLandArbeidsstedDto
 import no.nav.melosys.skjema.types.utsendtarbeidstaker.PaLandDto
 import no.nav.melosys.skjema.types.utsendtarbeidstaker.PaLandFastArbeidsstedDto
 import no.nav.melosys.skjema.types.utsendtarbeidstaker.PaSkipDto
@@ -501,8 +502,13 @@ internal class DigitalSøknadMapperTest {
                         arbeidsstedType = ArbeidsstedType.PA_LAND,
                         paLand = PaLandDto(
                             navnPaVirksomhet = "Berlin GmbH",
-                            fastEllerVekslendeArbeidssted = FastEllerVekslendeArbeidssted.FAST,
-                            fastArbeidssted = PaLandFastArbeidsstedDto("Hauptstraße", "42", "10115", "Berlin"),
+                            arbeidssteder = listOf(
+                                PaLandArbeidsstedDto(
+                                    land = LandKode.DE,
+                                    fastEllerVekslendeArbeidssted = FastEllerVekslendeArbeidssted.FAST,
+                                    fastArbeidssted = PaLandFastArbeidsstedDto("Hauptstraße", "42", "10115", "Berlin")
+                                )
+                            ),
                             erHjemmekontor = false
                         )
                     )
@@ -533,8 +539,13 @@ internal class DigitalSøknadMapperTest {
                         arbeidsstedType = ArbeidsstedType.PA_LAND,
                         paLand = PaLandDto(
                             navnPaVirksomhet = "Reise AS",
-                            fastEllerVekslendeArbeidssted = FastEllerVekslendeArbeidssted.VEKSLENDE,
-                            fastArbeidssted = null,
+                            arbeidssteder = listOf(
+                                PaLandArbeidsstedDto(
+                                    land = LandKode.SE,
+                                    fastEllerVekslendeArbeidssted = FastEllerVekslendeArbeidssted.VEKSLENDE,
+                                    fastArbeidssted = null
+                                )
+                            ),
                             erHjemmekontor = false
                         )
                     )
@@ -550,6 +561,86 @@ internal class DigitalSøknadMapperTest {
         }
 
         @Test
+        fun `mapper ett arbeidssted per land når statlig arbeidsgiver har valgt flere land`() {
+            val dto = lagUtsendtArbeidstakerSkjemaM2MDto {
+                skjemadel = Skjemadel.ARBEIDSGIVERS_DEL
+                erStatligArbeidsgiver = true
+                data = arbeidsgiverData(
+                    utsendingsperiodeOgLand = UtsendingsperiodeOgLandDto(
+                        utsendelseLand = listOf(LandKode.SE, LandKode.DK),
+                        utsendelsePeriode = PeriodeDto(LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31))
+                    ),
+                    arbeidssted = ArbeidsstedIUtlandetDto(
+                        arbeidsstedType = ArbeidsstedType.PA_LAND,
+                        paLand = PaLandDto(
+                            navnPaVirksomhet = "Utenriksdepartementet",
+                            arbeidssteder = listOf(
+                                PaLandArbeidsstedDto(
+                                    land = LandKode.SE,
+                                    fastEllerVekslendeArbeidssted = FastEllerVekslendeArbeidssted.FAST,
+                                    fastArbeidssted = PaLandFastArbeidsstedDto("Strandvägen", "1", "11456", "Stockholm")
+                                ),
+                                PaLandArbeidsstedDto(
+                                    land = LandKode.DK,
+                                    fastEllerVekslendeArbeidssted = FastEllerVekslendeArbeidssted.FAST,
+                                    fastArbeidssted = PaLandFastArbeidsstedDto("Kristianiagade", "18", "2100", "København")
+                                )
+                            ),
+                            erHjemmekontor = null
+                        )
+                    )
+                )
+            }
+
+            val søknad = DigitalSøknadMapper.tilSoeknad(dto)
+
+            søknad.soeknadsland.landkoder shouldContainExactly listOf("SE", "DK")
+            søknad.arbeidPaaLand.erFastArbeidssted shouldBe true
+            søknad.arbeidPaaLand.fysiskeArbeidssteder.map { it.adresse.landkode } shouldContainExactly listOf("SE", "DK")
+            søknad.arbeidPaaLand.fysiskeArbeidssteder.map { it.adresse.poststed } shouldContainExactly
+                listOf("Stockholm", "København")
+            søknad.arbeidPaaLand.fysiskeArbeidssteder.map { it.virksomhetNavn }.distinct() shouldContainExactly
+                listOf("Utenriksdepartementet")
+        }
+
+        @Test
+        fun `arbeidssted er ikke fast når det er vekslende i minst ett av landene`() {
+            val dto = lagUtsendtArbeidstakerSkjemaM2MDto {
+                skjemadel = Skjemadel.ARBEIDSGIVERS_DEL
+                erStatligArbeidsgiver = true
+                data = arbeidsgiverData(
+                    arbeidssted = ArbeidsstedIUtlandetDto(
+                        arbeidsstedType = ArbeidsstedType.PA_LAND,
+                        paLand = PaLandDto(
+                            navnPaVirksomhet = "Utenriksdepartementet",
+                            arbeidssteder = listOf(
+                                PaLandArbeidsstedDto(
+                                    land = LandKode.SE,
+                                    fastEllerVekslendeArbeidssted = FastEllerVekslendeArbeidssted.FAST,
+                                    fastArbeidssted = PaLandFastArbeidsstedDto("Strandvägen", "1", "11456", "Stockholm")
+                                ),
+                                PaLandArbeidsstedDto(
+                                    land = LandKode.FI,
+                                    fastEllerVekslendeArbeidssted = FastEllerVekslendeArbeidssted.VEKSLENDE,
+                                    fastArbeidssted = null
+                                )
+                            ),
+                            erHjemmekontor = null
+                        )
+                    )
+                )
+            }
+
+            val søknad = DigitalSøknadMapper.tilSoeknad(dto)
+
+            søknad.arbeidPaaLand.erFastArbeidssted.shouldBeFalse()
+            søknad.arbeidPaaLand.fysiskeArbeidssteder shouldHaveSize 2
+            val vekslende = søknad.arbeidPaaLand.fysiskeArbeidssteder[1]
+            vekslende.adresse.landkode shouldBe "FI"
+            vekslende.adresse.gatenavn.shouldBeNull()
+        }
+
+        @Test
         fun `mapper hjemmekontor-flagg`() {
             val dto = lagUtsendtArbeidstakerSkjemaM2MDto {
                 skjemadel = Skjemadel.ARBEIDSGIVERS_DEL
@@ -558,8 +649,13 @@ internal class DigitalSøknadMapperTest {
                         arbeidsstedType = ArbeidsstedType.PA_LAND,
                         paLand = PaLandDto(
                             navnPaVirksomhet = "Home Office AS",
-                            fastEllerVekslendeArbeidssted = FastEllerVekslendeArbeidssted.FAST,
-                            fastArbeidssted = PaLandFastArbeidsstedDto("Street", "1", "00000", "By"),
+                            arbeidssteder = listOf(
+                                PaLandArbeidsstedDto(
+                                    land = LandKode.DE,
+                                    fastEllerVekslendeArbeidssted = FastEllerVekslendeArbeidssted.FAST,
+                                    fastArbeidssted = PaLandFastArbeidsstedDto("Street", "1", "00000", "By")
+                                )
+                            ),
                             erHjemmekontor = true
                         )
                     )
@@ -785,8 +881,13 @@ internal class DigitalSøknadMapperTest {
                             arbeidsstedType = ArbeidsstedType.PA_LAND,
                             paLand = PaLandDto(
                                 navnPaVirksomhet = "Berlin GmbH",
-                                fastEllerVekslendeArbeidssted = FastEllerVekslendeArbeidssted.FAST,
-                                fastArbeidssted = PaLandFastArbeidsstedDto("Hauptstraße", "1", "10115", "Berlin"),
+                                arbeidssteder = listOf(
+                                    PaLandArbeidsstedDto(
+                                        land = LandKode.DE,
+                                        fastEllerVekslendeArbeidssted = FastEllerVekslendeArbeidssted.FAST,
+                                        fastArbeidssted = PaLandFastArbeidsstedDto("Hauptstraße", "1", "10115", "Berlin")
+                                    )
+                                ),
                                 erHjemmekontor = false
                             )
                         )
@@ -868,8 +969,13 @@ internal class DigitalSøknadMapperTest {
                         arbeidsstedType = ArbeidsstedType.PA_LAND,
                         paLand = PaLandDto(
                             navnPaVirksomhet = "Stockholm AB",
-                            fastEllerVekslendeArbeidssted = FastEllerVekslendeArbeidssted.FAST,
-                            fastArbeidssted = PaLandFastArbeidsstedDto("Drottninggatan", "5", "11151", "Stockholm"),
+                            arbeidssteder = listOf(
+                                PaLandArbeidsstedDto(
+                                    land = LandKode.SE,
+                                    fastEllerVekslendeArbeidssted = FastEllerVekslendeArbeidssted.FAST,
+                                    fastArbeidssted = PaLandFastArbeidsstedDto("Drottninggatan", "5", "11151", "Stockholm")
+                                )
+                            ),
                             erHjemmekontor = false
                         )
                     )
@@ -973,7 +1079,7 @@ internal class DigitalSøknadMapperTest {
     // --- Testdata-hjelpere ---
 
     private fun landOgPeriode(land: LandKode, fom: LocalDate, tom: LocalDate) =
-        UtsendingsperiodeOgLandDto(utsendelseLand = land, utsendelsePeriode = PeriodeDto(fom, tom))
+        UtsendingsperiodeOgLandDto(utsendelseLand = listOf(land), utsendelsePeriode = PeriodeDto(fom, tom))
 
     private fun arbeidstakerData(
         utsendingsperiodeOgLand: UtsendingsperiodeOgLandDto? = null,
@@ -991,8 +1097,13 @@ internal class DigitalSøknadMapperTest {
         arbeidsstedType = ArbeidsstedType.PA_LAND,
         paLand = PaLandDto(
             navnPaVirksomhet = navnPaVirksomhet,
-            fastEllerVekslendeArbeidssted = FastEllerVekslendeArbeidssted.FAST,
-            fastArbeidssted = PaLandFastArbeidsstedDto("Strandvägen", "1", "11456", "Stockholm"),
+            arbeidssteder = listOf(
+                PaLandArbeidsstedDto(
+                    land = LandKode.SE,
+                    fastEllerVekslendeArbeidssted = FastEllerVekslendeArbeidssted.FAST,
+                    fastArbeidssted = PaLandFastArbeidsstedDto("Strandvägen", "1", "11456", "Stockholm")
+                )
+            ),
             erHjemmekontor = null
         )
     )

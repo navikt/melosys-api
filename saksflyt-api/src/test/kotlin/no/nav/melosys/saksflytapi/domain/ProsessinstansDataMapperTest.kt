@@ -30,7 +30,7 @@ class ProsessinstansDataMapperTest {
     private val mapper = Prosessinstans.dataMapper
 
     private val utsendingsperiodeOgLand = UtsendingsperiodeOgLandDto(
-        utsendelseLand = LandKode.SE,
+        utsendelseLand = listOf(LandKode.SE),
         utsendelsePeriode = PeriodeDto(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31))
     )
 
@@ -115,6 +115,18 @@ class ProsessinstansDataMapperTest {
         val eldreJson = mapper.writeValueAsString(dto)
             .replace("\"erStatligArbeidsgiver\"", "\"erOffentligArbeidsgiver\"")
             .replace("\"erStatsansatt\"", "\"erOffentligTjenesteperson\"")
+
+        mapper.readValue(eldreJson, UtsendtArbeidstakerSkjemaM2MDto::class.java) shouldBe dto
+    }
+
+    @Test
+    fun `eldre lagret utsendelseLand som enkeltverdi leses som liste`() {
+        val dto = lagUtsendtArbeidstakerSkjemaM2MDto {
+            data = UtsendtArbeidstakerArbeidstakersSkjemaDataDto(utsendingsperiodeOgLand = utsendingsperiodeOgLand)
+        }
+        val eldreJson = mapper.writeValueAsString(dto)
+            .replace("\"utsendelseLand\":[\"SE\"]", "\"utsendelseLand\":\"SE\"")
+        check(eldreJson != mapper.writeValueAsString(dto)) { "Testdata har ikke utsendelseLand som liste" }
 
         mapper.readValue(eldreJson, UtsendtArbeidstakerSkjemaM2MDto::class.java) shouldBe dto
     }
