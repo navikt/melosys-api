@@ -1,6 +1,5 @@
 package no.nav.melosys.saksflyt.steg.sed
 
-import io.getunleash.FakeUnleash
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.mockk.*
@@ -17,7 +16,6 @@ import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingsresultattyper
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingsstatus
 import no.nav.melosys.exception.ValideringException
 import no.nav.melosys.exception.validering.KontrollfeilDto
-import no.nav.melosys.featuretoggle.ToggleName
 import no.nav.melosys.saksflytapi.domain.*
 import no.nav.melosys.service.LovvalgsperiodeService
 import no.nav.melosys.service.behandling.BehandlingService
@@ -51,8 +49,6 @@ class BestemBehandlingsmåteSvarAnmodningUnntakTest {
     @MockK
     private lateinit var ferdigbehandlingKontrollFacade: FerdigbehandlingKontrollFacade
 
-    private val unleash = FakeUnleash()
-
     private lateinit var bestemBehandlingsmåteSvarAnmodningUnntak: BestemBehandlingsmåteSvarAnmodningUnntak
 
     private val lovvalgsperiodeSlot = slot<Collection<Lovvalgsperiode>>()
@@ -71,8 +67,7 @@ class BestemBehandlingsmåteSvarAnmodningUnntakTest {
             behandlingsresultatService,
             vedtakService,
             lovvalgsperiodeService,
-            ferdigbehandlingKontrollFacade,
-            unleash
+            ferdigbehandlingKontrollFacade
         )
         every { anmodningsperiodeService.hentAnmodningsperioder(any()) } returns Collections.singleton(anmodningsperiode)
         every { ferdigbehandlingKontrollFacade.kontroller(any(), any(), any(), any()) } returns emptyList()
@@ -267,8 +262,7 @@ class BestemBehandlingsmåteSvarAnmodningUnntakTest {
     }
 
     @Test
-    fun `utfør skal sette status til svar anmodning mottatt når trygdeavgift skal beregnes og toggle er på`() {
-        unleash.enable(ToggleName.MELOSYS_ARTIKKEL_16_FORSKUDDSFAKTURERING)
+    fun `utfør skal sette status til svar anmodning mottatt når trygdeavgift skal beregnes`() {
         anmodningsperiode.skalBeregneTrygdeavgift = true
         val behandling = mockInnvilgelseUtenYtterligereInformasjon()
 
@@ -281,22 +275,7 @@ class BestemBehandlingsmåteSvarAnmodningUnntakTest {
     }
 
     @Test
-    fun `utfør skal fatte vedtak når trygdeavgift skal beregnes men toggle er av`() {
-        unleash.disable(ToggleName.MELOSYS_ARTIKKEL_16_FORSKUDDSFAKTURERING)
-        anmodningsperiode.skalBeregneTrygdeavgift = true
-        val behandling = mockInnvilgelseUtenYtterligereInformasjon()
-
-
-        bestemBehandlingsmåteSvarAnmodningUnntak.utfør(lagProsessinstansMedInnvilgelse(behandling))
-
-
-        verify { vedtakService.fattVedtak(behandling.id, any<FattVedtakRequest>()) }
-        verify(exactly = 0) { behandlingService.endreStatus(any<Long>(), any()) }
-    }
-
-    @Test
-    fun `utfør skal fatte vedtak når trygdeavgift ikke skal beregnes og toggle er på`() {
-        unleash.enable(ToggleName.MELOSYS_ARTIKKEL_16_FORSKUDDSFAKTURERING)
+    fun `utfør skal fatte vedtak når trygdeavgift ikke skal beregnes`() {
         anmodningsperiode.skalBeregneTrygdeavgift = false
         val behandling = mockInnvilgelseUtenYtterligereInformasjon()
 
