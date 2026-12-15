@@ -104,7 +104,7 @@ object InnsynTabeller {
         listOf(
             "id", "beh_resultat_id", "fom_dato", "tom_dato", "lovvalgsland", "lovvalg_bestemmelse", "tillegg_bestemmelse",
             "unntak_fra_lovvalgsland", "unntak_fra_bestemmelse", "trygde_dekning", "medlperiode_id", "sendt_utland",
-            "anmodet_av", "er_fjernarbeid_twfa",
+            "anmodet_av", "er_fjernarbeid_twfa", "skal_beregne_trygdeavgift",
         ),
     )
     val ANMODNINGSPERIODE_SVAR = InnsynTabell(
