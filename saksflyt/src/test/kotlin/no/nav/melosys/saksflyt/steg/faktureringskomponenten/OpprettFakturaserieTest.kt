@@ -2059,6 +2059,115 @@ class OpprettFakturaserieTest {
         medBruker()
     }
 
+    @Test
+    fun `Send tomme perioder til fakturering når ny vurdering i EØS fjerner all trygdeavgift med tidligere fakturaserie`() {
+        val fagsak = lagEøsFagsak()
+        val opprinneligBehandlingsresultat = lagEøsUnntakBehandlingsresultat(
+            fagsak,
+            innvilget = true,
+            behandlingId = OPPRINNELIG_BEHANDLING_ID,
+            behandlingsstatus = Behandlingsstatus.AVSLUTTET,
+            fakturaserieReferanse = FAKTURASERIE_REFERANSE
+        )
+        val behandlingsresultat = lagEøsUnntakBehandlingsresultat(
+            fagsak,
+            innvilget = false,
+            opprinneligBehandling = opprinneligBehandlingsresultat.hentBehandling()
+        )
+        every { trygdeavgiftService.harFakturerbarTrygdeavgift(opprinneligBehandlingsresultat) } returns true
+
+        opprettFakturaserie.utfør(lagEøsProsessinstans(behandlingsresultat))
+
+        verify(exactly = 1) { faktureringskomponentenClient.lagFakturaserie(capture(slotFakturaserieDto), eq(SAKSBEHANDLER_IDENT)) }
+        slotFakturaserieDto.captured.run {
+            referanseTilSerienSomErstattes shouldBe FAKTURASERIE_REFERANSE
+            perioder.shouldBeEmpty()
+        }
+    }
+
+    @Test
+    fun `Ikke send tomme perioder når ny vurdering i EØS fjerner all trygdeavgift uten tidligere fakturaserie`() {
+        val fagsak = lagEøsFagsak()
+        val opprinneligBehandlingsresultat = lagEøsUnntakBehandlingsresultat(
+            fagsak,
+            innvilget = true,
+            behandlingId = OPPRINNELIG_BEHANDLING_ID,
+            behandlingsstatus = Behandlingsstatus.AVSLUTTET
+        )
+        val behandlingsresultat = lagEøsUnntakBehandlingsresultat(
+            fagsak,
+            innvilget = false,
+            opprinneligBehandling = opprinneligBehandlingsresultat.hentBehandling()
+        )
+        every { trygdeavgiftService.harFakturerbarTrygdeavgift(opprinneligBehandlingsresultat) } returns true
+
+        opprettFakturaserie.utfør(lagEøsProsessinstans(behandlingsresultat))
+
+        verify { faktureringskomponentenClient wasNot Called }
+    }
+
+    // Anmodning om unntak (art. 16.1), der innvilgelse har trygdeavgift og avslag ikke har det
+    private fun lagEøsUnntakBehandlingsresultat(
+        fagsak: Fagsak,
+        innvilget: Boolean,
+        behandlingId: Long = BEHANDLING_ID,
+        behandlingsstatus: Behandlingsstatus = Behandlingsstatus.IVERKSETTER_VEDTAK,
+        fakturaserieReferanse: String? = null,
+        opprinneligBehandling: Behandling? = null
+    ): Behandlingsresultat {
+        val behandlingsresultat = Behandlingsresultat.forTest {
+            id = behandlingId
+            type = Behandlingsresultattyper.FASTSATT_LOVVALGSLAND
+            this.fakturaserieReferanse = fakturaserieReferanse
+            lovvalgsperiode {
+                lovvalgsland = Land_iso2.NO
+                dekning = Trygdedekninger.FULL_DEKNING_EOSFO
+                innvilgelsesresultat = if (innvilget) InnvilgelsesResultat.INNVILGET else InnvilgelsesResultat.AVSLAATT
+                medlemskapstype = Medlemskapstyper.PLIKTIG
+                fom = LocalDate.of(inneværendeÅr, 1, 1)
+                tom = LocalDate.of(inneværendeÅr, 12, 31)
+                bestemmelse = Lovvalgbestemmelser_883_2004.FO_883_2004_ART16_1
+                if (innvilget) {
+                    trygdeavgiftsperiode {
+                        periodeFra = LocalDate.of(inneværendeÅr, 1, 1)
+                        periodeTil = LocalDate.of(inneværendeÅr, 12, 31)
+                        trygdeavgiftsbeløpMd = BigDecimal(5000.0)
+                        trygdesats = BigDecimal(7.6)
+                        grunnlagInntekstperiode {
+                            avgiftspliktigMndInntekt = Penger(5000.0)
+                        }
+                        grunnlagSkatteforholdTilNorge {
+                            skatteplikttype = Skatteplikttype.IKKE_SKATTEPLIKTIG
+                        }
+                    }
+                }
+            }
+            vedtakMetadata {
+                vedtakstype = Vedtakstyper.FØRSTEGANGSVEDTAK
+                vedtaksdato = Instant.now()
+            }
+            behandling {
+                id = behandlingId
+                tema = Behandlingstema.UTSENDT_ARBEIDSTAKER
+                type = if (opprinneligBehandling == null) Behandlingstyper.FØRSTEGANG else Behandlingstyper.NY_VURDERING
+                status = behandlingsstatus
+                this.opprinneligBehandling = opprinneligBehandling
+                this.fagsak = fagsak
+            }
+        }
+        every { behandlingsresultatService.hentBehandlingsresultat(behandlingId) } returns behandlingsresultat
+        every { behandlingService.hentBehandling(behandlingId) } returns behandlingsresultat.hentBehandling()
+        every { pdlService.finnFolkeregisterident(BRUKER_AKTØR_ID) } returns Optional.of(BRUKER_AKTØRID)
+        return behandlingsresultat
+    }
+
+    private fun lagEøsProsessinstans(behandlingsresultat: Behandlingsresultat) = Prosessinstans.forTest {
+        type = ProsessType.IVERKSETT_VEDTAK_EOS
+        medData(ProsessDataKey.SAKSBEHANDLER, SAKSBEHANDLER_IDENT)
+        medData(ProsessDataKey.BETALINGSINTERVALL, FaktureringIntervall.KVARTAL)
+        medBehandling(behandlingsresultat.hentBehandling())
+    }
+
     private fun lagAvtalelandBehandlingsresultat(
         fagsak: Fagsak,
         behandlingstema: Behandlingstema,
