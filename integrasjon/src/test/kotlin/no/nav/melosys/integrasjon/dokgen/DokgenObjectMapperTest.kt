@@ -7,6 +7,7 @@ import io.kotest.matchers.string.shouldNotContain
 import no.nav.melosys.domain.Behandlingsmaate
 import no.nav.melosys.domain.avgift.Avgiftsberegningsregel
 import no.nav.melosys.domain.kodeverk.Trygdedekninger
+import no.nav.melosys.integrasjon.dokgen.dto.TrygdeavgiftsgrunnlagVedlegg
 import no.nav.melosys.integrasjon.dokgen.dto.innvilgelseftrl.AvgiftPerAvgiftsdelDto
 import no.nav.melosys.integrasjon.dokgen.dto.innvilgelseftrl.AvgiftssatsDto
 import no.nav.melosys.integrasjon.dokgen.dto.innvilgelseftrl.TrygdeavgiftForÅrDto
@@ -77,8 +78,7 @@ class DokgenObjectMapperTest {
     }
 
     @Test
-    fun `felt i DTOene for 25 prosent-regelen som starter med å skal serialiseres med riktige feltnavn`() {
-        // Tester  @JsonProperty("år")  i TrygdeavgiftForÅrDto.kt
+    fun `felt som heter år skal serialiseres med @JsonProperty, ellers forsvinner de`() {
         val avgiftssats = objectMapper.writeValueAsString(
             AvgiftssatsDto(2026, null, Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL, null, true, Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_HELSE_PENSJON, null)
         )
@@ -88,10 +88,14 @@ class DokgenObjectMapperTest {
         val trygdeavgiftForÅr = objectMapper.writeValueAsString(
             TrygdeavgiftForÅrDto(2027, Avgiftsberegningsregel.ORDINÆR, emptyList(), emptyList(), emptyList())
         )
+        val trygdeavgiftssatserForÅr = objectMapper.writeValueAsString(
+            TrygdeavgiftsgrunnlagVedlegg.TrygdeavgiftssatserForÅr(2026, emptyList())
+        )
 
         avgiftssats shouldContain """"år":2026"""
         avgiftPerAvgiftsdel shouldContain """"år":2026"""
         trygdeavgiftForÅr shouldContain """"år":2027"""
+        trygdeavgiftssatserForÅr shouldContain """"år":2026"""
     }
 
     private data class DtoMedNorskeFeltnavn(
