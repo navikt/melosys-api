@@ -84,7 +84,7 @@ internal class OrienteringTilArbeidsgiverOmVedtakMapperTest {
 
         every { mockVirksomheterService.hentAlleNorskeVirksomheter(ofType()) } returns listOf(BrevDataTestUtils.lagNorskVirksomhet())
         every { mockAvklartefaktaService.hentAvklarteOrgnrOgUuid(ofType()) } returns setOf(orgnr1, orgnr2, orgnr3, orgnr4, uuid1, uuid2)
-        every { mockLandvelgerService.hentArbeidsland(ofType()) } returns Land_iso2.DE
+        every { mockLandvelgerService.hentArbeidslandSomTekst(ofType()) } returns "Tyskland"
 
         val personDokument = personDokumentForTest {
             sammensattNavn = "Hei Test"
@@ -127,7 +127,7 @@ internal class OrienteringTilArbeidsgiverOmVedtakMapperTest {
 
         every { mockVirksomheterService.hentAlleNorskeVirksomheter(ofType()) } returns listOf(BrevDataTestUtils.lagNorskVirksomhet())
         every { mockAvklartefaktaService.hentAvklarteOrgnrOgUuid(ofType()) } returns setOf(orgnr1, orgnr2, orgnr3, orgnr4, uuid1, uuid2)
-        every { mockLandvelgerService.hentArbeidsland(ofType()) } returns Land_iso2.DE
+        every { mockLandvelgerService.hentArbeidslandSomTekst(ofType()) } returns "Tyskland"
 
         val personDokument = personDokumentForTest {
             sammensattNavn = "Hei Test"

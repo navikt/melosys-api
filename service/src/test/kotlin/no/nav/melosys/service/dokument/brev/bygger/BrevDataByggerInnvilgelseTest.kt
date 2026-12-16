@@ -74,7 +74,7 @@ class BrevDataByggerInnvilgelseTest {
         val periode = Lovvalgsperiode()
         every { lovvalgsperiodeService.hentLovvalgsperiode(any()) } returns periode
 
-        every { landvelgerService.hentArbeidsland(any()) } returns Land_iso2.AT
+        every { landvelgerService.hentArbeidslandSomTekst(any()) } returns "Østerrike"
         every { landvelgerService.hentBostedsland(any(), any<MottatteOpplysningerData>()) } returns Bostedsland(Landkoder.NO)
         every { landvelgerService.hentUtenlandskTrygdemyndighetsland(any()) } returns listOf(Land_iso2.DE)
         every { avklartefaktaService.hentAvklarteMedfølgendeBarn(any()) } returns AvklarteMedfolgendeFamilie(emptySet(), emptySet())

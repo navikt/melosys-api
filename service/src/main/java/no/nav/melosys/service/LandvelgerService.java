@@ -1,5 +1,6 @@
 package no.nav.melosys.service;
 
+import java.text.Collator;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -46,6 +47,24 @@ public class LandvelgerService {
             throw new FunksjonellException("Fant ingen eller flere enn ett arbeidsland");
         }
         return alleArbeidsland.iterator().next();
+    }
+
+    /**
+     * Gir arbeidslandene uten marginalt arbeid som brevtekst, sortert alfabetisk: "Sverige", "Danmark og Sverige"
+     * eller "Danmark, Finland og Sverige".
+     */
+    public String hentArbeidslandSomTekst(long behandlingID) {
+        List<String> landnavn = hentAlleArbeidslandUtenMarginaltArbeid(behandlingID).stream()
+            .map(Land_iso2::getBeskrivelse)
+            .sorted(Collator.getInstance(Locale.forLanguageTag("nb")))
+            .toList();
+        if (landnavn.isEmpty()) {
+            throw new FunksjonellException("Fant ingen arbeidsland");
+        }
+        if (landnavn.size() == 1) {
+            return landnavn.get(0);
+        }
+        return String.join(", ", landnavn.subList(0, landnavn.size() - 1)) + " og " + landnavn.get(landnavn.size() - 1);
     }
 
     public String hentArbeidslandkodeFraAvklarteFaktaFTRL(long behandlingID) {

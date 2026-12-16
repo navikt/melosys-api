@@ -1,5 +1,6 @@
 package no.nav.melosys.service
 
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
@@ -25,6 +26,7 @@ import no.nav.melosys.domain.mottatteopplysninger.data.ForetakUtland
 import no.nav.melosys.domain.mottatteopplysninger.data.arbeidssteder.FysiskArbeidssted
 import no.nav.melosys.domain.mottatteopplysninger.mottatteOpplysningerForTest
 import no.nav.melosys.domain.mottatteopplysninger.soeknadForTest
+import no.nav.melosys.exception.FunksjonellException
 import no.nav.melosys.service.avklartefakta.AvklartefaktaService
 import no.nav.melosys.service.behandling.BehandlingsresultatService
 import no.nav.melosys.service.mottatteopplysninger.MottatteOpplysningerService
@@ -119,6 +121,44 @@ class LandvelgerServiceTest {
 
 
         land shouldBe søknadsland.beskrivelse
+    }
+
+    @Test
+    fun `hentArbeidslandSomTekst ettArbeidsland girLandnavn`() {
+        lagBehandlingsresultat(lovvalgsperiode)
+        leggTilAlleAvklartArbeidsland(setOf(Land_iso2.SE))
+
+
+        landvelgerService.hentArbeidslandSomTekst(behandlingID) shouldBe "Sverige"
+    }
+
+    @Test
+    fun `hentArbeidslandSomTekst toArbeidsland girLandnavnMedOg`() {
+        lagBehandlingsresultat(lovvalgsperiode)
+        leggTilAlleAvklartArbeidsland(listOf(Land_iso2.SE, Land_iso2.DK))
+
+
+        landvelgerService.hentArbeidslandSomTekst(behandlingID) shouldBe "Danmark og Sverige"
+    }
+
+    @Test
+    fun `hentArbeidslandSomTekst flereArbeidsland girAlfabetiskListeUtenMarginaltArbeid`() {
+        lagBehandlingsresultat(lovvalgsperiode)
+        leggTilAlleAvklartArbeidsland(listOf(Land_iso2.SE, Land_iso2.AT, Land_iso2.DK, Land_iso2.FI))
+        every { avklartefaktaService.hentLandkoderMedMarginaltArbeid(any()) } returns setOf(Land_iso2.DK)
+
+
+        landvelgerService.hentArbeidslandSomTekst(behandlingID) shouldBe "Finland, Sverige og Østerrike"
+    }
+
+    @Test
+    fun `hentArbeidslandSomTekst ingenArbeidslandUtenMarginaltArbeid kasterFeil`() {
+        lagBehandlingsresultat(lovvalgsperiode)
+        leggTilAlleAvklartArbeidsland(setOf(Land_iso2.DK))
+        every { avklartefaktaService.hentLandkoderMedMarginaltArbeid(any()) } returns setOf(Land_iso2.DK)
+
+
+        shouldThrow<FunksjonellException> { landvelgerService.hentArbeidslandSomTekst(behandlingID) }
     }
 
     @Test
