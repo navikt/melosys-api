@@ -2,6 +2,7 @@ package no.nav.melosys.service.sak
 
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.string.shouldContain
+import io.mockk.Called
 import io.mockk.every
 import io.mockk.impl.annotations.RelaxedMockK
 import io.mockk.junit5.MockKExtension
@@ -17,11 +18,15 @@ import no.nav.melosys.domain.kodeverk.Saksstatuser
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingsresultattyper
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingstema
 import no.nav.melosys.domain.mottatteopplysninger.MottatteOpplysningerData
+import no.nav.melosys.domain.mottatteopplysninger.data.arbeidssteder.FysiskArbeidssted
+import no.nav.melosys.domain.mottatteopplysninger.data.arbeidssteder.LuftfartBase
 import no.nav.melosys.exception.FunksjonellException
 import no.nav.melosys.integrasjon.joark.JoarkFasade
 import no.nav.melosys.saksflytapi.ProsessinstansService
 import no.nav.melosys.service.LandvelgerService
 import no.nav.melosys.service.SaksbehandlingDataFactory
+import no.nav.melosys.service.avklartefakta.AvklarteVirksomheterService
+import no.nav.melosys.service.avklartefakta.AvklartefaktaService
 import no.nav.melosys.service.behandling.BehandlingsresultatService
 import no.nav.melosys.service.dokument.sed.EessiService
 import no.nav.melosys.service.oppgave.OppgaveService
@@ -58,6 +63,12 @@ class VideresendSoknadServiceTest {
     @RelaxedMockK
     lateinit var prosessinstansService: ProsessinstansService
 
+    @RelaxedMockK
+    lateinit var avklartefaktaService: AvklartefaktaService
+
+    @RelaxedMockK
+    lateinit var avklarteVirksomheterService: AvklarteVirksomheterService
+
     private lateinit var videresendSoknadService: VideresendSoknadService
     private lateinit var bostedsland: Bostedsland
     private lateinit var fagsak: Fagsak
@@ -74,7 +85,9 @@ class VideresendSoknadServiceTest {
             landvelgerService,
             oppgaveService,
             persondataFasade,
-            prosessinstansService
+            prosessinstansService,
+            avklartefaktaService,
+            avklarteVirksomheterService
         )
 
         bostedsland = Bostedsland(Landkoder.ES)
@@ -90,6 +103,7 @@ class VideresendSoknadServiceTest {
 
     @Test
     fun `henlegg og videresend bostedsland spania er søknad prosessinstans blir opprettet`() {
+        mottatteOpplysningerData.arbeidPaaLand.fysiskeArbeidssteder = listOf(FysiskArbeidssted().apply { adresse.landkode = "ES" })
         behandling.tema = Behandlingstema.ARBEID_FLERE_LAND
         val validerteMottakere = setOf("ES:mottakerID123")
         every { landvelgerService.hentBostedsland(behandling) } returns bostedsland
@@ -118,6 +132,23 @@ class VideresendSoknadServiceTest {
         }
         verify { oppgaveService.ferdigstillOppgaveMedBehandlingID(behandling.id) }
         verify { behandlingsresultatService.oppdaterBehandlingsresultattype(behandling.id, Behandlingsresultattyper.HENLEGGELSE) }
+    }
+
+    @Test
+    fun `manglende land på arbeidssted stopper videresending før avslutning`() {
+        behandling.tema = Behandlingstema.ARBEID_FLERE_LAND
+        every { landvelgerService.hentBostedsland(behandling) } returns bostedsland
+        every { persondataFasade.hentPerson(any()) } returns PersonopplysningerObjectFactory.lagPersonopplysninger()
+        mottatteOpplysningerData.arbeidPaaLand.fysiskeArbeidssteder = listOf(FysiskArbeidssted().apply { adresse.landkode = "ES" })
+        mottatteOpplysningerData.luftfartBaser = listOf(LuftfartBase())
+
+        val feil = shouldThrow<FunksjonellException> {
+            videresendSoknadService.videresend(SAKSNUMMER, null, null, emptySet(), null, null)
+        }
+
+        feil.message shouldContain "Fyll ut land for arbeidssted 2"
+        verify(exactly = 0) { fagsakService.avsluttFagsakOgBehandling(any(), any(), any()) }
+        verify { listOf(prosessinstansService, behandlingsresultatService, oppgaveService) wasNot Called }
     }
 
     @Test
