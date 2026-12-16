@@ -11,6 +11,7 @@ import no.nav.melosys.domain.Behandling
 import no.nav.melosys.domain.Bostedsland
 import no.nav.melosys.domain.Fagsak
 import no.nav.melosys.domain.arkiv.DokumentReferanse
+import no.nav.melosys.domain.avklartefakta.AvklartVirksomhet
 import no.nav.melosys.domain.eessi.BucType
 import no.nav.melosys.domain.kodeverk.Land_iso2
 import no.nav.melosys.domain.kodeverk.Landkoder
@@ -18,13 +19,16 @@ import no.nav.melosys.domain.kodeverk.Saksstatuser
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingsresultattyper
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingstema
 import no.nav.melosys.domain.mottatteopplysninger.MottatteOpplysningerData
+import no.nav.melosys.domain.mottatteopplysninger.data.ForetakUtland
 import no.nav.melosys.domain.mottatteopplysninger.data.arbeidssteder.FysiskArbeidssted
 import no.nav.melosys.domain.mottatteopplysninger.data.arbeidssteder.LuftfartBase
+import no.nav.melosys.domain.mottatteopplysninger.data.arbeidssteder.MaritimtArbeid
 import no.nav.melosys.exception.FunksjonellException
 import no.nav.melosys.integrasjon.joark.JoarkFasade
 import no.nav.melosys.saksflytapi.ProsessinstansService
 import no.nav.melosys.service.LandvelgerService
 import no.nav.melosys.service.SaksbehandlingDataFactory
+import no.nav.melosys.service.avklartefakta.AvklartMaritimtArbeid
 import no.nav.melosys.service.avklartefakta.AvklarteVirksomheterService
 import no.nav.melosys.service.avklartefakta.AvklartefaktaService
 import no.nav.melosys.service.behandling.BehandlingsresultatService
@@ -35,6 +39,9 @@ import no.nav.melosys.service.persondata.PersonopplysningerObjectFactory
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.NullAndEmptySource
+import org.junit.jupiter.params.provider.ValueSource
 
 @ExtendWith(MockKExtension::class)
 class VideresendSoknadServiceTest {
@@ -99,6 +106,7 @@ class VideresendSoknadServiceTest {
         fagsak.leggTilBehandling(behandling)
 
         every { fagsakService.hentFagsak(SAKSNUMMER) } returns fagsak
+        every { avklarteVirksomheterService.hentUtenlandskeVirksomheter(behandling) } returns emptyList()
     }
 
     @Test
@@ -134,21 +142,50 @@ class VideresendSoknadServiceTest {
         verify { behandlingsresultatService.oppdaterBehandlingsresultattype(behandling.id, Behandlingsresultattyper.HENLEGGELSE) }
     }
 
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = [" "])
+    fun `manglende land på hjemmebase stopper videresending`(land: String?) {
+        mottatteOpplysningerData.arbeidPaaLand.fysiskeArbeidssteder = listOf(FysiskArbeidssted().apply { adresse.landkode = "ES" })
+        mottatteOpplysningerData.luftfartBaser = listOf(LuftfartBase(hjemmebaseLand = land))
+
+        forventAvvistVideresending("hjemmebase 1")
+    }
+
     @Test
-    fun `manglende land på arbeidssted stopper videresending før avslutning`() {
+    fun `manglende avklart arbeidsland for skip stopper videresending`() {
+        mottatteOpplysningerData.maritimtArbeid = listOf(MaritimtArbeid().apply {
+            enhetNavn = "Testskip"
+            flaggLandkode = "ES"
+        })
+        every { avklartefaktaService.hentMaritimeAvklartfaktaEtterSubjekt(behandling.id) } returns
+            mapOf("Testskip" to AvklartMaritimtArbeid("Testskip", emptyList()))
+
+        forventAvvistVideresending("maritimt arbeidssted 1")
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `manglende land for utenlandsk foretak stopper videresending selv med gyldig arbeidssted`(selvstendig: Boolean) {
+        mottatteOpplysningerData.arbeidPaaLand.fysiskeArbeidssteder = listOf(FysiskArbeidssted().apply { adresse.landkode = "ES" })
+        val foretak = ForetakUtland().apply { selvstendigNæringsvirksomhet = selvstendig }
+        every { avklarteVirksomheterService.hentUtenlandskeVirksomheter(behandling) } returns listOf(AvklartVirksomhet(foretak))
+
+        forventAvvistVideresending(if (selvstendig) "utenlandsk selvstendig virksomhet 1" else "utenlandsk arbeidsgiver 1")
+    }
+
+    private fun forventAvvistVideresending(felt: String) {
         behandling.tema = Behandlingstema.ARBEID_FLERE_LAND
         every { landvelgerService.hentBostedsland(behandling) } returns bostedsland
         every { persondataFasade.hentPerson(any()) } returns PersonopplysningerObjectFactory.lagPersonopplysninger()
-        mottatteOpplysningerData.arbeidPaaLand.fysiskeArbeidssteder = listOf(FysiskArbeidssted().apply { adresse.landkode = "ES" })
-        mottatteOpplysningerData.luftfartBaser = listOf(LuftfartBase())
 
         val feil = shouldThrow<FunksjonellException> {
             videresendSoknadService.videresend(SAKSNUMMER, null, null, emptySet(), null, null)
         }
 
-        feil.message shouldContain "Fyll ut land for arbeidssted 2"
+        feil.message shouldContain "Fyll ut land for $felt"
         verify(exactly = 0) { fagsakService.avsluttFagsakOgBehandling(any(), any(), any()) }
-        verify { listOf(prosessinstansService, behandlingsresultatService, oppgaveService) wasNot Called }
+        verify { listOf(prosessinstansService, behandlingsresultatService, oppgaveService, eessiService, joarkFasade) wasNot Called }
     }
 
     @Test
