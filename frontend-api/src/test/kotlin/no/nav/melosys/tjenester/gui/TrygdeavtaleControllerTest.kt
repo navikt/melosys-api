@@ -30,6 +30,7 @@ import no.nav.melosys.domain.mottatteopplysninger.data.Periode
 import no.nav.melosys.domain.person.familie.AvklarteMedfolgendeFamilie
 import no.nav.melosys.domain.person.familie.IkkeOmfattetFamilie
 import no.nav.melosys.domain.person.familie.OmfattetFamilie
+import no.nav.melosys.exception.SikkerhetsbegrensningException
 import no.nav.melosys.featuretoggle.ToggleName
 import no.nav.melosys.service.behandling.BehandlingService
 import no.nav.melosys.service.behandling.BehandlingsresultatService
@@ -143,34 +144,68 @@ class TrygdeavtaleControllerTest {
     @ParameterizedTest
     @ValueSource(strings = [
         """{"barn":[{"uuid":"barn1","omfattet":true},{"uuid":"barn2","omfattet":null}]}""",
-        """{"barn":[],"ektefelle":{"uuid":"ektefelle"}}"""
+        """{"barn":[],"ektefelle":{"uuid":"ektefelle"}}""",
+        """{"barn":[{"uuid":"barn1"}],"familieVurdert":true}"""
     ])
     fun `overførResultat avviser familiemedlem uten vurdering`(json: String) {
-        mockMvc.perform(
-            post("$BASE_URL/resultat/{behandlingID}", 1L)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json)
-        )
+        every { aksesskontroll.autoriserSkriv(1L) } returns Unit
+
+        sendResultat(json)
             .andExpect(status().isBadRequest)
-            .andExpect(
-                jsonPath("$.feilkoder[0]").value("familieVurdert: Du må oppgi om hvert medfølgende familiemedlem er omfattet av norsk trygd.")
-            )
+            .andExpect(jsonPath("$.message").value("Du må oppgi om hvert medfølgende familiemedlem er omfattet av norsk trygd."))
+            .andExpect(jsonPath("$.feilkoder[0].kode").value("MANGLER_VURDERING_AV_MEDFOLGENDE_FAMILIE"))
 
         verify(exactly = 0) { trygdeavtaleService.overførResultat(any(), any(), any()) }
     }
 
     @Test
-    fun `overførResultat godtar tom barneliste uten ektefelle`() {
+    fun `overførResultat avviser manglende skrivetilgang før familien valideres`() {
+        every { aksesskontroll.autoriserSkriv(1L) } throws SikkerhetsbegrensningException("Ikke tilgang")
+
+        sendResultat("""{"barn":[{"uuid":"barn1"}]}""")
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.feilkoder").doesNotExist())
+
+        verify(exactly = 0) { trygdeavtaleService.overførResultat(any(), any(), any()) }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["{}", """{"barn":null}"""])
+    fun `overførResultat gir formatfeil når barn mangler eller er null`(json: String) {
+        sendResultat(json)
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.message").value("Ugyldig format på forespørselen"))
+            .andExpect(jsonPath("$.feilkoder").doesNotExist())
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["""{"barn":[]}""", """{"barn":[],"familieVurdert":false}"""])
+    fun `overførResultat godtar tom barneliste uten ektefelle`(json: String) {
         every { aksesskontroll.autoriserSkriv(1L) } returns Unit
         every { trygdeavtaleService.overførResultat(1L, any(), any()) } returns Unit
-        val resultat = lagTrygdeavtaleResultatDto().copy(barn = emptyList(), ektefelle = null)
 
-        mockMvc.perform(
-            post("$BASE_URL/resultat/{behandlingID}", 1L)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(resultat))
-        ).andExpect(status().isNoContent)
+        sendResultat(json).andExpect(status().isNoContent)
     }
+
+    @Test
+    fun `overførResultat ignorerer null i barnelisten og beholder vurderingen av ektefellen`() {
+        every { aksesskontroll.autoriserSkriv(1L) } returns Unit
+        every { trygdeavtaleService.overførResultat(1L, any(), any()) } returns Unit
+
+        sendResultat("""{"barn":[null],"ektefelle":{"uuid":"e","omfattet":false}}""")
+            .andExpect(status().isNoContent)
+
+        verify { trygdeavtaleService.overførResultat(1L, capture(trygdeavtaleResultatSlot), true) }
+        val familie = trygdeavtaleResultatSlot.captured.familie()
+        familie.familieOmfattetAvNorskTrygd shouldHaveSize 0
+        familie.familieIkkeOmfattetAvNorskTrygd.single().uuid shouldBe "e"
+    }
+
+    private fun sendResultat(json: String) = mockMvc.perform(
+        post("$BASE_URL/resultat/{behandlingID}", 1L)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(json)
+    )
 
     @Test
     fun `overførResultat uten lovvalgsperiode sender inkluderLovvalgsperiode false til tjenesten`() {

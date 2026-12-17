@@ -2,7 +2,7 @@ package no.nav.melosys.tjenester.gui
 
 import io.getunleash.Unleash
 import io.swagger.v3.oas.annotations.tags.Tag
-import jakarta.validation.Valid
+import mu.KotlinLogging
 import no.nav.melosys.featuretoggle.ToggleName
 import no.nav.melosys.service.behandling.BehandlingService
 import no.nav.melosys.service.behandling.BehandlingsresultatService
@@ -12,12 +12,13 @@ import no.nav.melosys.sikkerhet.context.SubjectHandler
 import no.nav.melosys.tjenester.gui.dto.trygdeavtale.TrygdeavtaleInfoDto
 import no.nav.melosys.tjenester.gui.dto.trygdeavtale.TrygdeavtaleResultatDto
 import no.nav.security.token.support.core.api.Protected
-import org.slf4j.LoggerFactory
 import org.springframework.context.annotation.Scope
 import org.springframework.http.ResponseEntity
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.context.WebApplicationContext
+
+private val log = KotlinLogging.logger { }
 
 @Protected
 @RestController
@@ -31,8 +32,6 @@ class TrygdeavtaleController(
     private val aksesskontroll: Aksesskontroll,
     private val unleash: Unleash
 ) {
-    private val log = LoggerFactory.getLogger(TrygdeavtaleController::class.java)
-
     @GetMapping("mottatteopplysninger/{behandlingID}")
     @Transactional
     fun hentTrygdeavtaleMottatteOpplysninger(
@@ -41,7 +40,7 @@ class TrygdeavtaleController(
         @RequestParam("barnEktefeller", defaultValue = "false") hentBarnEktefeller: Boolean
     ): ResponseEntity<TrygdeavtaleInfoDto> {
         val saksbehandler = SubjectHandler.getInstance().userID
-        log.debug("Melosys-trygdeavtale henter TrygdeavtaleInfo for behandling {}.", behandlingId)
+        log.debug { "Melosys-trygdeavtale henter TrygdeavtaleInfo for behandling $behandlingId." }
         aksesskontroll.autoriser(behandlingId)
 
         val behandling = behandlingService.hentBehandlingMedSaksopplysninger(behandlingId)
@@ -78,7 +77,7 @@ class TrygdeavtaleController(
     fun overførTrygdeavtaleResultat(
         @PathVariable("behandlingID") behandlingId: Long,
         @RequestParam("inkluderLovvalgsperiode", defaultValue = "true") inkluderLovvalgsperiode: Boolean,
-        @Valid @RequestBody trygdeavtaleResultatDto: TrygdeavtaleResultatDto
+        @RequestBody trygdeavtaleResultatDto: TrygdeavtaleResultatDto
     ): ResponseEntity<Void> {
         aksesskontroll.autoriserSkriv(behandlingId)
         trygdeavtaleService.overførResultat(behandlingId, trygdeavtaleResultatDto.til(), inkluderLovvalgsperiode)

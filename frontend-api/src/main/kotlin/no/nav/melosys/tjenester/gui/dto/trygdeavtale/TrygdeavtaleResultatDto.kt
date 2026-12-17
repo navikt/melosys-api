@@ -1,12 +1,13 @@
 package no.nav.melosys.tjenester.gui.dto.trygdeavtale
 
-import com.fasterxml.jackson.annotation.JsonIgnore
-import jakarta.validation.constraints.AssertTrue
 import no.nav.melosys.domain.mottatteopplysninger.data.MedfolgendeFamilie
 import no.nav.melosys.domain.mottatteopplysninger.data.MedfolgendeFamilie.Relasjonsrolle
 import no.nav.melosys.domain.person.familie.AvklarteMedfolgendeFamilie
 import no.nav.melosys.domain.person.familie.IkkeOmfattetFamilie
 import no.nav.melosys.domain.person.familie.OmfattetFamilie
+import no.nav.melosys.exception.KontrolldataFeilType
+import no.nav.melosys.exception.ValideringException
+import no.nav.melosys.exception.validering.KontrollfeilDto
 import no.nav.melosys.service.trygdeavtale.TrygdeavtaleResultat
 import no.nav.melosys.tjenester.gui.dto.MedfolgendeFamilieDto
 import java.time.LocalDate
@@ -20,19 +21,22 @@ data class TrygdeavtaleResultatDto(
     val barn: List<MedfolgendeFamilieDto?>,
     val ektefelle: MedfolgendeFamilieDto? = null
 ) {
-    @JsonIgnore
-    @AssertTrue(message = "Du må oppgi om hvert medfølgende familiemedlem er omfattet av norsk trygd.")
-    fun isFamilieVurdert(): Boolean = familiemedlemmer().all { it.omfattet() != null }
-
-    private fun familiemedlemmer() = (barn + ektefelle).filterNotNull()
-
     fun til() = TrygdeavtaleResultat(
         virksomhet, bestemmelse, tilleggsbestemmelse, lovvalgsperiodeFom, lovvalgsperiodeTom,
         lagAvklarteMedfolgendeFamilie()
     )
 
     private fun lagAvklarteMedfolgendeFamilie(): AvklarteMedfolgendeFamilie {
-        val (omfattet, ikkeOmfattet) = familiemedlemmer().partition { requireNotNull(it.omfattet()) }
+        val (omfattet, ikkeOmfattet) = (barn + ektefelle).filterNotNull().partition { medlem ->
+            medlem.omfattet() ?: throw ValideringException(
+                "Du må oppgi om hvert medfølgende familiemedlem er omfattet av norsk trygd.",
+                listOf(KontrollfeilDto().apply {
+                    kode = "MANGLER_VURDERING_AV_MEDFOLGENDE_FAMILIE"
+                    felter = listOf("omfattet")
+                    type = KontrolldataFeilType.FEIL
+                })
+            )
+        }
         return AvklarteMedfolgendeFamilie(
             omfattet.mapTo(mutableSetOf()) { OmfattetFamilie(it.uuid()) },
             ikkeOmfattet.mapTo(mutableSetOf()) { IkkeOmfattetFamilie(it.uuid(), it.begrunnelseKode(), it.begrunnelseFritekst()) }
