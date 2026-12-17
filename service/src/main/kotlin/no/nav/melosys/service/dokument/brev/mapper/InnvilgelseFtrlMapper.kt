@@ -18,7 +18,6 @@ import no.nav.melosys.domain.kodeverk.begrunnelser.folketrygdloven.Ftrl_2_8_naer
 import no.nav.melosys.domain.mottatteopplysninger.SøknadNorgeEllerUtenforEØS
 import no.nav.melosys.featuretoggle.ToggleName
 import no.nav.melosys.integrasjon.dokgen.dto.*
-import no.nav.melosys.integrasjon.dokgen.dto.innvilgelseftrl.AvgiftsperiodeDto
 import no.nav.melosys.service.avgift.MinstebeløpService
 import no.nav.melosys.service.avgift.TrygdeavgiftMottakerService
 import no.nav.melosys.service.avgift.TrygdeavgiftsberegningService
@@ -273,13 +272,13 @@ class InnvilgelseFtrlMapper(
                 harLavSatsPgaAlderIMinstEnPeriode(fødselsdato, medlemskapsperiode)
             }
         val ukjentSluttdatoMedlemskapsperiode = hentUkjentSluttdatoMedlemskapsperiodeAvklartFakta(behandlingsresultat.hentBehandling().id)
-        val minstebelop = minstebeløpService.finnMinstebeløp(behandlingsresultat.trygdeavgiftsperioder)
+        val trygdeavgiftPerÅr = trygdeavgiftPerÅr(behandlingsresultat)
+        val minstebeløp = trygdeavgiftPerÅr.minstebeløpÅr?.let(minstebeløpService::hentMinstebeløp)
         val trygdeavgiftMottaker = utledTrygdeavgiftsmottaker(behandlingsresultat)
 
         return InnvilgelseYrkesaktivPliktigFtrl(
             brevbestilling = brevbestilling,
             behandlingstype = behandling.type,
-            avgiftsperioder = mapAvgiftsPerioder(behandlingsresultat),
             medlemskapsperiode = mapMedlemskapsPerioder(behandlingsresultat).single(),
             bestemmelse = medlemskapsperiode.hentBestemmelse(),
             harLavSatsPgaAlder = harLavSatsPgaAlder,
@@ -297,15 +296,14 @@ class InnvilgelseFtrlMapper(
             flereLandUkjentHvilke = søknadsland.isFlereLandUkjentHvilke,
             land = søknadsland.landkoder.map { dokgenMapperDatahenter.hentLandnavnFraLandkode(it) },
             trygdeavtaleLand = mapTrygdeavtaleLand(søknadsland.landkoder),
-            betalerArbeidsgiveravgift = erBetalerArbeidsgiveravgift(behandlingsresultat),
             ukjentSluttdatoMedlemskapsperiode = ukjentSluttdatoMedlemskapsperiode,
             harMedlemskapsperioderIForegåendeÅr = utledHarMedlemskaperioderIForegåendeÅr(behandlingsresultat),
             harKunMedlemskapsperioderIForegåendeÅr = utledHarKunMedlemskapsperioderIForegåendeÅr(behandlingsresultat),
-            minstebelopVerdi = minstebelop?.beloep,
-            minstebelopAar = minstebelop?.aar,
-            harMinstebelopPeriode = behandlingsresultat.trygdeavgiftsperioder.harPeriodeMedBeregningsregel(Avgiftsberegningsregel.MINSTEBELØP),
-            har25ProsentRegelPeriode = behandlingsresultat.trygdeavgiftsperioder.harPeriodeMedBeregningsregel(Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL),
+            minstebelopVerdi = minstebeløp?.beloep,
+            minstebelopAar = minstebeløp?.aar,
             trygdeavgiftsgrunnlag = mapTrygdeavgiftsgrunnlag(behandlingsresultat, trygdeavgiftMottaker),
+            trygdeavgiftFørsteÅr = trygdeavgiftPerÅr.førsteÅr,
+            trygdeavgiftAndreÅr = trygdeavgiftPerÅr.andreÅr,
         )
     }
 
@@ -349,9 +347,6 @@ class InnvilgelseFtrlMapper(
             it.erAvslaatt() && it.hentTrygdedekning() == Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_B_PENSJON
         }
 
-
-    private fun mapAvgiftsPerioder(behandlingsresultat: Behandlingsresultat): List<AvgiftsperiodeDto> =
-        trygdeavgiftPerÅr(behandlingsresultat).førsteÅr?.avgiftsperioder.orEmpty().sortedByDescending { it.fom }
 
     /** Med togglen for tidligere perioder av tas alle periodene med, slik brevet har vist dem før. */
     private fun trygdeavgiftPerÅr(behandlingsresultat: Behandlingsresultat): TrygdeavgiftPerÅr {
@@ -407,14 +402,6 @@ class InnvilgelseFtrlMapper(
 
     private fun mapTrygdeavtaleLand(landkoder: List<String>): List<String> =
         Trygdeavtale_myndighetsland.values().filter { landkoder.contains(it.kode) }.map { dokgenMapperDatahenter.hentLandnavnFraLandkode(it.kode) }
-
-    private fun erBetalerArbeidsgiveravgift(behandlingsresultat: Behandlingsresultat): Boolean {
-        val trygdeavgiftmottaker = trygdeavgiftMottakerService.getTrygdeavgiftMottaker(behandlingsresultat.hentId())
-        if (trygdeavgiftmottaker == Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_SKATT) {
-            return true
-        }
-        return behandlingsresultat.trygdeavgiftsperioderMedInntektsgrunnlag().any { it.hentGrunnlagInntekstperiode().isArbeidsgiversavgiftBetalesTilSkatt }
-    }
 
     private fun finnFullmektigTrygdeavgift(behandling: Behandling): String? {
         if (behandling.fagsak.finnFullmektig(Fullmaktstype.FULLMEKTIG_TRYGDEAVGIFT) == null) return null

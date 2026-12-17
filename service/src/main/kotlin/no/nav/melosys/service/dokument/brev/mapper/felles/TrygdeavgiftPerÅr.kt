@@ -98,6 +98,7 @@ internal class TrygdeavgiftPerÅr(trygdeavgiftsperioder: List<Trygdeavgiftsperio
             beregningsregel = beregningsregel,
             trygdedekning = hentGrunnlagMedlemskapsperiode().hentTrygdedekning(),
             avgiftsdel = avgiftsdel,
+            harSammenslåtteInntektskilder = harSammenslåtteInntektskilder,
         )
     }
 
