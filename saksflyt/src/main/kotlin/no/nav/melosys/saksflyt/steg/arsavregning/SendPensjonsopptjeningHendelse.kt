@@ -91,6 +91,14 @@ class SendPensjonsopptjeningHendelse(
         // Kun for brukere som ikke er skattepliktige til Norge
         val skatteplikttype = behandlingsresultat.utledSkatteplikttype()
 
+        if (skatteplikttype == null) {
+            log.info(
+                "Sender ikke POPP-hendelse: Skatteplikt kan ikke utledes uten trygdeavgiftsperioder " +
+                    "(endeligAvgiftValg=${behandlingsresultat.årsavregning?.endeligAvgiftValg}, behandling=${behandlingsresultat.id})"
+            )
+            return false
+        }
+
         if (skatteplikttype != Skatteplikttype.IKKE_SKATTEPLIKTIG) {
             log.info("Sender ikke POPP-hendelse: Bruker er skattepliktig til Norge (skatteplikttype=$skatteplikttype, behandling=${behandlingsresultat.id})")
             return false

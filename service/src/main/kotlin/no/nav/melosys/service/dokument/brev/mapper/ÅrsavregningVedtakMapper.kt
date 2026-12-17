@@ -18,7 +18,7 @@ import no.nav.melosys.integrasjon.dokgen.dto.ÅrsavregningVedtaksbrev
 import no.nav.melosys.service.avgift.MinstebeløpService
 import no.nav.melosys.service.avgift.TrygdeavgiftsberegningService
 import no.nav.melosys.service.avgift.aarsavregning.*
-import no.nav.melosys.service.avgift.aarsavregning.totalbeloep.TotalbeløpBeregner.kalkulertMndInntekt
+import no.nav.melosys.service.avgift.aarsavregning.totalbeloep.TotalbeløpBeregner
 import org.springframework.stereotype.Component
 import java.math.BigDecimal
 
@@ -143,21 +143,22 @@ class ÅrsavregningVedtakMapper(
                 fom = trygdeavgiftsperiode.fom,
                 tom = trygdeavgiftsperiode.tom,
                 avgiftssats = trygdeavgiftsperiode.trygdesats,
-                avgiftPerMd = trygdeavgiftsperiode.trygdeavgiftsbeløpMd.hentVerdi(),
-                avgiftspliktigInntektPerMd = grunnlagsInntektsperiode.kalkulertMndInntekt(),
+                trygdeavgift = TotalbeløpBeregner.trygdeavgiftForPeriode(trygdeavgiftsperiode),
+                avgiftspliktigInntekt = TotalbeløpBeregner.avgiftspliktigInntektForPeriode(trygdeavgiftsperiode),
                 inntektskilde = grunnlagsInntektsperiode.type.beskrivelse,
+                harSammenslåtteInntektskilder = trygdeavgiftsperiode.harSammenslåtteInntektskilder,
                 trygdedekning = trygdeavgiftsperiode.hentGrunnlagAvgiftsperiode().hentTrygdedekning().name,
                 avgiftsdel = trygdeavgiftsperiode.avgiftsdel,
-                arbeidsgiveravgiftBetalt = arbeidsGiverAvgiftBetalesTilSkatt(
+                arbeidsgiversavgiftBetalesTilSkatt = arbeidsgiversavgiftBetalesTilSkatt(
                     medlemskapsTypePliktig,
                     grunnlagsInntektsperiode.isArbeidsgiversavgiftBetalesTilSkatt,
                     grunnlagsInntektsperiode.type
                 ),
-                skatteplikt = trygdeavgiftsperiode.grunnlagSkatteforholdTilNorge!!
+                erSkattepliktig = trygdeavgiftsperiode.grunnlagSkatteforholdTilNorge!!
                     .skatteplikttype == Skatteplikttype.SKATTEPLIKTIG,
                 beregningsregel = trygdeavgiftsperiode.beregningsregel
             )
-        }
+        }.sortedWith(compareBy({ it.fom }, { it.avgiftsdel }))
     }
 
     private fun harGrunnlagKunFraMelosys(årsavregning: ÅrsavregningModel): Boolean =
@@ -175,12 +176,12 @@ class ÅrsavregningVedtakMapper(
             ?.let { trygdeavgiftsberegningService.finnFakturamottakerNavn(behandling.id) }
 
 
-    private fun arbeidsGiverAvgiftBetalesTilSkatt(
+    private fun arbeidsgiversavgiftBetalesTilSkatt(
         medlemskapstypePliktig: Boolean,
-        arbeidsgiverAvgiftBetalesTilSkatt: Boolean,
+        betalesTilSkatt: Boolean,
         inntektskildeType: Inntektskildetype
     ): SvarAlternativ = when {
-        arbeidsgiverAvgiftBetalesTilSkatt -> SvarAlternativ.JA
+        betalesTilSkatt -> SvarAlternativ.JA
         arbAvgBetalesKreves(medlemskapstypePliktig, inntektskildeType) -> SvarAlternativ.NEI
         else -> SvarAlternativ.IKKE_RELEVANT
     }

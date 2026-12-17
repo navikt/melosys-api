@@ -1,5 +1,6 @@
 package no.nav.melosys.integrasjon.pdl;
 
+import java.time.Duration;
 import java.util.*;
 import java.util.function.Predicate;
 
@@ -40,25 +41,30 @@ public class PDLClientImpl implements PDLClient {
 
     @Override
     public Identliste hentIdenter(String ident) {
-        return hentIdenter(HENT_IDENTER_QUERY, ident);
+        return hentIdenter(HENT_IDENTER_QUERY, ident, null);
     }
 
     @Override
     public Identliste hentIdenterMedHistorikk(String ident) {
-        return hentIdenter(HENT_IDENTER_MED_HISTORIKK_QUERY, ident);
+        return hentIdenter(HENT_IDENTER_MED_HISTORIKK_QUERY, ident, null);
     }
 
-    private Identliste hentIdenter(String query, String ident) {
+    @Override
+    public Identliste hentIdenterMedHistorikk(String ident, Duration tidsgrense) {
+        return hentIdenter(HENT_IDENTER_MED_HISTORIKK_QUERY, ident, tidsgrense);
+    }
+
+    private Identliste hentIdenter(String query, String ident, Duration tidsgrense) {
         var graphQLRequest = new GraphQLRequest(query, Map.of(IDENT, ident));
 
-        GraphQLResponse<HentIdenterResponse> response = webClient
+        var svar = webClient
             .post()
             .header(CALL_ID, UUID.randomUUID().toString())
             .bodyValue(graphQLRequest)
             .retrieve()
             .bodyToMono(new ParameterizedTypeReference<GraphQLResponse<HentIdenterResponse>>() {
-            })
-            .block();
+            });
+        GraphQLResponse<HentIdenterResponse> response = tidsgrense == null ? svar.block() : svar.block(tidsgrense);
 
         håndterFeil(response);
         return response.data().hentIdenter();
@@ -105,6 +111,11 @@ public class PDLClientImpl implements PDLClient {
     }
 
     @Override
+    public Collection<Adressebeskyttelse> hentAdressebeskyttelser(String ident, Duration tidsgrense) {
+        return hentPersondata(HENT_ADRESSEBESKYTTELSE_QUERY, ident, false, tidsgrense).adressebeskyttelse();
+    }
+
+    @Override
     public Collection<Navn> hentNavn(String ident) {
         return hentPersondata(HENT_NAVN_QUERY, ident, false).navn();
     }
@@ -115,15 +126,19 @@ public class PDLClientImpl implements PDLClient {
     }
 
     private Person hentPersondata(String query, String ident, boolean historikk) throws IkkeFunnetException {
+        return hentPersondata(query, ident, historikk, null);
+    }
+
+    private Person hentPersondata(String query, String ident, boolean historikk, Duration tidsgrense) throws IkkeFunnetException {
         var graphQLRequest = new GraphQLRequest(query, Map.of(HISTORIKK, historikk, IDENT, ident));
 
-        GraphQLResponse<HentPersonResponse> response = webClient.post()
+        var svar = webClient.post()
             .header(CALL_ID, UUID.randomUUID().toString())
             .bodyValue(graphQLRequest)
             .retrieve()
             .bodyToMono(new ParameterizedTypeReference<GraphQLResponse<HentPersonResponse>>() {
-            })
-            .block();
+            });
+        GraphQLResponse<HentPersonResponse> response = tidsgrense == null ? svar.block() : svar.block(tidsgrense);
 
         håndterFeil(response);
         return response.data().hentPerson();

@@ -1,5 +1,6 @@
 package no.nav.melosys.service.persondata;
 
+import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -85,6 +86,19 @@ public class PersondataService implements PersondataFasade {
         return pdlClient.hentIdenterMedHistorikk(ident).identer()
             .stream().filter(Ident::erFolkeregisterIdent)
             .toList();
+    }
+
+    /**
+     * Alle identer personen har hatt, også historiske, med aktør-id-ene. Uten cache, så svaret er ferskt.
+     * Ett forsøk, avbrutt etter tidsgrensen.
+     */
+    public List<Ident> hentIdenterMedHistorikk(String ident, Duration tidsgrense) {
+        return List.copyOf(pdlClient.hentIdenterMedHistorikk(ident, tidsgrense).identer());
+    }
+
+    /** Ett forsøk, avbrutt etter tidsgrensen. */
+    public List<Adressebeskyttelse> hentAdressebeskyttelser(String ident, Duration tidsgrense) {
+        return List.copyOf(pdlClient.hentAdressebeskyttelser(ident, tidsgrense));
     }
 
     @Override

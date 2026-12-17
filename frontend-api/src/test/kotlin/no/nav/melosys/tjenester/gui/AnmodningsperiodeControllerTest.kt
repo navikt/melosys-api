@@ -7,6 +7,7 @@ import io.mockk.verify
 import no.nav.melosys.domain.Anmodningsperiode
 import no.nav.melosys.domain.Behandlingsresultat
 import no.nav.melosys.domain.anmodningsperiode
+import no.nav.melosys.domain.anmodningsperiodeForTest
 import no.nav.melosys.domain.forTest
 import no.nav.melosys.domain.kodeverk.Anmodningsperiodesvartyper
 import no.nav.melosys.domain.kodeverk.LovvalgBestemmelse
@@ -67,6 +68,25 @@ class AnmodningsperiodeControllerTest {
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.anmodningsperioder.length()", equalTo(3)))
+    }
+
+    @Test
+    fun `skal returnere valg om trygdeavgift paa anmodningsperioden`() {
+        every { anmodningsperiodeService.hentAnmodningsperioder(1L) } returns listOf(
+            anmodningsperiodeForTest {
+                id = 1L
+                skalBeregneTrygdeavgift = true
+            }
+        )
+        every { aksesskontroll.autoriser(1L) } returns Unit
+
+
+        mockMvc.perform(
+            get("$BASE_URL/{behandlingID}", 1L)
+                .contentType(MediaType.APPLICATION_JSON)
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.anmodningsperioder[0].skalBeregneTrygdeavgift", equalTo(true)))
     }
 
     @Test

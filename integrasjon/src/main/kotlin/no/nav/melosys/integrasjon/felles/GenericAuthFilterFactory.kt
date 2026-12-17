@@ -17,4 +17,7 @@ class GenericAuthFilterFactory(
             clientName
         )
     }
+
+    fun getBrukertokenFilter(clientName: String): BrukertokenExchangeFilter =
+        BrukertokenExchangeFilter(clientConfigurationProperties, oAuth2AccessTokenService, clientName)
 }

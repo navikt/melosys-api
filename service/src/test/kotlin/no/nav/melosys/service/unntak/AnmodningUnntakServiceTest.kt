@@ -1,5 +1,6 @@
 package no.nav.melosys.service.unntak
 
+import io.getunleash.FakeUnleash
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
@@ -23,6 +24,7 @@ import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingstema
 import no.nav.melosys.domain.kodeverk.lovvalgsbestemmelser.Lovvalgbestemmelser_883_2004
 import no.nav.melosys.domain.mottatteopplysninger.MottatteOpplysninger
 import no.nav.melosys.exception.FunksjonellException
+import no.nav.melosys.featuretoggle.ToggleName
 import no.nav.melosys.integrasjon.joark.JoarkFasade
 import no.nav.melosys.saksflytapi.ProsessinstansService
 import no.nav.melosys.service.LandvelgerService
@@ -73,6 +75,8 @@ class AnmodningUnntakServiceTest {
     @MockK
     private lateinit var joarkFasade: JoarkFasade
 
+    private val unleash = FakeUnleash()
+
     private lateinit var anmodningUnntakService: AnmodningUnntakService
 
     @BeforeEach
@@ -87,7 +91,8 @@ class AnmodningUnntakServiceTest {
             landvelgerService,
             eessiService,
             anmodningUnntakKontrollService,
-            joarkFasade
+            joarkFasade,
+            unleash
         )
 
         SubjectHandler.set(TestSubjectHandler())
@@ -108,7 +113,7 @@ class AnmodningUnntakServiceTest {
         every { anmodningUnntakKontrollService.utførKontroller(BEHANDLING_ID) } returns emptyList()
         every { eessiService.validerOgAvklarMottakerInstitusjonerForBuc(any(), any(), any()) } returns setOf(MOTTAKER_INSTITUSJON)
         every { joarkFasade.validerDokumenterTilhørerSakOgHarTilgang(any(), any()) } just Runs
-        every { anmodningsperiodeService.registrerAnmodning(BEHANDLING_ID, "Z990007", any()) } just Runs
+        every { anmodningsperiodeService.registrerAnmodning(BEHANDLING_ID, "Z990007", any(), any()) } just Runs
         every { prosessinstansService.opprettProsessinstansAnmodningOmUnntak(any(), any(), any(), any(), any(), any()) } just Runs
         every { oppgaveService.leggTilbakeBehandlingsoppgaveMedSaksnummer(any()) } just Runs
         every { behandlingsresultatService.oppdaterBehandlingsresultattype(BEHANDLING_ID, Behandlingsresultattyper.ANMODNING_OM_UNNTAK) } just Runs
@@ -119,11 +124,12 @@ class AnmodningUnntakServiceTest {
             setOf(dokumentReferanse),
             FRITEKST_SED,
             BEGRUNNELSE_FRITEKST,
+            null,
             null
         )
 
         verify { anmodningUnntakKontrollService.utførKontroller(BEHANDLING_ID) }
-        verify { anmodningsperiodeService.registrerAnmodning(BEHANDLING_ID, "Z990007", null) }
+        verify { anmodningsperiodeService.registrerAnmodning(BEHANDLING_ID, "Z990007", null, null) }
         verify {
             prosessinstansService.opprettProsessinstansAnmodningOmUnntak(
                 any(),
@@ -152,7 +158,7 @@ class AnmodningUnntakServiceTest {
         every { anmodningUnntakKontrollService.utførKontroller(BEHANDLING_ID) } returns emptyList()
         every { eessiService.validerOgAvklarMottakerInstitusjonerForBuc(any(), any(), any()) } returns emptySet()
         every { joarkFasade.validerDokumenterTilhørerSakOgHarTilgang(any(), any()) } just Runs
-        every { anmodningsperiodeService.registrerAnmodning(BEHANDLING_ID, "Z990007", any()) } just Runs
+        every { anmodningsperiodeService.registrerAnmodning(BEHANDLING_ID, "Z990007", any(), any()) } just Runs
         every { prosessinstansService.opprettProsessinstansAnmodningOmUnntak(any(), any(), any(), any(), any(), any()) } just Runs
         every { oppgaveService.leggTilbakeBehandlingsoppgaveMedSaksnummer(any()) } just Runs
         every { behandlingsresultatService.oppdaterBehandlingsresultattype(BEHANDLING_ID, Behandlingsresultattyper.ANMODNING_OM_UNNTAK) } just Runs
@@ -163,11 +169,12 @@ class AnmodningUnntakServiceTest {
             emptySet(),
             FRITEKST_SED,
             BEGRUNNELSE_FRITEKST,
+            null,
             null
         )
 
         verify { anmodningUnntakKontrollService.utførKontroller(BEHANDLING_ID) }
-        verify { anmodningsperiodeService.registrerAnmodning(BEHANDLING_ID, "Z990007", null) }
+        verify { anmodningsperiodeService.registrerAnmodning(BEHANDLING_ID, "Z990007", null, null) }
         verify {
             prosessinstansService.opprettProsessinstansAnmodningOmUnntak(
                 any(),
@@ -197,7 +204,7 @@ class AnmodningUnntakServiceTest {
         every { anmodningUnntakKontrollService.utførKontroller(BEHANDLING_ID) } returns emptyList()
         every { eessiService.validerOgAvklarMottakerInstitusjonerForBuc(any(), any(), any()) } returns setOf(MOTTAKER_INSTITUSJON)
         every { joarkFasade.validerDokumenterTilhørerSakOgHarTilgang(any(), any()) } just Runs
-        every { anmodningsperiodeService.registrerAnmodning(BEHANDLING_ID, "Z990007", any()) } just Runs
+        every { anmodningsperiodeService.registrerAnmodning(BEHANDLING_ID, "Z990007", any(), any()) } just Runs
         every { prosessinstansService.opprettProsessinstansAnmodningOmUnntak(any(), any(), any(), any(), any(), any()) } just Runs
         every { oppgaveService.leggTilbakeBehandlingsoppgaveMedSaksnummer(any()) } just Runs
         every { behandlingsresultatService.oppdaterBehandlingsresultattype(BEHANDLING_ID, Behandlingsresultattyper.ANMODNING_OM_UNNTAK) } just Runs
@@ -208,10 +215,53 @@ class AnmodningUnntakServiceTest {
             emptySet(),
             FRITEKST_SED,
             BEGRUNNELSE_FRITEKST,
-            true
+            true,
+            null
         )
 
-        verify { anmodningsperiodeService.registrerAnmodning(BEHANDLING_ID, "Z990007", true) }
+        verify { anmodningsperiodeService.registrerAnmodning(BEHANDLING_ID, "Z990007", true, null) }
+    }
+
+    @Test
+    fun `anmodningOmUnntak lagrer valg om trygdeavgift naar toggle er paa`() {
+        unleash.enable(ToggleName.MELOSYS_ARTIKKEL_16_FORSKUDDSFAKTURERING)
+        mockAnmodningOmUnntak()
+
+        anmodningUnntakService.anmodningOmUnntak(
+            BEHANDLING_ID, MOTTAKER_INSTITUSJON, emptySet(), FRITEKST_SED, BEGRUNNELSE_FRITEKST, null, true
+        )
+
+        verify { anmodningsperiodeService.registrerAnmodning(BEHANDLING_ID, "Z990007", null, true) }
+    }
+
+    @Test
+    fun `anmodningOmUnntak ignorerer valg om trygdeavgift naar toggle er av`() {
+        unleash.disable(ToggleName.MELOSYS_ARTIKKEL_16_FORSKUDDSFAKTURERING)
+        mockAnmodningOmUnntak()
+
+        anmodningUnntakService.anmodningOmUnntak(
+            BEHANDLING_ID, MOTTAKER_INSTITUSJON, emptySet(), FRITEKST_SED, BEGRUNNELSE_FRITEKST, null, true
+        )
+
+        verify { anmodningsperiodeService.registrerAnmodning(BEHANDLING_ID, "Z990007", null, null) }
+    }
+
+    private fun mockAnmodningOmUnntak() {
+        val behandling = Behandling.forTest {
+            fagsak = FagsakTestFactory.lagFagsak()
+            mottatteOpplysninger = MottatteOpplysninger()
+        }
+        behandling.saksopplysninger.add(lagPersonSaksopplysning())
+
+        every { behandlingService.hentBehandlingMedSaksopplysninger(BEHANDLING_ID) } returns behandling
+        every { landvelgerService.hentUtenlandskTrygdemyndighetsland(BEHANDLING_ID) } returns listOf(Land_iso2.SE)
+        every { anmodningUnntakKontrollService.utførKontroller(BEHANDLING_ID) } returns emptyList()
+        every { eessiService.validerOgAvklarMottakerInstitusjonerForBuc(any(), any(), any()) } returns setOf(MOTTAKER_INSTITUSJON)
+        every { joarkFasade.validerDokumenterTilhørerSakOgHarTilgang(any(), any()) } just Runs
+        every { anmodningsperiodeService.registrerAnmodning(BEHANDLING_ID, "Z990007", any(), any()) } just Runs
+        every { prosessinstansService.opprettProsessinstansAnmodningOmUnntak(any(), any(), any(), any(), any(), any()) } just Runs
+        every { oppgaveService.leggTilbakeBehandlingsoppgaveMedSaksnummer(any()) } just Runs
+        every { behandlingsresultatService.oppdaterBehandlingsresultattype(BEHANDLING_ID, Behandlingsresultattyper.ANMODNING_OM_UNNTAK) } just Runs
     }
 
     @Test
@@ -230,17 +280,17 @@ class AnmodningUnntakServiceTest {
         every { anmodningUnntakKontrollService.utførKontroller(BEHANDLING_ID) } returns emptyList()
         every { eessiService.validerOgAvklarMottakerInstitusjonerForBuc(any(), any(), any()) } returns setOf(MOTTAKER_INSTITUSJON)
         every { joarkFasade.validerDokumenterTilhørerSakOgHarTilgang(any(), any()) } just Runs
-        every { anmodningsperiodeService.registrerAnmodning(BEHANDLING_ID, "Z990007", any()) } just Runs
+        every { anmodningsperiodeService.registrerAnmodning(BEHANDLING_ID, "Z990007", any(), any()) } just Runs
         every { prosessinstansService.opprettProsessinstansAnmodningOmUnntak(any(), any(), any(), any(), any(), any()) } just Runs
         every { oppgaveService.leggTilbakeBehandlingsoppgaveMedSaksnummer(any()) } just Runs
         every { behandlingsresultatService.oppdaterBehandlingsresultattype(BEHANDLING_ID, Behandlingsresultattyper.ANMODNING_OM_UNNTAK) } just Runs
 
         anmodningUnntakService.anmodningOmUnntak(
-            BEHANDLING_ID, MOTTAKER_INSTITUSJON, emptySet(), FRITEKST_SED, BEGRUNNELSE_FRITEKST, true
+            BEHANDLING_ID, MOTTAKER_INSTITUSJON, emptySet(), FRITEKST_SED, BEGRUNNELSE_FRITEKST, true, null
         )
 
         verifyOrder {
-            anmodningsperiodeService.registrerAnmodning(BEHANDLING_ID, "Z990007", true)
+            anmodningsperiodeService.registrerAnmodning(BEHANDLING_ID, "Z990007", true, null)
             prosessinstansService.opprettProsessinstansAnmodningOmUnntak(any(), any(), any(), any(), any(), any())
         }
     }
