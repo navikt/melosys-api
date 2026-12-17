@@ -26,8 +26,8 @@ import java.util.*
 internal fun mapPeriode(periodeDto: PeriodeDto?): Periode =
     periodeDto?.let { Periode(it.fraDato, it.tilDato) } ?: Periode()
 
-internal fun mapSoeknadsland(landkode: LandKode?): Soeknadsland =
-    Soeknadsland(landkode?.let { listOf(it.name) } ?: emptyList(), false)
+internal fun mapSoeknadsland(landkoder: List<LandKode>?): Soeknadsland =
+    Soeknadsland(landkoder.orEmpty().map { it.name }, false)
 
 internal fun UtsendtArbeidstakerSkjemaM2MDto.erStatligArbeidsgiver(): Boolean {
     val skjemaer = listOfNotNull(skjema, kobletSkjema)
@@ -70,7 +70,7 @@ object DigitalSøknadMapper {
         // Statsansatte som sender før arbeidsgiver, oppgir arbeidsstedet selv.
         // Hvis arbeidssted også finnes i arbeidsgivers del, brukes det derfra.
         val arbeidssted = arbeidsgiversDel?.arbeidsstedIUtlandet ?: arbeidstakersDel?.arbeidsstedIUtlandet
-        mapArbeidssteder(søknad, arbeidssted, periodeOgLand?.utsendelseLand)
+        mapArbeidssteder(søknad, arbeidssted)
 
         søknad.juridiskArbeidsgiverNorge =
             mapJuridiskArbeidsgiverNorge(dto, arbeidsgiversDel?.arbeidsgiverensVirksomhetINorge)
@@ -223,42 +223,46 @@ object DigitalSøknadMapper {
             )
         }
 
-    private fun mapArbeidssteder(søknad: MottatteOpplysningerData, arbeidssted: ArbeidsstedIUtlandetDto?, utsendelseLand: LandKode?) {
+    private fun mapArbeidssteder(søknad: MottatteOpplysningerData, arbeidssted: ArbeidsstedIUtlandetDto?) {
         if (arbeidssted == null) return
         søknad.arbeidPaaLand = ArbeidPaaLand()
         søknad.maritimtArbeid = mutableListOf()
         søknad.luftfartBaser = mutableListOf()
         when (arbeidssted.arbeidsstedType) {
-            ArbeidsstedType.PA_LAND -> søknad.arbeidPaaLand = mapArbeidPaaLand(arbeidssted, utsendelseLand)
+            ArbeidsstedType.PA_LAND -> søknad.arbeidPaaLand = mapArbeidPaaLand(arbeidssted)
             ArbeidsstedType.OFFSHORE -> søknad.maritimtArbeid = mapOffshore(arbeidssted)
             ArbeidsstedType.PA_SKIP -> søknad.maritimtArbeid = mapPaaSkip(arbeidssted)
             ArbeidsstedType.OM_BORD_PA_FLY -> søknad.luftfartBaser = mapLuftfart(arbeidssted)
         }
     }
 
-    private fun mapArbeidPaaLand(arbeidssted: ArbeidsstedIUtlandetDto, utsendelseLand: LandKode?): ArbeidPaaLand {
+    /**
+     * Ett fysisk arbeidssted per land. Saksbehandlers felt for fast arbeidssted gjelder hele søknaden,
+     * så det er bare satt når arbeidsstedet er fast i alle land.
+     */
+    private fun mapArbeidPaaLand(arbeidssted: ArbeidsstedIUtlandetDto): ArbeidPaaLand {
         val paLand = arbeidssted.paLand ?: return ArbeidPaaLand()
-        val erFastArbeidssted = paLand.fastEllerVekslendeArbeidssted == FastEllerVekslendeArbeidssted.FAST
         return ArbeidPaaLand().apply {
             erHjemmekontor = paLand.erHjemmekontor
-            this.erFastArbeidssted = erFastArbeidssted
-
-            val adresse = paLand.fastArbeidssted?.let {
-                StrukturertAdresse(
-                    gatenavn = it.vegadresse,
-                    husnummerEtasjeLeilighet = it.nummer,
-                    postnummer = it.postkode,
-                    poststed = it.bySted,
-                    region = null,
-                    landkode = utsendelseLand?.name
-                )
-            } ?: StrukturertAdresse(landkode = utsendelseLand?.name)
-
-            fysiskeArbeidssteder = listOf(
-                FysiskArbeidssted(virksomhetNavn = paLand.navnPaVirksomhet, adresse = adresse)
-            )
+            erFastArbeidssted = paLand.arbeidssteder.isNotEmpty() &&
+                paLand.arbeidssteder.all { it.fastEllerVekslendeArbeidssted == FastEllerVekslendeArbeidssted.FAST }
+            fysiskeArbeidssteder = paLand.arbeidssteder.map {
+                FysiskArbeidssted(virksomhetNavn = paLand.navnPaVirksomhet, adresse = mapAdresse(it))
+            }
         }
     }
+
+    private fun mapAdresse(arbeidssted: PaLandArbeidsstedDto): StrukturertAdresse =
+        arbeidssted.fastArbeidssted?.let {
+            StrukturertAdresse(
+                gatenavn = it.vegadresse,
+                husnummerEtasjeLeilighet = it.nummer,
+                postnummer = it.postkode,
+                poststed = it.bySted,
+                region = null,
+                landkode = arbeidssted.land.name
+            )
+        } ?: StrukturertAdresse(landkode = arbeidssted.land.name)
 
     private fun mapOffshore(arbeidssted: ArbeidsstedIUtlandetDto): List<MaritimtArbeid> {
         val offshore = arbeidssted.offshore ?: return mutableListOf()

@@ -25,7 +25,7 @@ class OrienteringTilArbeidsgiverOmVedtakMapper(
         val lovvalgsperiode = behandlingsresultat.hentLovvalgsperiode()
         val periodeFom = lovvalgsperiode.hentFom()
         val periodeTom = lovvalgsperiode.tom ?: error("tom er påkrevd for orientering til arbeidsgiver")
-        val arbeidsland = landvelgerService.hentArbeidsland(behandlingID).beskrivelse
+        val arbeidsland = landvelgerService.hentArbeidslandSomTekst(behandlingID)
 
         val alleAvklarteOrgnr = avklartefaktaService.hentAvklarteOrgnrOgUuid(behandlingsresultat.hentId())
         val alleVirksomheter = virksomheterService.hentAlleNorskeVirksomheter(behandlingsresultat.behandling)

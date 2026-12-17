@@ -88,7 +88,7 @@ public class BrevDataByggerInnvilgelse implements BrevDataBygger {
 
         brevDataInnvilgelse.setPersonNavn(dataGrunnlag.getPerson().getSammensattNavn());
         brevDataInnvilgelse.setLovvalgsperiode(lovvalgsperiodeService.hentLovvalgsperiode(behandlingID));
-        brevDataInnvilgelse.setArbeidsland(landvelgerService.hentArbeidsland(behandlingID).getBeskrivelse());
+        brevDataInnvilgelse.setArbeidsland(landvelgerService.hentArbeidslandSomTekst(behandlingID));
         brevDataInnvilgelse.setBostedsland(landvelgerService.hentBostedsland(behandlingID, dataGrunnlag.getMottatteOpplysningerData()).getLandkodeobjekt().getBeskrivelse());
 
         brevDataInnvilgelse.setTrygdemyndighetsland(landvelgerService.hentUtenlandskTrygdemyndighetsland(behandlingID).stream()
