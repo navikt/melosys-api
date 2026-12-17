@@ -119,6 +119,8 @@ When modifying code, test dependent modules:
 | Flyway migration | app |
 | Cross-cutting config | config |
 | Custom exception | feil |
+| Pure business rule on an entity | domain, as a method on the entity |
+| Pure business rule on an external kodeverk enum | service, as an extension in a file named after the type (e.g. `service/avgift/Trygdeavgiftmottaker.kt`) |
 
 ## Data Flow Examples
 

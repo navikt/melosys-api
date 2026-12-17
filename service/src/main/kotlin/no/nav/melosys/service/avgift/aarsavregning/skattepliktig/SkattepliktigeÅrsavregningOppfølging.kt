@@ -28,8 +28,6 @@ private val log = KotlinLogging.logger { }
 
 private val OSLO: ZoneId = ZoneId.of("Europe/Oslo")
 
-private val FØDSELSNUMMER_ELLER_AKTØRID = Regex("""\d{11,}""")
-
 /** Lesende oppfølging av en kjøring av nattjobben. Kalles bare fra `/admin/`, som bruker systemtoken. */
 @Component
 class SkattepliktigeÅrsavregningOppfølging(
@@ -183,8 +181,7 @@ class SkattepliktigeÅrsavregningOppfølging(
             gjelderAar = år,
             saksnummer = saksnummer,
             utfall = OppfølgingUtfall.FEIL_I_OPPSLAG,
-            // Svaret skal ikke inneholde fødselsnummer, heller ikke via en feilmelding.
-            feilmelding = (e.message ?: e.javaClass.simpleName).replace(FØDSELSNUMMER_ELLER_AKTØRID, "***"),
+            feilmelding = maskertFeilmelding(e),
         )
     }
 

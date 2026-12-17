@@ -191,8 +191,8 @@ class EtterregistreringAvVedtaksmeldingerIT(
     }
 
     private companion object {
-        // Personene i melosys-mock: 1111111111111 har folkeregisterident 30856910039, den andre finnes ikke.
-        const val AKTØR_MED_IDENT = "1111111111111"
+        // Personene i melosys-mock: 1010101010101 har folkeregisterident 30856910039, den andre finnes ikke.
+        const val AKTØR_MED_IDENT = "1010101010101"
         const val AKTØR_UTEN_IDENT = "1234567890123"
         const val FOLKEREGISTERIDENT = "30856910039"
     }

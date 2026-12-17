@@ -21,7 +21,7 @@ Expert knowledge of statistics publishing for issued A1 certificates to the data
 | `UtstedtA1Service` | `statistikk/src/main/java/.../utstedt_a1/service/` | Creates and sends A1 statistics messages |
 | `UtstedtA1EventListener` | `statistikk/src/main/java/.../utstedt_a1/service/` | Listens for vedtak events |
 | `UtstedtA1AivenProducer` | `statistikk/src/main/java/.../utstedt_a1/integrasjon/` | Kafka producer for Aiven |
-| `UtstedtA1AdminController` | `statistikk/src/main/java/.../utstedt_a1/api/` | Admin endpoint for republishing |
+| `UtstedtA1AdminController` | `statistikk/src/main/kotlin/.../utstedt_a1/api/` | Admin endpoint for republishing |
 | `UtstedtA1Melding` | `statistikk/src/main/java/.../utstedt_a1/integrasjon/dto/` | Kafka message DTO |
 
 ### Kafka Topics
@@ -183,9 +183,12 @@ Authorization: Bearer {token}
 Response:
 {
   "sendteBehandlinger": [123, 456],
+  "hoppetOverBehandlinger": [321],
   "feiledeBehandlinger": [789]
 }
 ```
+
+`hoppetOverBehandlinger` are treatments whose vedtak does not produce an A1 (`a1Produseres()` is false), so no message was sent.
 
 ## Configuration
 

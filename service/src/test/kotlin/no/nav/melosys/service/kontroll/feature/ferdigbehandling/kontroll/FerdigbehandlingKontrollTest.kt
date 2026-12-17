@@ -28,6 +28,8 @@ import no.nav.melosys.exception.KontrolldataFeilType
 import no.nav.melosys.service.kontroll.feature.ferdigbehandling.data.*
 import no.nav.melosys.service.persondata.PersonopplysningerObjectFactory
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -675,6 +677,98 @@ class FerdigbehandlingKontrollTest {
 
 
         kontrollfeil.shouldNotBeNull().kode.shouldBe(Kontroll_begrunnelser.MANGLENDE_REGISTRERTE_ADRESSE_REPRESENTANT)
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+        value = Behandlingstema::class,
+        names = ["UTSENDT_ARBEIDSTAKER", "UTSENDT_SELVSTENDIG", "ARBEID_FLERE_LAND", "ARBEID_TJENESTEPERSON_ELLER_FLY"]
+    )
+    fun `bruker uten adresse med fullmektig person skal gi kontrollfeil`(behandlingstema: Behandlingstema) {
+        val kontrollData = lagFerdigbehandlingKontrollData(
+            persondata = PersonopplysningerObjectFactory.lagPersonopplysningerUtenAdresser(),
+            mottatteOpplysningerData = lagMottatteOpplysningerdata(),
+            behandlingstema = behandlingstema,
+            fullmektig = lagAktoerFullmektigPerson(),
+            persondataTilFullmektig = PersonopplysningerObjectFactory.lagPersonopplysninger(),
+        )
+
+
+        val kontrollfeil = FerdigbehandlingKontroll.brukerAdresseRegistrertNårFullmektigFinnes(kontrollData)
+
+
+        kontrollfeil.shouldNotBeNull().kode.shouldBe(Kontroll_begrunnelser.MANGLENDE_REGISTRERTE_ADRESSE_BRUKER)
+    }
+
+    @Test
+    fun `bruker uten adresse med fullmektig organisasjon skal gi kontrollfeil`() {
+        val kontrollData = lagFerdigbehandlingKontrollData(
+            persondata = PersonopplysningerObjectFactory.lagPersonopplysningerUtenAdresser(),
+            mottatteOpplysningerData = lagMottatteOpplysningerdata(),
+            behandlingstema = Behandlingstema.UTSENDT_ARBEIDSTAKER,
+            fullmektig = lagAktoerFullmektigOrganisasjon(),
+            organisasjonDokument = lagOrganisasjonDokument("1111", "Testegate 4", "2222", "Testegate 5"),
+        )
+
+
+        val kontrollfeil = FerdigbehandlingKontroll.brukerAdresseRegistrertNårFullmektigFinnes(kontrollData)
+
+
+        kontrollfeil.shouldNotBeNull().kode.shouldBe(Kontroll_begrunnelser.MANGLENDE_REGISTRERTE_ADRESSE_BRUKER)
+    }
+
+    @Test
+    fun `bruker med adresse og fullmektig skal ikke gi kontrollfeil`() {
+        val kontrollData = lagFerdigbehandlingKontrollData(
+            persondata = PersonopplysningerObjectFactory.lagPersonopplysninger(),
+            mottatteOpplysningerData = lagMottatteOpplysningerdata(),
+            behandlingstema = Behandlingstema.UTSENDT_ARBEIDSTAKER,
+            fullmektig = lagAktoerFullmektigPerson(),
+            persondataTilFullmektig = PersonopplysningerObjectFactory.lagPersonopplysninger(),
+        )
+
+
+        val kontrollfeil = FerdigbehandlingKontroll.brukerAdresseRegistrertNårFullmektigFinnes(kontrollData)
+
+
+        kontrollfeil.shouldBeNull()
+    }
+
+    @Test
+    fun `bruker uten adresse uten fullmektig skal ikke gi kontrollfeil fordi adresseRegistrert dekker det`() {
+        val kontrollData = lagFerdigbehandlingKontrollData(
+            persondata = PersonopplysningerObjectFactory.lagPersonopplysningerUtenAdresser(),
+            mottatteOpplysningerData = lagMottatteOpplysningerdata(),
+            behandlingstema = Behandlingstema.UTSENDT_ARBEIDSTAKER,
+        )
+
+
+        val kontrollfeil = FerdigbehandlingKontroll.brukerAdresseRegistrertNårFullmektigFinnes(kontrollData)
+
+
+        kontrollfeil.shouldBeNull()
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+        value = Behandlingstema::class,
+        names = ["UTSENDT_ARBEIDSTAKER", "UTSENDT_SELVSTENDIG", "ARBEID_FLERE_LAND", "ARBEID_TJENESTEPERSON_ELLER_FLY"],
+        mode = EnumSource.Mode.EXCLUDE
+    )
+    fun `bruker uten adresse med fullmektig og annet behandlingstema skal ikke gi kontrollfeil`(behandlingstema: Behandlingstema) {
+        val kontrollData = lagFerdigbehandlingKontrollData(
+            persondata = PersonopplysningerObjectFactory.lagPersonopplysningerUtenAdresser(),
+            mottatteOpplysningerData = lagMottatteOpplysningerdata(),
+            behandlingstema = behandlingstema,
+            fullmektig = lagAktoerFullmektigPerson(),
+            persondataTilFullmektig = PersonopplysningerObjectFactory.lagPersonopplysninger(),
+        )
+
+
+        val kontrollfeil = FerdigbehandlingKontroll.brukerAdresseRegistrertNårFullmektigFinnes(kontrollData)
+
+
+        kontrollfeil.shouldBeNull()
     }
 
     @Test

@@ -5,6 +5,7 @@ import no.nav.melosys.domain.ErPeriode
 import no.nav.melosys.domain.Lovvalgsperiode
 import no.nav.melosys.domain.Medlemskapsperiode
 import no.nav.melosys.domain.helseutgiftdekkesperiode.HelseutgiftDekkesPeriode
+import no.nav.melosys.domain.jpa.BeregningsdetaljerKonverter
 import no.nav.melosys.domain.kodeverk.Trygdedekninger
 import no.nav.melosys.exception.FunksjonellException
 import java.math.BigDecimal
@@ -31,6 +32,7 @@ class Trygdeavgiftsperiode(
     @Column(name = "trygdesats")
     val trygdesats: BigDecimal?,
 
+    // Peker bare på det siste grunnlaget når inntekter er slått sammen. Bruk alleInntektsperioder().
     @ManyToOne(cascade = [CascadeType.PERSIST, CascadeType.MERGE])
     @JoinColumn(name = "inntektsperiode_id")
     val grunnlagInntekstperiode: Inntektsperiode? = null,
@@ -47,6 +49,7 @@ class Trygdeavgiftsperiode(
     @JoinColumn(name = "lovvalg_periode_id")
     var grunnlagLovvalgsPeriode: Lovvalgsperiode? = null,
 
+    // Peker bare på det siste grunnlaget når inntekter er slått sammen. Bruk alleSkatteforhold().
     @ManyToOne(cascade = [CascadeType.PERSIST, CascadeType.MERGE])
     @JoinColumn(name = "skatteforhold_id")
     val grunnlagSkatteforholdTilNorge: SkatteforholdTilNorge? = null,
@@ -57,6 +60,11 @@ class Trygdeavgiftsperiode(
     @Enumerated(EnumType.STRING)
     @Column(name = "avgiftsdel")
     val avgiftsdel: Avgiftsdel? = null,
+
+    @Lob
+    @Convert(converter = BeregningsdetaljerKonverter::class)
+    @Column(name = "beregningsdetaljer", updatable = false)
+    val beregningsdetaljer: Beregningsdetaljer? = null,
 
     ) : ErPeriode {
 
@@ -114,8 +122,15 @@ class Trygdeavgiftsperiode(
         grunnlagSkatteforholdTilNorge ?: error("grunnlagSkatteforholdTilNorge er påkrevd for Trygdeavgiftsperiode")
 
     /** Samme inntekt kan gi flere grunnlag fordi beregningen periodiserer på skatteforhold og årsskifte. */
+    fun alleInntektsperioder(): List<Inntektsperiode> =
+        grunnlagListe.map { it.inntektsperiode }.distinctBy { it.id ?: it }.ifEmpty { listOfNotNull(grunnlagInntekstperiode) }
+
+    /** Samme skatteforhold kan gi flere grunnlag når flere inntekter er slått sammen. */
+    fun alleSkatteforhold(): List<SkatteforholdTilNorge> =
+        grunnlagListe.map { it.skatteforhold }.distinctBy { it.id ?: it }.ifEmpty { listOfNotNull(grunnlagSkatteforholdTilNorge) }
+
     val harSammenslåtteInntektskilder: Boolean
-        get() = grunnlagListe.distinctBy { it.inntektsperiode.id ?: it.inntektsperiode }.size > 1
+        get() = alleInntektsperioder().size > 1
 
     /** 25%-regel har sats=null men positivt beløp — de *har* avgift. Kun beløp-basert sjekk. */
     fun harAvgift(): Boolean =
@@ -143,6 +158,7 @@ class Trygdeavgiftsperiode(
         grunnlagSkatteforholdTilNorge: SkatteforholdTilNorge? = this.grunnlagSkatteforholdTilNorge,
         beregningsregel: Avgiftsberegningsregel = this.beregningsregel,
         avgiftsdel: Avgiftsdel? = this.avgiftsdel,
+        beregningsdetaljer: Beregningsdetaljer? = this.beregningsdetaljer,
     ) = Trygdeavgiftsperiode(
         id = id,
         periodeFra = periodeFra,
@@ -156,6 +172,7 @@ class Trygdeavgiftsperiode(
         grunnlagSkatteforholdTilNorge = grunnlagSkatteforholdTilNorge,
         beregningsregel = beregningsregel,
         avgiftsdel = avgiftsdel,
+        beregningsdetaljer = beregningsdetaljer,
     )
 
     fun erLikForSatsendring(other: Trygdeavgiftsperiode): Boolean =

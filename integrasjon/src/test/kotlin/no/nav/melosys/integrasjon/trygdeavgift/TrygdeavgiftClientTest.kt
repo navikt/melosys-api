@@ -11,10 +11,16 @@ import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import no.nav.melosys.domain.avgift.Avgiftsdel
+import no.nav.melosys.domain.kodeverk.Inntektskildetype
+import no.nav.melosys.domain.kodeverk.Skatteplikttype
 import no.nav.melosys.domain.readResourceAsString
 import no.nav.melosys.integrasjon.MetricsTestConfig
+import no.nav.melosys.integrasjon.trygdeavgift.dto.DatoPeriodeDto
 import no.nav.melosys.integrasjon.trygdeavgift.dto.Inntektsgruppe
 import no.nav.melosys.integrasjon.trygdeavgift.dto.OrdinaerAvgiftPerDelDto
+import no.nav.melosys.integrasjon.trygdeavgift.dto.SatsDto
+import no.nav.melosys.integrasjon.trygdeavgift.dto.SatsgrunnlagDto
 import no.nav.melosys.integrasjon.trygdeavgift.dto.PengerDto
 import no.nav.melosys.integrasjon.trygdeavgift.dto.TrygdeavgiftsberegningRequest
 import no.nav.melosys.sikkerhet.context.ThreadLocalAccessInfo
@@ -146,6 +152,26 @@ class TrygdeavgiftClientTest(
         forklaring!!.ordinaerAvgiftPerDel shouldBe listOf(
             OrdinaerAvgiftPerDelDto(Inntektsgruppe.HELSEDEL, 81600),
             OrdinaerAvgiftPerDelDto(Inntektsgruppe.PENSJONSDEL, 258000),
+        )
+    }
+
+    @Test
+    fun `satsene per dekning fra beregningstjenesten deserialiseres`() {
+        mockServer.stubFor(
+            any(anyUrl()).willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                    .withBody(readResourceAsString("mock/trygdeavgift/trygdeavgift_med_satser.json"))
+            )
+        )
+
+        val satser = trygdeavgiftClient.beregnTrygdeavgift(lagTrygdeavgiftsberegningRequest()).single().satser
+
+        val periode = DatoPeriodeDto(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 2, 28))
+        satser shouldBe listOf(
+            SatsDto(BigDecimal("21.0"), Avgiftsdel.PENSJON, SatsgrunnlagDto("PENSJON_UTEN_YRKESSKADETRYGD", periode, Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE, Skatteplikttype.IKKE_SKATTEPLIKTIG, true)),
+            SatsDto(BigDecimal("0.0"), Avgiftsdel.PENSJON, SatsgrunnlagDto("TILLEGG_YRKESSKADETRYGD", periode, Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE, Skatteplikttype.IKKE_SKATTEPLIKTIG, true)),
         )
     }
 

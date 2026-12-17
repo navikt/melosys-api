@@ -272,6 +272,37 @@ internal class KontrollTest {
     }
 
     @Test
+    fun kontroller_EU_EOS_fullmektigMedAdresse_brukerUtenAdresse_returnererAdresseManglerBruker() {
+        val behandling = lagBehandling {
+            fagsak {
+                medBruker()
+                medGsakSaksnummer()
+                type = Sakstyper.EU_EOS
+                medFullmektig {
+                    personIdent = "12345678910"
+                    setFullmaktstype(Fullmaktstype.FULLMEKTIG_SØKNAD)
+                }
+            }
+        }
+        every { behandlingService.hentBehandlingMedSaksopplysninger(behandlingID) } returns behandling
+        every { avklarteVirksomheterService.hentAntallAvklarteVirksomheter(behandling) } returns 1
+        every { persondataFasade.hentPerson(any()) } returns PersonopplysningerObjectFactory.lagPersonopplysningerUtenAdresser()
+        every { persondataFasade.hentPerson("12345678910") } returns PersonopplysningerObjectFactory.lagPersonopplysninger()
+        mockLovvalgsperiodeService(lagLovvalgsperiode {
+            fom = LocalDate.now()
+            tom = LocalDate.now().plusYears(1)
+            bestemmelse = Lovvalgbestemmelser_883_2004.FO_883_2004_ART12_1
+        })
+
+
+        val resultat = mockedKontroll.kontroller(behandlingID, Behandlingsresultattyper.FASTSATT_LOVVALGSLAND, emptySet())
+
+
+        resultat.shouldHaveSize(1)
+            .single().kode.shouldBe(Kontroll_begrunnelser.MANGLENDE_REGISTRERTE_ADRESSE_BRUKER)
+    }
+
+    @Test
     fun kontroller_AvslagPersonUtenRegistrertAdresse_returnererKode() {
         val behandling = lagBehandling()
         every { behandlingService.hentBehandlingMedSaksopplysninger(behandlingID) } returns behandling

@@ -150,7 +150,7 @@ object TrygdeavgiftsberegningValidator {
             INNTEKT_OG_SKATT_MÅ_DEKKE_MEDLEMSKAPSPERIODE_FOR_INNVÆRENDE_OG_FREMTIDIG
         )
 
-        if (!erAllePerioderSkattepliktige(skatteforholdsperioder)) {
+        if (inntektsperioder.isNotEmpty()) {
             validerPerioderDekkerSammenlignetPeriode(
                 kanOverlappe = true,
                 inntektsperioder,

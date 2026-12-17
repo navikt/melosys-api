@@ -296,6 +296,7 @@ class ProsessinstansTestManagerTest {
     @Test
     fun `skal bruke abort nå flere prosessr en hva vi venter på lages`() {
         ProsessinstansTestManager.timeOut = Duration.ofMillis(20000)
+        ProsessinstansTestManager.timeOutFindingProsess = Duration.ofMillis(20000)
 
         val randomUUID = UUID.randomUUID()
         val prosessinstanser = mutableListOf(

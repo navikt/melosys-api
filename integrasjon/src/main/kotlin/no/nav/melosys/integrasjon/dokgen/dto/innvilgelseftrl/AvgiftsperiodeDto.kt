@@ -3,6 +3,7 @@ package no.nav.melosys.integrasjon.dokgen.dto.innvilgelseftrl
 import no.nav.melosys.domain.avgift.Avgiftsberegningsregel
 import no.nav.melosys.domain.avgift.Avgiftsdel
 import no.nav.melosys.domain.kodeverk.Inntektskildetype
+import no.nav.melosys.domain.kodeverk.Trygdedekninger
 import tools.jackson.databind.annotation.JsonSerialize
 import tools.jackson.databind.ext.javatime.ser.LocalDateSerializer
 import java.math.BigDecimal
@@ -16,6 +17,6 @@ data class AvgiftsperiodeDto(
     val inntektskildetype: Inntektskildetype,
     val avgiftspliktigInntektPerMd: BigDecimal,
     val beregningsregel: Avgiftsberegningsregel,
-    val trygdedekning: String,
+    val trygdedekning: Trygdedekninger,
     val avgiftsdel: Avgiftsdel?
 )

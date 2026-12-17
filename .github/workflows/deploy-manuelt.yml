@@ -57,7 +57,7 @@ jobs:
             ${{ runner.os }}-maven-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}-
             ${{ runner.os }}-maven-
       - name: Set up JDK 21
-        uses: actions/setup-java@v6.2.0
+        uses: actions/setup-java@v6.3.0
         with:
           java-version: '21'
           distribution: 'temurin'
@@ -74,7 +74,7 @@ jobs:
       - name: Build and test
         run: ./mvnw clean verify --threads=8 ${{github.event.inputs.environment != 'prod' && '-DskipTests' || ''}} -B -e -U --settings .github/settings.xml
       - name: Build and publish Docker image
-        uses: nais/docker-build-push@v0
+        uses: nais/docker-build-push@v1
         with:
           team: teammelosys
           tag: |

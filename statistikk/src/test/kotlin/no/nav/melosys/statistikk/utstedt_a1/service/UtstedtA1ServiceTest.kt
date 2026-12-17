@@ -48,7 +48,7 @@ class UtstedtA1ServiceTest {
         every { utstedtA1AivenProducer.produserMelding(capture(meldingSlot)) } answers { firstArg() }
 
 
-        utstedtA1Service.sendMeldingOmUtstedtA1(BEHANDLING_ID)
+        utstedtA1Service.sendMeldingOmUtstedtA1(BEHANDLING_ID) shouldBe true
 
 
         verify { behandlingsresultatService.hentBehandlingsresultat(BEHANDLING_ID) }
@@ -68,7 +68,7 @@ class UtstedtA1ServiceTest {
         every { behandlingsresultatService.hentBehandlingsresultat(BEHANDLING_ID) } returns lagBehandlingsresultat(true, lagBehandling())
 
 
-        utstedtA1Service.sendMeldingOmUtstedtA1(BEHANDLING_ID)
+        utstedtA1Service.sendMeldingOmUtstedtA1(BEHANDLING_ID) shouldBe false
 
 
         verify { behandlingsresultatService.hentBehandlingsresultat(BEHANDLING_ID) }
@@ -159,7 +159,7 @@ class UtstedtA1ServiceTest {
         every { utstedtA1AivenProducer.produserMelding(any()) } answers { firstArg() }
 
 
-        utstedtA1Service.sendMeldingOmUtstedtA1(BEHANDLING_ID)
+        utstedtA1Service.sendMeldingOmUtstedtA1(BEHANDLING_ID) shouldBe false
 
 
         verify(exactly = 0) { utstedtA1AivenProducer.produserMelding(any()) }

@@ -123,7 +123,7 @@ jobs:
             ${{ runner.os }}-maven-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}-
             ${{ runner.os }}-maven-
       - name: Set up JDK 21
-        uses: actions/setup-java@v6.2.0
+        uses: actions/setup-java@v6.3.0
         with:
           java-version: '21'
           distribution: 'temurin'
@@ -153,7 +153,7 @@ jobs:
       # finnes, og da kunne køens image nådd prod. nais/docker-build-push legger i
       # tillegg på en dato-tag, som ingen deploy-workflow bruker.
       - name: Build and push Docker image
-        uses: nais/docker-build-push@v0
+        uses: nais/docker-build-push@v1
         with:
           team: teammelosys
           tag: |

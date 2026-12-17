@@ -20,7 +20,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/create-github-app-token@v3.3.0
+      - uses: actions/create-github-app-token@v3.4.0
         id: app-token
         with:
           client-id: ${{ vars.CLIENT_ID }}
@@ -50,7 +50,7 @@ jobs:
         env:
           TOKEN: ${{ steps.app-token.outputs.token }}
           BLACKOUT_PERIODS: 'Sat,Sun,Dec 24-Jan 2'
-          SEMVER_FILTER: 'patch,minor'
+          SEMVER_FILTER: 'patch,minor,major'
         run: |
           cp ../.github/scripts/dependabot-enqueue.mjs .
           node dependabot-enqueue.mjs

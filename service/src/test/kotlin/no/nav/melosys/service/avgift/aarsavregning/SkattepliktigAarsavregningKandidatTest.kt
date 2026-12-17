@@ -4,6 +4,7 @@ import ch.qos.logback.classic.Level
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
 import no.nav.melosys.domain.*
@@ -75,6 +76,24 @@ internal class SkattepliktigAarsavregningKandidatTest : ÅrsavregningServiceTest
         stubSak(fagsak, førstegang, nyVurdering)
 
         opprettelseService.finnSakerMedTrygdeavgift(AKTØR_ID, 2025).shouldBeEmpty()
+    }
+
+    @Test
+    fun `vurderingen alene, som sakssjekken bruker, logger ikke at saken ikke velges`() {
+        val førstegang = vedtak(id = 1, vedtaksdato = "2024-02-01") {
+            medlemskapsperiode("2024-01-01", "2025-12-31")
+        }
+        val fagsak = førstegang.hentBehandling().fagsak
+        val nyVurdering = vedtak(id = 2, vedtaksdato = "2024-09-01", sak = fagsak) {
+            medlemskapsperiode("2024-01-01", "2024-06-30")
+        }
+        stubSak(fagsak, førstegang, nyVurdering)
+
+        withLogAppender<SkattepliktigAarsavregningOpprettelseService> { logger ->
+            opprettelseService.vurderSkalBetalesTilNav(fagsak, 2025).grunn shouldBe SkalBetalesTilNavGrunn.SISTE_VEDTAK_DEKKER_IKKE_AARET
+
+            logger.list.map { it.formattedMessage }.filter { "velges ikke" in it }.shouldBeEmpty()
+        }
     }
 
     @Test

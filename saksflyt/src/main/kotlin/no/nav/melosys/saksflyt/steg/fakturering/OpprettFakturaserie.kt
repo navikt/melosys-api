@@ -8,6 +8,7 @@ import no.nav.melosys.domain.Fagsak
 import no.nav.melosys.domain.kodeverk.Betalingstype
 import no.nav.melosys.domain.kodeverk.Fullmaktstype
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingsresultattyper
+import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingstema
 import no.nav.melosys.exception.FunksjonellException
 import no.nav.melosys.featuretoggle.ToggleName
 import no.nav.melosys.integrasjon.faktureringskomponenten.FaktureringskomponentenClient
@@ -52,7 +53,13 @@ class OpprettFakturaserie(
         val erLovvalgMedTrygdeavgiftsperiode =
             behandling.fagsak.erLovvalg() && behandlingsresultat.trygdeavgiftsperioder.isNotEmpty()
 
-        if (!erLovvalgMedTrygdeavgiftsperiode && prosessinstans.type == ProsessType.IVERKSETT_VEDTAK_EOS) {
+        if (!erLovvalgMedTrygdeavgiftsperiode && prosessinstans.type == ProsessType.IVERKSETT_VEDTAK_EOS
+            && !skalAvregneFjernetTrygdeavgift(behandling, behandlingsresultat)
+        ) {
+            return
+        }
+
+        if (prosessinstans.type == ProsessType.IVERKSETT_VEDTAK_TRYGDEAVTALE && !skalFaktureresIAvtaleland(behandling, behandlingsresultat)) {
             return
         }
 
@@ -89,6 +96,16 @@ class OpprettFakturaserie(
         behandling.erAndregangsbehandling()
             && harOpprinneligBehandlingFakturerbarTrygdeavgift(behandling)
             && !trygdeavgiftService.harFakturerbarTrygdeavgift(behandlingsresultat)
+
+    // En ny vurdering uten avgiftsperioder, for eksempel avslag etter innvilgelse, skal avregne den forrige fakturaserien.
+    private fun skalAvregneFjernetTrygdeavgift(behandling: Behandling, behandlingsresultat: Behandlingsresultat): Boolean =
+        andregangsvurderingHarFjernetFakturerbarTrygdeavgift(behandling, behandlingsresultat)
+            && hentSisteFakturaserieReferanse(behandling) != null
+
+    private fun skalFaktureresIAvtaleland(behandling: Behandling, behandlingsresultat: Behandlingsresultat): Boolean =
+        unleash.isEnabled(ToggleName.MELOSYS_AVTALELAND_FORSKUDDSFAKTURERING)
+            && behandling.tema == Behandlingstema.YRKESAKTIV
+            && (trygdeavgiftService.harFakturerbarTrygdeavgift(behandlingsresultat) || hentSisteFakturaserieReferanse(behandling) != null)
 
     private fun kansellerFakturaserieOgLagreReferanse(
         behandlingsresultat: Behandlingsresultat,

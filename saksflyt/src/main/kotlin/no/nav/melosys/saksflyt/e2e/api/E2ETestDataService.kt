@@ -313,7 +313,7 @@ class E2ETestDataService(
 
     companion object {
         const val TEST_FNR = "30856910039"
-        const val TEST_AKTOR_ID = "1111111111111"
+        const val TEST_AKTOR_ID = "1010101010101"
         const val TEST_SAKSBEHANDLER = "Z123456"
         const val FIRST_CASE_ID = "MEL-1001"
         const val LAST_CASE_ID = "MEL-1074"

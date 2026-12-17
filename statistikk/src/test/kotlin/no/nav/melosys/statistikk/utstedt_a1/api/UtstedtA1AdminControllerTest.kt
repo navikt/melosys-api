@@ -31,7 +31,7 @@ class UtstedtA1AdminControllerTest {
 
     @Test
     fun `publiser melding skal kalle service med korrekt behandling-id`() {
-        justRun { utstedtA1Service.sendMeldingOmUtstedtA1(1L) }
+        every { utstedtA1Service.sendMeldingOmUtstedtA1(1L) } returns true
 
         utstedtA1AdminTjeneste.publiserMelding(1L)
 
@@ -41,7 +41,7 @@ class UtstedtA1AdminControllerTest {
     @Test
     fun `publiserEksisterendeBehandlinger forventListe`() {
         every { vedtakMetadataRepository.findBehandlingsresultatIdByRegistrertDatoIsGreaterThanEqual(any<Instant>()) } returns listOf(1L, 2L, 3L)
-        justRun { utstedtA1Service.sendMeldingOmUtstedtA1(any()) }
+        every { utstedtA1Service.sendMeldingOmUtstedtA1(any()) } returns true
 
         val behandlinger = utstedtA1AdminTjeneste.publiserEksisterendeBehandlinger(LocalDate.now()).body
         behandlinger.shouldNotBeNull()
@@ -53,8 +53,8 @@ class UtstedtA1AdminControllerTest {
     @Test
     fun `publiserEksisterendeBehandlinger medOppgitteBehandlingerOgBehandlingFeiler forventListe`() {
         every { vedtakMetadataRepository.findBehandlingsresultatIdByRegistrertDatoIsGreaterThanEqual(any<Instant>()) } returns listOf(1L, 2L, 3L)
-        justRun { utstedtA1Service.sendMeldingOmUtstedtA1(1L) }
-        justRun { utstedtA1Service.sendMeldingOmUtstedtA1(2L) }
+        every { utstedtA1Service.sendMeldingOmUtstedtA1(1L) } returns true
+        every { utstedtA1Service.sendMeldingOmUtstedtA1(2L) } returns true
         every { utstedtA1Service.sendMeldingOmUtstedtA1(3L) } throws TekniskException("ugyldig behandling")
 
         val behandlinger = utstedtA1AdminTjeneste.publiserEksisterendeBehandlinger(LocalDate.now()).body
@@ -63,5 +63,20 @@ class UtstedtA1AdminControllerTest {
             .shouldContainExactly(3L)
         behandlinger["sendteBehandlinger"].shouldNotBeNull()
             .shouldContainExactlyInAnyOrder(1L, 2L)
+    }
+
+    @Test
+    fun `publiserEksisterendeBehandlinger teller behandlinger som ikke gir A1 som hoppet over`() {
+        every { vedtakMetadataRepository.findBehandlingsresultatIdByRegistrertDatoIsGreaterThanEqual(any<Instant>()) } returns listOf(1L, 2L, 3L)
+        every { utstedtA1Service.sendMeldingOmUtstedtA1(1L) } returns true
+        every { utstedtA1Service.sendMeldingOmUtstedtA1(2L) } returns false
+        every { utstedtA1Service.sendMeldingOmUtstedtA1(3L) } throws TekniskException("ugyldig behandling")
+
+        val behandlinger = utstedtA1AdminTjeneste.publiserEksisterendeBehandlinger(LocalDate.now()).body
+
+        behandlinger.shouldNotBeNull()
+        behandlinger["sendteBehandlinger"].shouldNotBeNull().shouldContainExactly(1L)
+        behandlinger["hoppetOverBehandlinger"].shouldNotBeNull().shouldContainExactly(2L)
+        behandlinger["feiledeBehandlinger"].shouldNotBeNull().shouldContainExactly(3L)
     }
 }

@@ -360,6 +360,54 @@ internal class OppgaveServiceTest {
     }
 
     @Test
+    fun finnÅpenBehandlingsoppgaveIkkeÅrsavregningMedFagsaksnummer_medNormalOgÅrsavregningOppgave_returnererNormalOppgave() {
+        val normalOppgave = Oppgave.Builder()
+            .setOppgaveId("1")
+            .setTema(Tema.MED)
+            .setOppgavetype(Oppgavetyper.BEH_SAK_MK)
+            .build()
+        val årsavregningOppgave = Oppgave.Builder()
+            .setOppgaveId("2")
+            .setTema(Tema.TRY)
+            .setOppgavetype(Oppgavetyper.BEH_ARSAVREG)
+            .build()
+        every { oppgaveFasade.finnÅpneBehandlingsoppgaverMedSaksnummer(FagsakTestFactory.SAKSNUMMER) } returns
+            listOf(normalOppgave, årsavregningOppgave)
+
+        val oppgave = oppgaveService.finnÅpenBehandlingsoppgaveIkkeÅrsavregningMedFagsaksnummer(FagsakTestFactory.SAKSNUMMER)
+
+        oppgave shouldBe Optional.of(normalOppgave)
+    }
+
+    @Test
+    fun finnÅpenBehandlingsoppgaveIkkeÅrsavregningMedFagsaksnummer_kunÅrsavregningOppgave_returnererTom() {
+        every { oppgaveFasade.finnÅpneBehandlingsoppgaverMedSaksnummer(FagsakTestFactory.SAKSNUMMER) } returns
+            listOf(
+                Oppgave.Builder()
+                    .setTema(Tema.TRY)
+                    .setOppgavetype(Oppgavetyper.BEH_ARSAVREG)
+                    .build()
+            )
+
+        val oppgave = oppgaveService.finnÅpenBehandlingsoppgaveIkkeÅrsavregningMedFagsaksnummer(FagsakTestFactory.SAKSNUMMER)
+
+        oppgave.shouldBeEmpty()
+    }
+
+    @Test
+    fun finnÅpenBehandlingsoppgaveIkkeÅrsavregningMedFagsaksnummer_flereNormaleOppgaver_kasterTekniskException() {
+        every { oppgaveFasade.finnÅpneBehandlingsoppgaverMedSaksnummer(FagsakTestFactory.SAKSNUMMER) } returns
+            listOf(
+                Oppgave.Builder().setOppgaveId("1").setTema(Tema.MED).setOppgavetype(Oppgavetyper.BEH_SAK_MK).build(),
+                Oppgave.Builder().setOppgaveId("2").setTema(Tema.MED).setOppgavetype(Oppgavetyper.BEH_SED).build()
+            )
+
+        shouldThrow<TekniskException> {
+            oppgaveService.finnÅpenBehandlingsoppgaveIkkeÅrsavregningMedFagsaksnummer(FagsakTestFactory.SAKSNUMMER)
+        }.message shouldBe "Det finnes flere aktive behandlingsoppgaver for sak ${FagsakTestFactory.SAKSNUMMER}"
+    }
+
+    @Test
     fun opprettEllerGjenBrukBehandlingsoppgave_medEksisterendeÅrsavregningOppgave_ÅrsavregningoppgaveBlirOpprettet() {
         val behandling = Behandling.forTest {
             id = 1L

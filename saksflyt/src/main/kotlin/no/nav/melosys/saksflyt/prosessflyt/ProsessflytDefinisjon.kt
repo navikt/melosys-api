@@ -232,6 +232,7 @@ object ProsessflytDefinisjon {
             AVKLAR_MYNDIGHET,
             AVKLAR_ARBEIDSGIVER,
             LAGRE_LOVVALGSPERIODE_MEDL,
+            OPPRETT_FAKTURASERIE,
             AVSLUTT_SAK_OG_BEHANDLING,
             SEND_MELDING_OM_VEDTAK,
             ProsessSteg.SYNK_SKJEMA_SAKSSTATUS

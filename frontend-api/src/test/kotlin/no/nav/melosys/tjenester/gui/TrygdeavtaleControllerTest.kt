@@ -2,6 +2,7 @@ package no.nav.melosys.tjenester.gui
 
 import tools.jackson.databind.ObjectMapper
 import com.ninjasquad.springmockk.MockkBean
+import io.getunleash.Unleash
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -29,6 +30,7 @@ import no.nav.melosys.domain.mottatteopplysninger.data.Periode
 import no.nav.melosys.domain.person.familie.AvklarteMedfolgendeFamilie
 import no.nav.melosys.domain.person.familie.IkkeOmfattetFamilie
 import no.nav.melosys.domain.person.familie.OmfattetFamilie
+import no.nav.melosys.featuretoggle.ToggleName
 import no.nav.melosys.service.behandling.BehandlingService
 import no.nav.melosys.service.behandling.BehandlingsresultatService
 import no.nav.melosys.service.tilgang.Aksesskontroll
@@ -41,12 +43,15 @@ import no.nav.melosys.tjenester.gui.dto.trygdeavtale.TrygdeavtaleResultatDto
 import no.nav.melosys.tjenester.gui.util.responseBody
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.nio.charset.StandardCharsets
 import java.time.LocalDate
@@ -67,6 +72,9 @@ class TrygdeavtaleControllerTest {
     @MockkBean
     private lateinit var aksesskontroll: Aksesskontroll
 
+    @MockkBean
+    private lateinit var unleash: Unleash
+
     @Autowired
     private lateinit var mockMvc: MockMvc
 
@@ -83,6 +91,7 @@ class TrygdeavtaleControllerTest {
         SpringSubjectHandler.set(TestSubjectHandler())
         behandling = lagBehandling()
         behandlingsresultat = lagBehandlingsresultat()
+        every { unleash.isEnabled(ToggleName.MELOSYS_AVTALELAND_FORSKUDDSFAKTURERING) } returns false
     }
 
     @Test
@@ -90,7 +99,7 @@ class TrygdeavtaleControllerTest {
         val trygdeavtaleResultatDto = lagTrygdeavtaleResultatDto()
         every { aksesskontroll.autoriser(1L) } returns Unit
         every { aksesskontroll.autoriserSkriv(1L) } returns Unit
-        every { trygdeavtaleService.overførResultat(1L, any()) } returns Unit
+        every { trygdeavtaleService.overførResultat(1L, any(), any()) } returns Unit
 
 
         mockMvc.perform(
@@ -101,7 +110,7 @@ class TrygdeavtaleControllerTest {
             .andExpect(status().isNoContent)
 
 
-        verify { trygdeavtaleService.overførResultat(1L, capture(trygdeavtaleResultatSlot)) }
+        verify { trygdeavtaleService.overførResultat(1L, capture(trygdeavtaleResultatSlot), true) }
         val trygdeavtaleResultat = trygdeavtaleResultatSlot.captured
 
         trygdeavtaleResultat.run {
@@ -128,6 +137,24 @@ class TrygdeavtaleControllerTest {
             shouldHaveSize(1)
             first().uuid shouldBe UUID_BARN_2
         }
+    }
+
+    @Test
+    fun `overførResultat uten lovvalgsperiode sender inkluderLovvalgsperiode false til tjenesten`() {
+        every { aksesskontroll.autoriserSkriv(1L) } returns Unit
+        every { trygdeavtaleService.overførResultat(1L, any(), any()) } returns Unit
+
+
+        mockMvc.perform(
+            post("$BASE_URL/resultat/{behandlingID}", 1L)
+                .param("inkluderLovvalgsperiode", "false")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(lagTrygdeavtaleResultatDto()))
+        )
+            .andExpect(status().isNoContent)
+
+
+        verify { trygdeavtaleService.overførResultat(1L, any(), false) }
     }
 
     @Test
@@ -267,6 +294,20 @@ class TrygdeavtaleControllerTest {
             shouldNotBeNull()
             redigerbart() shouldBe true
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `hentTrygdeavtaleInfo sender verdien av forskuddsfaktureringstogglen`(toggleEnabled: Boolean) {
+        every { unleash.isEnabled(ToggleName.MELOSYS_AVTALELAND_FORSKUDDSFAKTURERING) } returns toggleEnabled
+        every { behandlingService.hentBehandlingMedSaksopplysninger(1L) } returns behandling
+        every { behandlingsresultatService.hentBehandlingsresultat(1L) } returns behandlingsresultat
+        every { aksesskontroll.autoriser(1L) } returns Unit
+        every { aksesskontroll.behandlingKanRedigeresAvSaksbehandler(any(), any()) } returns true
+
+        mockMvc.perform(get("$BASE_URL/mottatteopplysninger/{behandlingID}", 1L))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("\$.erForskuddsfaktureringAvtalelandToggleEnabled").value(toggleEnabled))
     }
 
     @Test

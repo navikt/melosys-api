@@ -2,6 +2,7 @@ package no.nav.melosys.service.avgift
 
 import io.getunleash.FakeUnleash
 import io.kotest.assertions.throwables.shouldNotThrow
+import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import no.nav.melosys.domain.Behandling
@@ -39,6 +40,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
 import java.time.LocalDate
 
@@ -380,6 +382,43 @@ class TrygdeavgiftsberegningValidatorTest {
             }
         }
 
+        @ParameterizedTest
+        @EnumSource(value = Behandlingstyper::class, names = ["FØRSTEGANG", "NY_VURDERING", "MANGLENDE_INNBETALING_TRYGDEAVGIFT"])
+        fun `skattepliktig uten inntektsperioder skal ikke gi feil`(behandlingstype: Behandlingstyper) {
+            val behandlingsresultat = Behandlingsresultat.forTest {
+                behandling {
+                    tema = Behandlingstema.ARBEID_KUN_NORGE
+                    status = Behandlingsstatus.OPPRETTET
+                    type = behandlingstype
+                    fagsak {
+                        type = Sakstyper.FTRL
+                    }
+                }
+                medlemskapsperiode {
+                    fom = LocalDate.now()
+                    tom = LocalDate.now().plusDays(5)
+                    innvilgelsesresultat = InnvilgelsesResultat.INNVILGET
+                    bestemmelse = Folketrygdloven_kap2_bestemmelser.FTRL_KAP2_2_1
+                }
+            }
+            val skatteforholdsperioder = listOf(
+                skatteforholdForTest {
+                    fomDato = LocalDate.now()
+                    tomDato = LocalDate.now().plusDays(5)
+                    skatteplikttype = Skatteplikttype.SKATTEPLIKTIG
+                }
+            )
+
+            shouldNotThrowAny {
+                TrygdeavgiftsberegningValidator.validerForTrygdeavgiftberegning(
+                    behandlingsresultat,
+                    skatteforholdsperioder,
+                    emptyList(),
+                    unleash
+                )
+            }
+        }
+
         @ParameterizedTest(name = "[{index}] {0}")
         @MethodSource("valideringsDataPerioderDekkesScenarios")
         fun shouldBeValidPeriodeWhenInntektsperioderDekkerHelePerioden(valideringInput: ValideringInput) {
@@ -584,6 +623,63 @@ class TrygdeavgiftsberegningValidatorTest {
                     }
                 ),
                 TrygdeavgiftsberegningValidator.INNTEKT_OG_SKATT_MÅ_DEKKE_MEDLEMSKAPSPERIODE_FOR_INNVÆRENDE_OG_FREMTIDIG
+            ),
+            ValideringInput(
+                listOf(
+                    medlemskapsperiodeForTest {
+                        innvilgelsesresultat = InnvilgelsesResultat.INNVILGET
+                        fom = LocalDate.now()
+                        tom = LocalDate.now().plusDays(5)
+                        bestemmelse = Folketrygdloven_kap2_bestemmelser.FTRL_KAP2_2_1
+                    }
+                ),
+                listOf(
+                    skatteforholdForTest {
+                        fomDato = LocalDate.now()
+                        tomDato = LocalDate.now().plusDays(5)
+                        skatteplikttype = Skatteplikttype.SKATTEPLIKTIG
+                    }
+                ),
+                listOf(
+                    inntektForTest {
+                        fomDato = LocalDate.now()
+                        tomDato = LocalDate.now().plusDays(2)
+                        type = Inntektskildetype.ARBEIDSINNTEKT
+                    }
+                ),
+                TrygdeavgiftsberegningValidator.INNTEKT_OG_SKATT_MÅ_DEKKE_MEDLEMSKAPSPERIODE_FOR_INNVÆRENDE_OG_FREMTIDIG,
+                "Skattepliktig - inntektsperiode dekker ikke hele medlemskapsperioden"
+            ),
+            ValideringInput(
+                listOf(
+                    medlemskapsperiodeForTest {
+                        innvilgelsesresultat = InnvilgelsesResultat.INNVILGET
+                        fom = LocalDate.now()
+                        tom = LocalDate.now().plusDays(5)
+                        bestemmelse = Folketrygdloven_kap2_bestemmelser.FTRL_KAP2_2_1
+                    }
+                ),
+                listOf(
+                    skatteforholdForTest {
+                        fomDato = LocalDate.now()
+                        tomDato = LocalDate.now().plusDays(5)
+                        skatteplikttype = Skatteplikttype.SKATTEPLIKTIG
+                    }
+                ),
+                listOf(
+                    inntektForTest {
+                        fomDato = LocalDate.now()
+                        tomDato = LocalDate.now().plusDays(2)
+                        type = Inntektskildetype.ARBEIDSINNTEKT
+                    },
+                    inntektForTest {
+                        fomDato = LocalDate.now().plusDays(4)
+                        tomDato = LocalDate.now().plusDays(5)
+                        type = Inntektskildetype.ARBEIDSINNTEKT
+                    }
+                ),
+                TrygdeavgiftsberegningValidator.INNTEKT_OG_SKATT_MÅ_DEKKE_MEDLEMSKAPSPERIODE_FOR_INNVÆRENDE_OG_FREMTIDIG,
+                "Skattepliktig - opphold mellom inntektsperiodene"
             ),
             ValideringInput(
                 listOf(
@@ -879,6 +975,32 @@ class TrygdeavgiftsberegningValidatorTest {
                     }
                 ),
                 TrygdeavgiftsberegningValidator.INNTEKT_OG_SKATT_MÅ_DEKKE_MEDLEMSKAPSPERIODE_FOR_INNVÆRENDE_OG_FREMTIDIG
+            ),
+            ValideringInput(
+                listOf(
+                    medlemskapsperiodeForTest {
+                        innvilgelsesresultat = InnvilgelsesResultat.INNVILGET
+                        fom = LocalDate.now().minusYears(1)
+                        tom = LocalDate.now().plusDays(5)
+                        bestemmelse = Folketrygdloven_kap2_bestemmelser.FTRL_KAP2_2_1
+                    }
+                ),
+                listOf(
+                    skatteforholdForTest {
+                        fomDato = LocalDate.now().withMonth(1).withDayOfMonth(1)
+                        tomDato = LocalDate.now().plusDays(5)
+                        skatteplikttype = Skatteplikttype.SKATTEPLIKTIG
+                    }
+                ),
+                listOf(
+                    inntektForTest {
+                        fomDato = LocalDate.now().withMonth(1).withDayOfMonth(1)
+                        tomDato = LocalDate.now().plusDays(2)
+                        type = Inntektskildetype.ARBEIDSINNTEKT
+                    }
+                ),
+                TrygdeavgiftsberegningValidator.INNTEKT_OG_SKATT_MÅ_DEKKE_MEDLEMSKAPSPERIODE_FOR_INNVÆRENDE_OG_FREMTIDIG,
+                "Skattepliktig - inntektsperiode dekker ikke hele inneværende og fremtidige perioder"
             ),
             ValideringInput(                                                       // Skatteforhold dekker ikke hele perioden i inneværende og fremtidige år kaster exception
                 listOf(

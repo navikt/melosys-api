@@ -11,6 +11,7 @@ import no.nav.melosys.domain.kodeverk.Trygdeavgiftmottaker
 import no.nav.melosys.featuretoggle.ToggleName.MELOSYS_FAKTURERINGSKOMPONENTEN_IKKE_TIDLIGERE_PERIODER
 import no.nav.melosys.integrasjon.ereg.EregFasade
 import no.nav.melosys.integrasjon.trygdeavgift.TrygdeavgiftClient
+import no.nav.melosys.integrasjon.trygdeavgift.dto.SatsDto
 import no.nav.melosys.integrasjon.trygdeavgift.dto.TrygdeavgiftsberegningRequest
 import no.nav.melosys.integrasjon.trygdeavgift.dto.TrygdeavgiftsberegningResponse
 import no.nav.melosys.service.avgift.aarsavregning.totalbeloep.TotalbeløpBeregner
@@ -218,6 +219,7 @@ class TrygdeavgiftsberegningService(
                 ?: throw IllegalStateException("Fant ikke inntektsperiode ${legacyGrunnlag.inntektsperiodeId}"),
             beregningsregel = response.beregningsregel,
             avgiftsdel = response.avgiftsdel?.let { Avgiftsdel.valueOf(it) },
+            beregningsdetaljer = response.satser?.let { tilBeregningsdetaljer(it) },
         )
 
         // Legacy: sett avgiftspliktig periode via gamle FK-felt
@@ -246,6 +248,22 @@ class TrygdeavgiftsberegningService(
 
         return trygdeavgiftsperiode
     }
+
+    private fun tilBeregningsdetaljer(satser: List<SatsDto>) = Beregningsdetaljer(
+        satser = satser.map {
+            Beregningsdetaljer.Sats(
+                sats = it.sats,
+                avgiftsdel = it.avgiftsdel,
+                grunnlag = Beregningsdetaljer.Grunnlag(
+                    dekning = it.grunnlag.dekning,
+                    periode = Beregningsdetaljer.Periode(it.grunnlag.periode.fom, it.grunnlag.periode.tom),
+                    inntektskilde = it.grunnlag.inntektskilde,
+                    skatteplikt = it.grunnlag.skatteplikt,
+                    arbeidsgiverBetalerAvgift = it.grunnlag.arbeidsgiverBetalerAvgift,
+                ),
+            )
+        }
+    )
 
     private fun hentFødselsdatoOmViHarTjenstligBehov(
         behandlingsresultatID: Long,
