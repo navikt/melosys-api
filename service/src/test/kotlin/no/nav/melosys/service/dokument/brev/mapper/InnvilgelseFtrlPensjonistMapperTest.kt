@@ -5,6 +5,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldContainOnly
 import io.kotest.matchers.collections.shouldHaveSize
@@ -45,6 +46,8 @@ import no.nav.melosys.service.dokument.brev.BrevDataTestUtils
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -80,7 +83,7 @@ internal class InnvilgelseFtrlPensjonistMapperTest {
     @BeforeEach
     fun setup() {
         unleash.resetAll()
-        every { minstebeløpService.finnMinstebeløp(any()) } returns MinstebeløpResponse(2024, BigDecimal(7000))
+        every { minstebeløpService.hentMinstebeløp(any()) } returns MinstebeløpResponse(2024, BigDecimal(7000))
         trygdeavgiftMottakerService = TrygdeavgiftMottakerService(mockBehandlingsresultatService)
         innvilgelseFtrlMapper = InnvilgelseFtrlMapper(
             mockAvklarteVirksomheterService,
@@ -183,7 +186,7 @@ internal class InnvilgelseFtrlPensjonistMapperTest {
                 innledningFritekst.shouldBe(INNLEDNING_FRITEKST)
                 begrunnelseFritekst.shouldBe(BEGRUNNELSE_FRITEKST)
                 trygdeavgiftFritekst.shouldBe(TRYGDEAVGIFT_FRITEKST)
-                avgiftsperioder.shouldHaveSize(1)
+                trygdeavgiftFørsteÅr.shouldNotBeNull().avgiftsperioder.shouldHaveSize(2)
                 medlemskapsperiode.shouldNotBeNull().apply {
                     innvilgelsesResultat.shouldBe(InnvilgelsesResultat.INNVILGET)
                 }
@@ -285,7 +288,7 @@ internal class InnvilgelseFtrlPensjonistMapperTest {
                 innledningFritekst.shouldBe(INNLEDNING_FRITEKST)
                 begrunnelseFritekst.shouldBe(BEGRUNNELSE_FRITEKST)
                 trygdeavgiftFritekst.shouldBe(TRYGDEAVGIFT_FRITEKST)
-                avgiftsperioder.shouldHaveSize(2)
+                trygdeavgiftFørsteÅr.shouldNotBeNull().avgiftsperioder.shouldHaveSize(2)
                 medlemskapsperiode.shouldNotBeNull().apply {
                     innvilgelsesResultat.shouldBe(InnvilgelsesResultat.INNVILGET)
                 }
@@ -387,7 +390,7 @@ internal class InnvilgelseFtrlPensjonistMapperTest {
                 innledningFritekst.shouldBe(INNLEDNING_FRITEKST)
                 begrunnelseFritekst.shouldBe(BEGRUNNELSE_FRITEKST)
                 trygdeavgiftFritekst.shouldBe(TRYGDEAVGIFT_FRITEKST)
-                avgiftsperioder.shouldHaveSize(2)
+                trygdeavgiftFørsteÅr.shouldNotBeNull().avgiftsperioder.shouldHaveSize(2)
                 medlemskapsperioder.shouldHaveSize(1).first().apply {
                     innvilgelsesResultat.shouldBe(InnvilgelsesResultat.INNVILGET)
                 }
@@ -493,7 +496,7 @@ internal class InnvilgelseFtrlPensjonistMapperTest {
                 innledningFritekst.shouldBe(INNLEDNING_FRITEKST)
                 begrunnelseFritekst.shouldBe(BEGRUNNELSE_FRITEKST)
                 trygdeavgiftFritekst.shouldBe(TRYGDEAVGIFT_FRITEKST)
-                avgiftsperioder.shouldHaveSize(2)
+                trygdeavgiftFørsteÅr.shouldNotBeNull().avgiftsperioder.shouldHaveSize(2)
                 medlemskapsperioder.shouldHaveSize(1).first().apply {
                     innvilgelsesResultat.shouldBe(InnvilgelsesResultat.INNVILGET)
                 }
@@ -526,30 +529,14 @@ internal class InnvilgelseFtrlPensjonistMapperTest {
         }.message.shouldContain("Opplysningene passer ikke til behandlingstemaet")
     }
 
-    @Test
-    fun `mapPensjonistFrivillig med MINSTEBELØP beregningsregel mapper beregningsregel til DTO`() {
-        val behandlingsresultat = lagPensjonistBehandlingsresultatMedBeregningsregel(
-            Medlemskapstyper.FRIVILLIG, Avgiftsberegningsregel.MINSTEBELØP
-        )
+    @ParameterizedTest
+    @EnumSource(Avgiftsberegningsregel::class)
+    fun `mapPensjonistFrivillig sender beregningsregelen for visning av året`(regel: Avgiftsberegningsregel) {
+        val behandlingsresultat = lagPensjonistBehandlingsresultatMedBeregningsregel(Medlemskapstyper.FRIVILLIG, regel)
         mockHappyCase(behandlingsresultat)
 
-        innvilgelseFtrlMapper.mapPensjonistFrivillig(lagBrevbestilling()).apply {
-            avgiftsperioder.shouldNotBeEmpty()
-            avgiftsperioder.any { it.beregningsregel == Avgiftsberegningsregel.MINSTEBELØP }.shouldBeTrue()
-        }
-    }
-
-    @Test
-    fun `mapPensjonistFrivillig med TJUEFEM_PROSENT_REGEL beregningsregel mapper beregningsregel til DTO`() {
-        val behandlingsresultat = lagPensjonistBehandlingsresultatMedBeregningsregel(
-            Medlemskapstyper.FRIVILLIG, Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL
-        )
-        mockHappyCase(behandlingsresultat)
-
-        innvilgelseFtrlMapper.mapPensjonistFrivillig(lagBrevbestilling()).apply {
-            avgiftsperioder.shouldNotBeEmpty()
-            avgiftsperioder.any { it.beregningsregel == Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL }.shouldBeTrue()
-        }
+        innvilgelseFtrlMapper.mapPensjonistFrivillig(lagBrevbestilling()).trygdeavgiftFørsteÅr.shouldNotBeNull()
+            .beregningsregelForVisning shouldBe regel
     }
 
     @Test
@@ -559,67 +546,26 @@ internal class InnvilgelseFtrlPensjonistMapperTest {
         )
         mockHappyCase(behandlingsresultat)
 
-        innvilgelseFtrlMapper.mapPensjonistFrivillig(lagBrevbestilling()).apply {
+        innvilgelseFtrlMapper.mapPensjonistFrivillig(lagBrevbestilling()).trygdeavgiftFørsteÅr.shouldNotBeNull().apply {
             avgiftsperioder.map { it.avgiftsdel }.shouldContainExactlyInAnyOrder(Avgiftsdel.HELSE, Avgiftsdel.PENSJON)
             avgiftsperioder.map { it.trygdedekning }
-                .shouldContainOnly(Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_ANDRE_LEDD_HELSE_PENSJON_SYKE_FORELDREPENGER.name)
+                .shouldContainOnly(Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_ANDRE_LEDD_HELSE_PENSJON_SYKE_FORELDREPENGER)
+            avgiftPerAvgiftsdel.map { it.avgiftsdel }.shouldContainExactly(Avgiftsdel.HELSE, Avgiftsdel.PENSJON)
         }
     }
 
-    @Test
-    fun `mapPensjonistFrivillig med ORDINÆR beregningsregel mapper ORDINÆR som beregningsregel`() {
-        val behandlingsresultat = lagPensjonistBehandlingsresultatMedBeregningsregel(
-            Medlemskapstyper.FRIVILLIG, Avgiftsberegningsregel.ORDINÆR
-        )
+    @ParameterizedTest
+    @EnumSource(Avgiftsberegningsregel::class)
+    fun `mapPensjonistPliktig sender beregningsregelen for visning av året`(regel: Avgiftsberegningsregel) {
+        val behandlingsresultat = lagPensjonistBehandlingsresultatMedBeregningsregel(Medlemskapstyper.PLIKTIG, regel)
         mockHappyCase(behandlingsresultat)
 
-        innvilgelseFtrlMapper.mapPensjonistFrivillig(lagBrevbestilling()).apply {
-            avgiftsperioder.shouldNotBeEmpty()
-            avgiftsperioder.all { it.beregningsregel == Avgiftsberegningsregel.ORDINÆR }.shouldBeTrue()
-        }
+        innvilgelseFtrlMapper.mapPensjonistPliktig(lagBrevbestilling()).trygdeavgiftFørsteÅr.shouldNotBeNull()
+            .beregningsregelForVisning shouldBe regel
     }
 
     @Test
-    fun `mapPensjonistPliktig med MINSTEBELØP beregningsregel mapper beregningsregel til DTO`() {
-        val behandlingsresultat = lagPensjonistBehandlingsresultatMedBeregningsregel(
-            Medlemskapstyper.PLIKTIG, Avgiftsberegningsregel.MINSTEBELØP
-        )
-        mockHappyCase(behandlingsresultat)
-
-        innvilgelseFtrlMapper.mapPensjonistPliktig(lagBrevbestilling()).apply {
-            avgiftsperioder.shouldNotBeEmpty()
-            avgiftsperioder.any { it.beregningsregel == Avgiftsberegningsregel.MINSTEBELØP }.shouldBeTrue()
-        }
-    }
-
-    @Test
-    fun `mapPensjonistPliktig med TJUEFEM_PROSENT_REGEL beregningsregel mapper beregningsregel til DTO`() {
-        val behandlingsresultat = lagPensjonistBehandlingsresultatMedBeregningsregel(
-            Medlemskapstyper.PLIKTIG, Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL
-        )
-        mockHappyCase(behandlingsresultat)
-
-        innvilgelseFtrlMapper.mapPensjonistPliktig(lagBrevbestilling()).apply {
-            avgiftsperioder.shouldNotBeEmpty()
-            avgiftsperioder.any { it.beregningsregel == Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL }.shouldBeTrue()
-        }
-    }
-
-    @Test
-    fun `mapPensjonistPliktig med ORDINÆR beregningsregel mapper ORDINÆR som beregningsregel`() {
-        val behandlingsresultat = lagPensjonistBehandlingsresultatMedBeregningsregel(
-            Medlemskapstyper.PLIKTIG, Avgiftsberegningsregel.ORDINÆR
-        )
-        mockHappyCase(behandlingsresultat)
-
-        innvilgelseFtrlMapper.mapPensjonistPliktig(lagBrevbestilling()).apply {
-            avgiftsperioder.shouldNotBeEmpty()
-            avgiftsperioder.all { it.beregningsregel == Avgiftsberegningsregel.ORDINÆR }.shouldBeTrue()
-        }
-    }
-
-    @Test
-    fun `mapPensjonistPliktig skattepliktig uten inntekt gir tomme avgiftsperioder og feiler ikke`() {
+    fun `mapPensjonistPliktig skattepliktig uten inntekt gir ingen trygdeavgift per år og feiler ikke`() {
         // Gjenskaper prod-tilfellet: trygdeavgiftsperiodene lages av skattepliktig-snarveien og har ikke inntektsgrunnlag
         val behandlingsresultat = lagPensjonistBehandlingsresultatMedBeregningsregel(
             Medlemskapstyper.PLIKTIG, Avgiftsberegningsregel.ORDINÆR
@@ -633,10 +579,105 @@ internal class InnvilgelseFtrlPensjonistMapperTest {
         mockHappyCase(behandlingsresultat)
 
         innvilgelseFtrlMapper.mapPensjonistPliktig(lagBrevbestilling()).apply {
-            avgiftsperioder.shouldBeEmpty()
+            trygdeavgiftFørsteÅr.shouldBeNull()
+            trygdeavgiftAndreÅr.shouldBeNull()
             trygdeavgiftMottaker shouldBe Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_SKATT
-            harMinstebelopPeriode.shouldBeFalse()
-            har25ProsentRegelPeriode.shouldBeFalse()
+        }
+    }
+
+    @Test
+    fun `mapPensjonistPliktig tar med inneværende år og året etter, og minstebeløpet for inneværende år`() {
+        unleash.enableAll()
+        val iÅr = LocalDate.now().year
+        every { minstebeløpService.hentMinstebeløp(iÅr) } returns MinstebeløpResponse(iÅr, BigDecimal(99650))
+        val behandlingsresultat = lagPensjonistBehandlingsresultatMedToÅr(Medlemskapstyper.PLIKTIG, iÅr)
+        mockHappyCase(behandlingsresultat)
+
+        innvilgelseFtrlMapper.mapPensjonistPliktig(lagBrevbestilling()).apply {
+            minstebelopAar shouldBe iÅr
+            trygdeavgiftFørsteÅr.shouldNotBeNull().run {
+                år shouldBe iÅr
+                beregningsregelForVisning shouldBe Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL
+                avgiftPerAvgiftsdel.single().run {
+                    avgiftsdel shouldBe null
+                    avgiftPerMd shouldBe BigDecimal(700)
+                }
+            }
+            trygdeavgiftAndreÅr.shouldNotBeNull().run {
+                år shouldBe iÅr + 1
+                beregningsregelForVisning shouldBe Avgiftsberegningsregel.ORDINÆR
+                avgiftsperioder.map { it.fom.year } shouldContainExactly listOf(iÅr + 1)
+            }
+        }
+    }
+
+    @Test
+    fun `mapPensjonistFrivillig tar med inneværende år og året etter, og minstebeløpet for inneværende år`() {
+        unleash.enableAll()
+        val iÅr = LocalDate.now().year
+        every { minstebeløpService.hentMinstebeløp(iÅr) } returns MinstebeløpResponse(iÅr, BigDecimal(99650))
+        val behandlingsresultat = lagPensjonistBehandlingsresultatMedToÅr(Medlemskapstyper.FRIVILLIG, iÅr)
+        mockHappyCase(behandlingsresultat)
+
+        innvilgelseFtrlMapper.mapPensjonistFrivillig(lagBrevbestilling()).apply {
+            minstebelopAar shouldBe iÅr
+            trygdeavgiftFørsteÅr.shouldNotBeNull().run {
+                år shouldBe iÅr
+                beregningsregelForVisning shouldBe Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL
+            }
+            trygdeavgiftAndreÅr.shouldNotBeNull().run {
+                år shouldBe iÅr + 1
+                beregningsregelForVisning shouldBe Avgiftsberegningsregel.ORDINÆR
+                avgiftsperioder.map { it.fom.year } shouldContainExactly listOf(iÅr + 1)
+            }
+        }
+    }
+
+    private fun lagPensjonistBehandlingsresultatMedToÅr(
+        medlemskapsType: Medlemskapstyper,
+        iÅr: Int
+    ): Behandlingsresultat = Behandlingsresultat.forTest {
+        id = 1L
+        nyVurderingBakgrunn = "NYE_OPPLYSNINGER"
+        behandling {
+            id = 1L
+            tema = Behandlingstema.PENSJONIST
+            fagsak {
+                saksnummer = SAKSNUMMER
+                tema = Sakstemaer.TRYGDEAVGIFT
+                type = Sakstyper.FTRL
+            }
+            mottatteOpplysninger {
+                mottatteOpplysningerData = SøknadNorgeEllerUtenforEØS().apply {
+                    soeknadsland = Soeknadsland(listOf("AT"), false)
+                    trygdedekning = Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_B_PENSJON
+                }
+            }
+        }
+        medlemskapsperiode {
+            fom = LocalDate.of(iÅr, 10, 1)
+            tom = LocalDate.of(iÅr + 2, 12, 31)
+            innvilgelsesresultat = InnvilgelsesResultat.INNVILGET
+            medlemskapstype = medlemskapsType
+            trygdedekning = if (medlemskapsType == Medlemskapstyper.PLIKTIG) Trygdedekninger.FULL_DEKNING_FTRL
+            else Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_ANDRE_LEDD_HELSE_PENSJON_SYKE_FORELDREPENGER
+            bestemmelse = if (medlemskapsType == Medlemskapstyper.PLIKTIG) Folketrygdloven_kap2_bestemmelser.FTRL_KAP2_2_1
+            else Folketrygdloven_kap2_bestemmelser.FTRL_KAP2_2_8_FØRSTE_LEDD_D
+            trygdeavgiftsperiode {
+                periodeFra = LocalDate.of(iÅr, 10, 1)
+                periodeTil = LocalDate.of(iÅr, 12, 31)
+                trygdesats = null
+                trygdeavgiftsbeløpMd = BigDecimal(700)
+                beregningsregel = Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL
+            }
+            listOf(iÅr + 1, iÅr + 2).forEach { år ->
+                trygdeavgiftsperiode {
+                    periodeFra = LocalDate.of(år, 1, 1)
+                    periodeTil = LocalDate.of(år, 12, 31)
+                    trygdesats = BigDecimal("5.1")
+                    trygdeavgiftsbeløpMd = BigDecimal(1500 + år)
+                }
+            }
         }
     }
 
