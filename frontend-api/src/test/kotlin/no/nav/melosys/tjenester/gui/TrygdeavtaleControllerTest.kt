@@ -39,6 +39,7 @@ import no.nav.melosys.service.trygdeavtale.TrygdeavtaleService
 import no.nav.melosys.sikkerhet.context.SpringSubjectHandler
 import no.nav.melosys.sikkerhet.context.TestSubjectHandler
 import no.nav.melosys.tjenester.gui.dto.trygdeavtale.TrygdeavtaleInfoDto
+import no.nav.melosys.tjenester.gui.dto.MedfolgendeFamilieDto
 import no.nav.melosys.tjenester.gui.dto.trygdeavtale.TrygdeavtaleResultatDto
 import no.nav.melosys.tjenester.gui.util.responseBody
 import org.junit.jupiter.api.BeforeEach
@@ -115,10 +116,10 @@ class TrygdeavtaleControllerTest {
 
         trygdeavtaleResultat.run {
             shouldNotBeNull()
-            virksomhet() shouldBe trygdeavtaleResultatDto.virksomhet()
-            bestemmelse() shouldBe trygdeavtaleResultatDto.bestemmelse()
-            lovvalgsperiodeFom() shouldBe trygdeavtaleResultatDto.lovvalgsperiodeFom()
-            lovvalgsperiodeTom() shouldBe trygdeavtaleResultatDto.lovvalgsperiodeTom()
+            virksomhet() shouldBe trygdeavtaleResultatDto.virksomhet
+            bestemmelse() shouldBe trygdeavtaleResultatDto.bestemmelse
+            lovvalgsperiodeFom() shouldBe trygdeavtaleResultatDto.lovvalgsperiodeFom
+            lovvalgsperiodeTom() shouldBe trygdeavtaleResultatDto.lovvalgsperiodeTom
         }
         trygdeavtaleResultat.familie().familieIkkeOmfattetAvNorskTrygd.run {
             shouldHaveSize(2)
@@ -137,6 +138,38 @@ class TrygdeavtaleControllerTest {
             shouldHaveSize(1)
             first().uuid shouldBe UUID_BARN_2
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = [
+        """{"barn":[{"uuid":"barn1","omfattet":true},{"uuid":"barn2","omfattet":null}]}""",
+        """{"barn":[],"ektefelle":{"uuid":"ektefelle"}}"""
+    ])
+    fun `overførResultat avviser familiemedlem uten vurdering`(json: String) {
+        mockMvc.perform(
+            post("$BASE_URL/resultat/{behandlingID}", 1L)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json)
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(
+                jsonPath("$.feilkoder[0]").value("familieVurdert: Du må oppgi om hvert medfølgende familiemedlem er omfattet av norsk trygd.")
+            )
+
+        verify(exactly = 0) { trygdeavtaleService.overførResultat(any(), any(), any()) }
+    }
+
+    @Test
+    fun `overførResultat godtar tom barneliste uten ektefelle`() {
+        every { aksesskontroll.autoriserSkriv(1L) } returns Unit
+        every { trygdeavtaleService.overførResultat(1L, any(), any()) } returns Unit
+        val resultat = lagTrygdeavtaleResultatDto().copy(barn = emptyList(), ektefelle = null)
+
+        mockMvc.perform(
+            post("$BASE_URL/resultat/{behandlingID}", 1L)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(resultat))
+        ).andExpect(status().isNoContent)
     }
 
     @Test
@@ -329,6 +362,8 @@ class TrygdeavtaleControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
         )
             .andExpect(status().isOk)
+            .andExpect(jsonPath("$.familieVurdert").doesNotExist())
+            .andExpect(jsonPath("$.isFamilieVurdert").doesNotExist())
             .andExpect(responseBody(objectMapper).containsObjectAsJson(lagTrygdeavtaleResultatDto(), TrygdeavtaleResultatDto::class.java))
     }
 
@@ -352,7 +387,7 @@ class TrygdeavtaleControllerTest {
             .andExpect(status().isOk)
             .andExpect(
                 responseBody(objectMapper).containsObjectAsJson(
-                    TrygdeavtaleResultatDto.Builder().build(),
+                    TrygdeavtaleResultatDto(barn = emptyList()),
                     TrygdeavtaleResultatDto::class.java
                 )
             )
@@ -382,25 +417,22 @@ class TrygdeavtaleControllerTest {
         begrunnelseFritekst = "begrunnelseFritekst"
     }
 
-    private fun lagTrygdeavtaleResultatDto(): TrygdeavtaleResultatDto = TrygdeavtaleResultatDto.Builder()
-        .virksomhet(ORGNR_1)
-        .bestemmelse(Lovvalgsbestemmelser_trygdeavtale_gb.UK_ART6_1.kode)
-        .lovvalgsperiodeFom(LocalDate.now())
-        .lovvalgsperiodeTom(LocalDate.now().plusYears(1))
-        .addBarn(
-            UUID_BARN_1,
-            false,
-            Medfolgende_barn_begrunnelser_ftrl.OVER_18_AR.kode,
-            BEGRUNNELSE_BARN
-        )
-        .addBarn(UUID_BARN_2, true, null, null)
-        .ektefelle(
+    private fun lagTrygdeavtaleResultatDto() = TrygdeavtaleResultatDto(
+        virksomhet = ORGNR_1,
+        bestemmelse = Lovvalgsbestemmelser_trygdeavtale_gb.UK_ART6_1.kode,
+        lovvalgsperiodeFom = LocalDate.now(),
+        lovvalgsperiodeTom = LocalDate.now().plusYears(1),
+        barn = listOf(
+            MedfolgendeFamilieDto(UUID_BARN_1, false, Medfolgende_barn_begrunnelser_ftrl.OVER_18_AR.kode, BEGRUNNELSE_BARN),
+            MedfolgendeFamilieDto(UUID_BARN_2, true, null, null)
+        ),
+        ektefelle = MedfolgendeFamilieDto(
             UUID_EKTEFELLE,
             false,
             Medfolgende_ektefelle_samboer_begrunnelser_ftrl.EGEN_INNTEKT.kode,
             BEGRUNNELSE_SAMBOER
         )
-        .build()
+    )
 
     private fun lagTrygdeavtaleResultat(): TrygdeavtaleResultat = TrygdeavtaleResultat
         .Builder()
