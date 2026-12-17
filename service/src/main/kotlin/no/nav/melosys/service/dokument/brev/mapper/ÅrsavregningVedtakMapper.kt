@@ -147,7 +147,7 @@ class ÅrsavregningVedtakMapper(
                 avgiftspliktigInntekt = TotalbeløpBeregner.avgiftspliktigInntektForPeriode(trygdeavgiftsperiode),
                 inntektskilde = grunnlagsInntektsperiode.type.beskrivelse,
                 harSammenslåtteInntektskilder = trygdeavgiftsperiode.harSammenslåtteInntektskilder,
-                trygdedekning = trygdeavgiftsperiode.hentGrunnlagAvgiftsperiode().hentTrygdedekning().name,
+                trygdedekning = trygdeavgiftsperiode.hentTrygdedekning().name,
                 avgiftsdel = trygdeavgiftsperiode.avgiftsdel,
                 arbeidsgiversavgiftBetalesTilSkatt = arbeidsgiversavgiftBetalesTilSkatt(
                     medlemskapsTypePliktig,
