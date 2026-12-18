@@ -72,8 +72,8 @@ class InnvilgelseEftaStorbritanniaMapper(
             bosted = bostedsland.beskrivelse,
             anmodningsperiodeSvarType = anmodningsperiode.getOrNull()?.anmodningsperiodeSvar?.anmodningsperiodeSvarType?.name ?: "",
             innvilgelseFritekst = brevbestilling.innvilgelseFritekst,
-            innledningFritekst = brevbestilling.innledningFritekst,
-            begrunnelseFritekst = if (brevbestilling.begrunnelseFritekst.isNullOrEmpty()) behandlingsresultat.begrunnelseFritekst else brevbestilling.begrunnelseFritekst,
+            innledningFritekst = if (brevbestilling.innledningFritekst == null) behandlingsresultat.innledningFritekst else brevbestilling.innledningFritekst?.ifEmpty { null },
+            begrunnelseFritekst = if (brevbestilling.begrunnelseFritekst == null) behandlingsresultat.begrunnelseFritekst else brevbestilling.begrunnelseFritekst?.ifEmpty { null },
             erArtikkel11_3_a_og_flereArbeidsland = er11_3_a_og_flereArbeidsland
         )
     }
