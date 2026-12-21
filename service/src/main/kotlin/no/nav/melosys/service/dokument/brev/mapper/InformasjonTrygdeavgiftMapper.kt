@@ -65,6 +65,7 @@ class InformasjonTrygdeavgiftMapper(
             fomDato = fomDato,
             tomDato = tomDato,
             bostedLand = førstePeriode.bostedLandkode.beskrivelse,
+            innledningFritekst = behandlingsresultat.innledningFritekst?.ifBlank { null },
             begrunnelseFritekst = behandlingsresultat.begrunnelseFritekst,
             trygdeavgiftMottaker = trygdeavgiftMottaker,
             erNordisk = NordiskeLand.erNordiskLand(førstePeriode.bostedLandkode),

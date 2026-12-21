@@ -70,6 +70,7 @@ internal class InformasjonTrygdeavgiftMapperTest {
         unleash.enableAll()
         val behandlingsresultat = Behandlingsresultat.forTest {
             id = 1L
+            innledningFritekst = "<p>Egen innledning</p>"
             behandling {
                 id = 1L
                 tema = Behandlingstema.PENSJONIST
@@ -124,6 +125,7 @@ internal class InformasjonTrygdeavgiftMapperTest {
             trygdeavgiftMottaker shouldBe Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV
             betalingsvalg shouldBe Betalingstype.TREKK
             bostedLand shouldBe "Danmark"
+            innledningFritekst shouldBe "<p>Egen innledning</p>"
             erNordisk shouldBe true
             avgiftsperioder shouldHaveSize 2
             erSkattemessigEmigrert shouldBe false
