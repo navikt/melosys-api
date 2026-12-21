@@ -76,7 +76,7 @@ internal class TrygdeavgiftPerÅr(trygdeavgiftsperioder: List<Trygdeavgiftsperio
                     beregningsregel = periode.beregningsregel,
                     inntektskildetype = periode.alleInntektsperioder().map { it.type }.distinct().singleOrNull(),
                     harSammenslåtteInntektskilder = periode.harSammenslåtteInntektskilder,
-                    trygdedekning = periode.hentGrunnlagMedlemskapsperiode().hentTrygdedekning(),
+                    trygdedekning = periode.hentGrunnlagAvgiftsperiode().hentTrygdedekning(),
                     avgiftsdel = periode.avgiftsdel,
                 )
             }
@@ -96,7 +96,7 @@ internal class TrygdeavgiftPerÅr(trygdeavgiftsperioder: List<Trygdeavgiftsperio
             inntektskildetype = inntektsperiode.type,
             avgiftspliktigInntektPerMd = inntektsperiode.avgiftspliktigMndInntekt?.verdi ?: BigDecimal.ZERO,
             beregningsregel = beregningsregel,
-            trygdedekning = hentGrunnlagMedlemskapsperiode().hentTrygdedekning(),
+            trygdedekning = hentGrunnlagAvgiftsperiode().hentTrygdedekning(),
             avgiftsdel = avgiftsdel,
             harSammenslåtteInntektskilder = harSammenslåtteInntektskilder,
         )
