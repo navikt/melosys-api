@@ -446,7 +446,7 @@ internal class InnvilgelseEftaStorbritanniaMapperTest {
         every { mockVirksomheterService.hentAlleNorskeVirksomheter(ofType()) } returns listOf(BrevDataTestUtils.lagNorskVirksomhet())
         every { mockVirksomheterService.hentUtenlandskeVirksomheter(ofType()) } returns emptyList()
         every { mockLandvelgerService.hentBostedsland(ofType()) } returns Bostedsland("NO")
-        every { mockTrygdeavgiftMottakerService.getTrygdeavgiftMottaker(resultat) } returns Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV
+        every { mockTrygdeavgiftMottakerService.getTrygdeavgiftMottaker(resultat.trygdeavgiftsperioder.toList()) } returns Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV
         every { mockMinstebeløpService.hentMinstebeløp(iÅr) } returns MinstebeløpResponse(iÅr, BigDecimal(99650))
         every {
             mockTrygdeavgiftsgrunnlagVedleggMapper.mapNårAvgiftBetalesTilNav(resultat.trygdeavgiftsperioder, Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV)
@@ -523,18 +523,12 @@ internal class InnvilgelseEftaStorbritanniaMapperTest {
             )
         }
         every { mockDokgenMapperDatahenter.hentBehandlingsresultat(ofType()) } returns resultat
-        every { mockDokgenMapperDatahenter.hentPersondata(behandling) } returns personDokumentForTest {
-            fødselsdato = LocalDate.of(iÅr - 35, 1, 1)
-        }
         every { mockVilkaarsresultatService.finnVilkaarsresultat(ofType(), Vilkaar.FTRL_2_12_UNNTAK_TURISTSKIP) } returns null
         every { mockVilkaarsresultatService.oppfyllerVilkaar(ofType(), Vilkaar.FTRL_2_12_UNNTAK_TURISTSKIP) } returns false
         every { mockVirksomheterService.hentAlleNorskeVirksomheter(ofType()) } returns listOf(BrevDataTestUtils.lagNorskVirksomhet())
         every { mockVirksomheterService.hentUtenlandskeVirksomheter(ofType()) } returns emptyList()
         every { mockLandvelgerService.hentBostedsland(ofType()) } returns Bostedsland("NO")
-        every { mockTrygdeavgiftMottakerService.getTrygdeavgiftMottaker(resultat) } returns Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_SKATT
-        every {
-            mockTrygdeavgiftsgrunnlagVedleggMapper.mapNårAvgiftBetalesTilNav(resultat.trygdeavgiftsperioder, Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_SKATT)
-        } returns null
+        every { mockTrygdeavgiftMottakerService.getTrygdeavgiftMottaker(resultat.trygdeavgiftsperioder.toList()) } returns Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_SKATT
 
         val brevbestilling = InnvilgelseEftaStorbritanniaBrevbestilling.Builder()
             .medBehandling(behandling)
@@ -587,7 +581,6 @@ internal class InnvilgelseEftaStorbritanniaMapperTest {
         every { mockVirksomheterService.hentAlleNorskeVirksomheter(ofType()) } returns listOf(BrevDataTestUtils.lagNorskVirksomhet())
         every { mockVirksomheterService.hentUtenlandskeVirksomheter(ofType()) } returns emptyList()
         every { mockLandvelgerService.hentBostedsland(ofType()) } returns Bostedsland("NO")
-        every { mockTrygdeavgiftsgrunnlagVedleggMapper.mapNårAvgiftBetalesTilNav(emptySet(), null) } returns null
 
         val brevbestilling = InnvilgelseEftaStorbritanniaBrevbestilling.Builder()
             .medBehandling(behandling)
@@ -602,6 +595,69 @@ internal class InnvilgelseEftaStorbritanniaMapperTest {
             trygdeavgiftMottaker.shouldBeNull()
             harMedlemskapsperioderIForegåendeÅr.shouldBeTrue()
             harKunMedlemskapsperioderIForegåendeÅr.shouldBeTrue()
+            trygdeavgiftFørsteÅr.shouldBeNull()
+            trygdeavgiftsgrunnlag.shouldBeNull()
+        }
+    }
+
+    @Test
+    fun `ARBEID_KUN_NORGE med kun perioder i foregående år nullstiller trygdeavgiftMottaker selv om perioder finnes`() {
+        val forrigeÅr = LocalDate.now().year - 1
+        val behandling = lagBehandling {
+            type = Behandlingstyper.FØRSTEGANG
+            tema = Behandlingstema.ARBEID_KUN_NORGE
+            sakstype = Sakstyper.EU_EOS
+            sakstema = Sakstemaer.MEDLEMSKAP_LOVVALG
+            inkluderSed = false
+            landkoder = listOf(Landkoder.NO.kode)
+        }
+        val resultat = Behandlingsresultat.forTest {
+            id = 1L
+            this.behandling = behandling
+            avklartefakta {
+                fakta = AvklartYrkesgruppeType.ORDINAER.name
+                type = Avklartefaktatyper.YRKESGRUPPE
+            }
+            lovvalgsperiode {
+                fom = LocalDate.of(forrigeÅr, 1, 1)
+                tom = LocalDate.of(forrigeÅr, 12, 31)
+                lovvalgsland = Land_iso2.NO
+                bestemmelse = Lovvalgbestemmelser_883_2004.FO_883_2004_ART11_3A
+                innvilgelsesresultat = InnvilgelsesResultat.INNVILGET
+                dekning = Trygdedekninger.FULL_DEKNING_EOSFO
+                trygdeavgiftsperiode {
+                    periodeFra = LocalDate.of(forrigeÅr, 1, 1)
+                    periodeTil = LocalDate.of(forrigeÅr, 12, 31)
+                    trygdesats = BigDecimal("7.6")
+                    trygdeavgiftsbeløpMd = BigDecimal(3800)
+                    beregningsregel = Avgiftsberegningsregel.ORDINÆR
+                    grunnlagInntekstperiode {
+                        type = Inntektskildetype.ARBEIDSINNTEKT
+                        avgiftspliktigMndInntekt = Penger(50000.0)
+                    }
+                    grunnlagSkatteforholdTilNorge { skatteplikttype = Skatteplikttype.IKKE_SKATTEPLIKTIG }
+                }
+            }
+        }
+        every { mockDokgenMapperDatahenter.hentBehandlingsresultat(ofType()) } returns resultat
+        every { mockVilkaarsresultatService.finnVilkaarsresultat(ofType(), Vilkaar.FTRL_2_12_UNNTAK_TURISTSKIP) } returns null
+        every { mockVilkaarsresultatService.oppfyllerVilkaar(ofType(), Vilkaar.FTRL_2_12_UNNTAK_TURISTSKIP) } returns false
+        every { mockVirksomheterService.hentAlleNorskeVirksomheter(ofType()) } returns listOf(BrevDataTestUtils.lagNorskVirksomhet())
+        every { mockVirksomheterService.hentUtenlandskeVirksomheter(ofType()) } returns emptyList()
+        every { mockLandvelgerService.hentBostedsland(ofType()) } returns Bostedsland("NO")
+
+        val brevbestilling = InnvilgelseEftaStorbritanniaBrevbestilling.Builder()
+            .medBehandling(behandling)
+            .medPersonDokument(personDokumentForTest { sammensattNavn = "Hei Test" })
+            .medPersonMottaker(personDokumentForTest {
+                sammensattNavn = "Hei Test"
+                bostedsadresse = Bostedsadresse(land = Land.av("NOR"))
+            })
+            .build()
+
+        innvilgelseEftaStorbritanniaMapper.mapInnvilgelseEftaStorbritannia(brevbestilling).run {
+            harKunMedlemskapsperioderIForegåendeÅr.shouldBeTrue()
+            trygdeavgiftMottaker.shouldBeNull()
             trygdeavgiftFørsteÅr.shouldBeNull()
             trygdeavgiftsgrunnlag.shouldBeNull()
         }

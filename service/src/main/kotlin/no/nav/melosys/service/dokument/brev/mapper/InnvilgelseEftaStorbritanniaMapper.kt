@@ -4,12 +4,12 @@ import io.getunleash.Unleash
 import no.nav.melosys.domain.Behandling
 import no.nav.melosys.domain.Behandlingsresultat
 import no.nav.melosys.domain.Lovvalgsperiode
+import no.nav.melosys.domain.avgift.Trygdeavgiftsperiode
 import no.nav.melosys.domain.brev.InnvilgelseEftaStorbritanniaBrevbestilling
 import no.nav.melosys.domain.dokument.felles.Periode
 import no.nav.melosys.domain.kodeverk.Avklartefaktatyper
 import no.nav.melosys.domain.kodeverk.Fullmaktstype
 import no.nav.melosys.domain.kodeverk.Land_iso2
-import no.nav.melosys.domain.kodeverk.Trygdeavgiftmottaker
 import no.nav.melosys.domain.kodeverk.Vilkaar
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingstema
 import no.nav.melosys.domain.kodeverk.yrker.Yrkesgrupper
@@ -19,6 +19,7 @@ import no.nav.melosys.service.LandvelgerService
 import no.nav.melosys.service.avgift.MinstebeløpService
 import no.nav.melosys.service.avgift.TrygdeavgiftMottakerService
 import no.nav.melosys.service.avgift.TrygdeavgiftsberegningService
+import no.nav.melosys.service.avgift.skalBetalesTilNav
 import no.nav.melosys.service.avklartefakta.AvklarteVirksomheterService
 import no.nav.melosys.service.avklartefakta.AvklartefaktaService
 import no.nav.melosys.service.behandling.VilkaarsresultatService
@@ -72,21 +73,30 @@ class InnvilgelseEftaStorbritanniaMapper(
         }
 
         val erArbeidKunNorge = behandling.tema == Behandlingstema.ARBEID_KUN_NORGE
-        val trygdeavgiftsperioder = if (erArbeidKunNorge) behandlingsresultat.trygdeavgiftsperioder else emptySet()
-        val trygdeavgiftMottaker = utledTrygdeavgiftMottaker(erArbeidKunNorge, behandlingsresultat)
-        val trygdeavgiftPerÅr = if (erArbeidKunNorge) trygdeavgiftPerÅr(behandlingsresultat) else null
+        val harPerioderIForegåendeÅr = erArbeidKunNorge && utledHarPerioderIForegåendeÅr(behandlingsresultat)
+        val harKunPerioderIForegåendeÅr = erArbeidKunNorge && utledHarKunPerioderIForegåendeÅr(behandlingsresultat)
+        val trygdeavgiftsperioder = if (erArbeidKunNorge && !harKunPerioderIForegåendeÅr) {
+            behandlingsresultat.trygdeavgiftsperioder
+        } else {
+            emptySet()
+        }
+        val trygdeavgiftMottaker = if (trygdeavgiftsperioder.isNotEmpty()) {
+            trygdeavgiftMottakerService.getTrygdeavgiftMottaker(trygdeavgiftsperioder.toList())
+        } else {
+            null
+        }
+        val skalBetalesTilNav = trygdeavgiftMottaker?.skalBetalesTilNav() == true
+        val trygdeavgiftPerÅr = if (skalBetalesTilNav) trygdeavgiftPerÅr(trygdeavgiftsperioder) else null
         val minstebeløp = trygdeavgiftPerÅr?.minstebeløpÅr?.let(minstebeløpService::hentMinstebeløp)
-        val harLavSatsPgaAlder = if (trygdeavgiftMottaker != null) {
+        val harLavSatsPgaAlder = if (skalBetalesTilNav) {
             dokgenMapperDatahenter.hentPersondata(behandling).hentFødselsdato().let { fødselsdato ->
                 harLavSatsPgaAlderIMinstEnPeriode(fødselsdato, lovvalgsperiode)
             }
         } else {
             false
         }
-        val fullmektigTrygdeavgift = if (trygdeavgiftMottaker != null) finnFullmektigTrygdeavgift(behandling) else null
-        val harPerioderIForegåendeÅr = erArbeidKunNorge && utledHarPerioderIForegåendeÅr(behandlingsresultat)
-        val harKunPerioderIForegåendeÅr = erArbeidKunNorge && utledHarKunPerioderIForegåendeÅr(behandlingsresultat)
-        val trygdeavgiftsgrunnlag = if (erArbeidKunNorge) {
+        val fullmektigTrygdeavgift = if (skalBetalesTilNav) finnFullmektigTrygdeavgift(behandling) else null
+        val trygdeavgiftsgrunnlag = if (skalBetalesTilNav) {
             trygdeavgiftsgrunnlagVedleggMapper.mapNårAvgiftBetalesTilNav(trygdeavgiftsperioder, trygdeavgiftMottaker)
         } else {
             null
@@ -129,13 +139,8 @@ class InnvilgelseEftaStorbritanniaMapper(
         )
     }
 
-    private fun utledTrygdeavgiftMottaker(erArbeidKunNorge: Boolean, behandlingsresultat: Behandlingsresultat): Trygdeavgiftmottaker? {
-        if (!erArbeidKunNorge || behandlingsresultat.trygdeavgiftsperioder.isEmpty()) return null
-        return trygdeavgiftMottakerService.getTrygdeavgiftMottaker(behandlingsresultat)
-    }
-
-    private fun trygdeavgiftPerÅr(behandlingsresultat: Behandlingsresultat): TrygdeavgiftPerÅr {
-        val perioderMedInntekt = behandlingsresultat.trygdeavgiftsperioder.filter { it.grunnlagInntekstperiode != null }
+    private fun trygdeavgiftPerÅr(trygdeavgiftsperioder: Collection<Trygdeavgiftsperiode>): TrygdeavgiftPerÅr {
+        val perioderMedInntekt = trygdeavgiftsperioder.filter { it.grunnlagInntekstperiode != null }
         if (!unleash.isEnabled(ToggleName.MELOSYS_FAKTURERINGSKOMPONENTEN_IKKE_TIDLIGERE_PERIODER)) {
             return TrygdeavgiftPerÅr(perioderMedInntekt, visAlleÅrSammen = true)
         }
