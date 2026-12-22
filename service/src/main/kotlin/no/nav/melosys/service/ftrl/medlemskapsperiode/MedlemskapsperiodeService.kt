@@ -1,5 +1,6 @@
 package no.nav.melosys.service.ftrl.medlemskapsperiode
 
+import no.nav.melosys.domain.Behandlingsresultat
 import no.nav.melosys.domain.Medlemskapsperiode
 import no.nav.melosys.domain.PeriodeKilde
 import no.nav.melosys.domain.kodeverk.*
@@ -203,7 +204,7 @@ class MedlemskapsperiodeService(
             .firstOrNull { it.id == medlemskapsperiodeID }
             ?: throw IkkeFunnetException("Finner ingen medlemskapsperiode med id $medlemskapsperiodeID for behandling $behandlingsresultatID")
 
-        behandlingsresultat.removeMedlemskapsperiode(medlemskapsperiode)
+        slettMedlemskapsperiode(behandlingsresultat, medlemskapsperiode)
     }
 
     @Transactional
@@ -216,6 +217,16 @@ class MedlemskapsperiodeService(
     fun slettMedlemskapsperioderMedKilde(behandlingsresultatID: Long, kilde: PeriodeKilde) {
         val behandlingsresultat = behandlingsresultatService.hentBehandlingsresultat(behandlingsresultatID)
         val perioderMedKilde = behandlingsresultat.medlemskapsperioder.filter { it.kilde == kilde }
-        perioderMedKilde.forEach { behandlingsresultat.removeMedlemskapsperiode(it) }
+        perioderMedKilde.forEach { slettMedlemskapsperiode(behandlingsresultat, it) }
+    }
+
+    private fun slettMedlemskapsperiode(behandlingsresultat: Behandlingsresultat, medlemskapsperiode: Medlemskapsperiode) {
+        behandlingsresultat.removeMedlemskapsperiode(medlemskapsperiode)
+
+        // Etter 25 %-regelen og minstebeløpet kan avgiften gjelde flere medlemskapsperioder samlet, og må da beregnes på nytt.
+        val avgiftGjelderSlettetPeriode = behandlingsresultat.trygdeavgiftsperioder.any { trygdeavgiftsperiode ->
+            trygdeavgiftsperiode.grunnlagListe.any { it.medlemskapsperiode == medlemskapsperiode }
+        }
+        if (avgiftGjelderSlettetPeriode) behandlingsresultat.clearTrygdeavgiftsperioder()
     }
 }

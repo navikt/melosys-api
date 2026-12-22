@@ -393,7 +393,7 @@ class InnvilgelseFtrlMapper(
                     avgiftssats = it.trygdesats,
                     avgiftPerMd = it.trygdeavgiftsbeløpMd.hentVerdi(),
                     inntektskildetype = it.hentGrunnlagInntekstperiode().type.name,
-                    trygdedekning = it.hentTrygdedekning().name,
+                    trygdedekning = it.trygdedekningForVisning().name,
                     avgiftsdel = it.avgiftsdel,
                     avgiftspliktigInntektPerMd = it.hentGrunnlagInntekstperiode().avgiftspliktigMndInntekt?.verdi ?: BigDecimal.ZERO,
                     arbeidsgiveravgiftBetalt = SvarAlternativ.IKKE_RELEVANT,

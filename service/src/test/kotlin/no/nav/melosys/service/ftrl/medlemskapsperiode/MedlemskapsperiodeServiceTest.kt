@@ -14,7 +14,14 @@ import io.mockk.junit5.MockKExtension
 import io.mockk.verify
 import no.nav.melosys.domain.Behandling
 import no.nav.melosys.domain.Behandlingsresultat
+import no.nav.melosys.domain.avgift.Avgiftsberegningsregel
+import no.nav.melosys.domain.avgift.Trygdeavgiftsperiode
+import no.nav.melosys.domain.avgift.TrygdeavgiftsperiodeGrunnlag
+import no.nav.melosys.domain.avgift.forTest
+import no.nav.melosys.domain.avgift.inntektForTest
+import no.nav.melosys.domain.avgift.skatteforholdForTest
 import no.nav.melosys.domain.behandling
+import no.nav.melosys.domain.fagsak
 import no.nav.melosys.domain.forTest
 import no.nav.melosys.domain.kodeverk.*
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingstema
@@ -619,6 +626,71 @@ class MedlemskapsperiodeServiceTest {
 
         behandlingsresultat.trygdeavgiftsperioder.shouldBeEmpty()
         behandlingsresultat.medlemskapsperioder.shouldBeEmpty()
+    }
+
+    @Test
+    fun `slettMedlemskapsperiode fjerner avgiften når den er beregnet samlet for den slettede og andre perioder`() {
+        val behandlingsresultat = lagBehandlingsresultatMedAvgiftPåSistePeriode(avgiftGjelderFørstePeriode = true)
+
+        medlemskapsperiodeService.slettMedlemskapsperiode(BEHANDLING_ID_1, MEDLEMSKAPSPERIODE_ID_1)
+
+        behandlingsresultat.medlemskapsperioder.shouldHaveSize(1)
+        behandlingsresultat.trygdeavgiftsperioder.shouldBeEmpty()
+    }
+
+    @Test
+    fun `slettMedlemskapsperiode beholder avgiften når den bare gjelder andre perioder`() {
+        val behandlingsresultat = lagBehandlingsresultatMedAvgiftPåSistePeriode(avgiftGjelderFørstePeriode = false)
+
+        medlemskapsperiodeService.slettMedlemskapsperiode(BEHANDLING_ID_1, MEDLEMSKAPSPERIODE_ID_1)
+
+        behandlingsresultat.trygdeavgiftsperioder.shouldHaveSize(1)
+    }
+
+    @Test
+    fun `slettMedlemskapsperioderMedKilde fjerner avgiften når den er beregnet samlet for slettede og andre perioder`() {
+        val behandlingsresultat = lagBehandlingsresultatMedAvgiftPåSistePeriode(avgiftGjelderFørstePeriode = true)
+
+        medlemskapsperiodeService.slettMedlemskapsperioderMedKilde(BEHANDLING_ID_1, PeriodeKilde.AVGIFT_SYSTEMET)
+
+        behandlingsresultat.medlemskapsperioder.shouldHaveSize(1)
+        behandlingsresultat.trygdeavgiftsperioder.shouldBeEmpty()
+    }
+
+    private fun lagBehandlingsresultatMedAvgiftPåSistePeriode(avgiftGjelderFørstePeriode: Boolean): Behandlingsresultat {
+        val førstePeriode = medlemskapsperiodeForTest {
+            id = MEDLEMSKAPSPERIODE_ID_1
+            kilde = PeriodeKilde.AVGIFT_SYSTEMET
+        }
+        val sistePeriode = medlemskapsperiodeForTest {
+            id = MEDLEMSKAPSPERIODE_ID_2
+            kilde = PeriodeKilde.MELOSYS
+        }
+        val trygdeavgiftsperiode = Trygdeavgiftsperiode.forTest {
+            id = 1L
+            beregningsregel = Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL
+        }
+        listOfNotNull(førstePeriode.takeIf { avgiftGjelderFørstePeriode }, sistePeriode).forEachIndexed { indeks, periode ->
+            trygdeavgiftsperiode.leggTilGrunnlag(
+                TrygdeavgiftsperiodeGrunnlag(
+                    id = indeks + 1L,
+                    trygdeavgiftsperiode = trygdeavgiftsperiode,
+                    medlemskapsperiode = periode,
+                    inntektsperiode = inntektForTest { id = indeks + 1L },
+                    skatteforhold = skatteforholdForTest { id = 1L },
+                )
+            )
+        }
+        sistePeriode.addTrygdeavgiftsperiode(trygdeavgiftsperiode)
+
+        return Behandlingsresultat.forTest {
+            behandling { fagsak { type = Sakstyper.FTRL } }
+        }.apply {
+            addMedlemskapsperiode(førstePeriode)
+            addMedlemskapsperiode(sistePeriode)
+            trygdeavgiftsperioder.shouldHaveSize(1)
+            every { behandlingsresultatService.hentBehandlingsresultat(BEHANDLING_ID_1) } returns this
+        }
     }
 
     @Test

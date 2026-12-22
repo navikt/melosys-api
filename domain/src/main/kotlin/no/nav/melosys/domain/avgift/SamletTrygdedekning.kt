@@ -22,7 +22,7 @@ import no.nav.melosys.domain.kodeverk.Trygdedekninger.FTRL_2_9_TREDJE_LEDD_YRKES
  * Gir `null` når dekningene ikke kan slås sammen: når en av dem ikke er en § 2-9-dekning (for eksempel pliktig
  * medlemskap), eller når kombinasjonen ikke finnes som egen dekning (for eksempel helsedel og bare yrkesskade).
  *
- * Se [Trygdeavgiftsperiode.hentTrygdedekning] for når dette brukes.
+ * Se [Trygdeavgiftsperiode.trygdedekningForVisning] for når dette brukes.
  */
 internal object SamletTrygdedekning {
 

@@ -80,39 +80,20 @@ class Trygdeavgiftsperiode(
     /**
      * Trygdedekningen avgiften gjelder for, slik den vises for saksbehandler og i brev.
      *
-     * Som regel er dette dekningen til [hentGrunnlagAvgiftsperiode]. Unntaket er når beregningskomponenten har gitt
-     * ett samlet resultat for flere medlemskapsperioder med ulik dekning. Det skjer når 25 %-regelen eller
-     * minstebeløpet vurderes for hele året under ett, uten at resultatet er delt per [avgiftsdel]. For frivillig
-     * medlemskap gjelder det:
-     * - misjonærinntekt, der helse- og pensjonsdelen alltid vurderes samlet
-     * - inntekt under minstebeløpet når helse- og pensjonsdelen gjelder for de samme periodene, men et tillegg (syke-
-     *   og foreldrepenger eller yrkesskade) bare gjelder for en del av året
+     * Misjonærinntekt vurderes samlet for hele året etter 25 %-regelen og minstebeløpet. Resultatet kan da gjelde flere
+     * medlemskapsperioder med ulik dekning, mens [grunnlagMedlemskapsperiode] bare peker på den siste. Dekningene slås
+     * derfor sammen, for eksempel pensjonsdel og helsedel til helse- og pensjonsdel.
      *
-     * Vanlig frivillig medlemskap der helse- og pensjonsdelen gjelder for ulike perioder, beregnes per avgiftsdel og
-     * er ikke berørt. Pliktig medlemskap vurderes også samlet for året, men har ingen § 2-9-dekning å slå sammen til,
-     * så der brukes fortsatt dekningen til den siste medlemskapsperioden.
-     *
-     * Et samlet resultat har alle medlemskapsperiodene i [grunnlagListe], men bare én av dem, den siste, i
-     * [grunnlagMedlemskapsperiode]. Uten denne metoden ville perioden derfor vist dekningen til den siste
-     * medlemskapsperioden. Eksempel (misjonær): pensjonsdel august–oktober og helsedel november–desember gir én
-     * periode august–desember begrenset etter 25 %-regelen. Avgiften gjelder begge delene, men perioden ble vist som
-     * «Helsedel».
-     *
-     * Her slås dekningene i [grunnlagListe] sammen etter [SamletTrygdedekning], i eksempelet til helse- og
-     * pensjonsdel. Kan de ikke slås sammen, brukes dekningen til [hentGrunnlagAvgiftsperiode] som før.
-     *
-     * Gjelder ikke:
-     * - perioder med [avgiftsdel], fordi de allerede er beregnet for én del, og visningen bruker delen
-     * - ordinære perioder, fordi beregningskomponenten gir ett resultat per medlemskapsperiode for dem
+     * Pliktig medlemskap har ingen samlet dekning, så der vises dekningen til den siste perioden.
      */
-    fun hentTrygdedekning(): Trygdedekninger {
-        val dekningForHovedgrunnlag = hentGrunnlagAvgiftsperiode().hentTrygdedekning()
-        if (avgiftsdel != null || beregningsregel == Avgiftsberegningsregel.ORDINÆR) return dekningForHovedgrunnlag
+    fun trygdedekningForVisning(): Trygdedekninger {
+        val dekningForSisteGrunnlag = hentGrunnlagAvgiftsperiode().hentTrygdedekning()
+        if (avgiftsdel != null || beregningsregel == Avgiftsberegningsregel.ORDINÆR) return dekningForSisteGrunnlag
 
         val dekninger = grunnlagListe.map { it.hentAvgiftspliktigperiode().hentTrygdedekning() }.toSet()
-        if (dekninger.size <= 1) return dekningForHovedgrunnlag
+        if (dekninger.size <= 1) return dekningForSisteGrunnlag
 
-        return SamletTrygdedekning.slåSammen(dekninger) ?: dekningForHovedgrunnlag
+        return SamletTrygdedekning.slåSammen(dekninger) ?: dekningForSisteGrunnlag
     }
 
     fun hentGrunnlagInntekstperiode(): Inntektsperiode =
