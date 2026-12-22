@@ -261,6 +261,52 @@ class BestemBehandlingsmåteSvarAnmodningUnntakTest {
             .innvilgelsesresultat shouldBe InnvilgelsesResultat.INNVILGET
     }
 
+    @Test
+    fun `utfør skal sette status til svar anmodning mottatt når trygdeavgift skal beregnes`() {
+        anmodningsperiode.skalBeregneTrygdeavgift = true
+        val behandling = mockInnvilgelseUtenYtterligereInformasjon()
+
+
+        bestemBehandlingsmåteSvarAnmodningUnntak.utfør(lagProsessinstansMedInnvilgelse(behandling))
+
+
+        verify(exactly = 0) { vedtakService.fattVedtak(any(), any<FattVedtakRequest>()) }
+        verify { behandlingService.endreStatus(any<Long>(), Behandlingsstatus.SVAR_ANMODNING_MOTTATT) }
+    }
+
+    @Test
+    fun `utfør skal fatte vedtak når trygdeavgift ikke skal beregnes`() {
+        anmodningsperiode.skalBeregneTrygdeavgift = false
+        val behandling = mockInnvilgelseUtenYtterligereInformasjon()
+
+
+        bestemBehandlingsmåteSvarAnmodningUnntak.utfør(lagProsessinstansMedInnvilgelse(behandling))
+
+
+        verify { vedtakService.fattVedtak(behandling.id, any<FattVedtakRequest>()) }
+        verify(exactly = 0) { behandlingService.endreStatus(any<Long>(), any()) }
+    }
+
+    private fun mockInnvilgelseUtenYtterligereInformasjon(): Behandling {
+        anmodningsperiode.anmodningsperiodeSvar.anmodningsperiodeSvarType = Anmodningsperiodesvartyper.INNVILGELSE
+        val behandling = lagBehandling(Behandlingsstatus.ANMODNING_UNNTAK_SENDT)
+        every { behandlingService.hentBehandlingMedSaksopplysninger(behandling.id) } returns behandling
+        every { behandlingService.endreStatus(any<Long>(), any()) } just Runs
+        every { vedtakService.fattVedtak(any(), any()) } just Runs
+        every { behandlingsresultatService.oppdaterBehandlingsMaate(any(), any()) } just Runs
+        every { lovvalgsperiodeService.lagreLovvalgsperioder(any(), any()) } returns emptyList()
+        return behandling
+    }
+
+    private fun lagProsessinstansMedInnvilgelse(behandling: Behandling) = Prosessinstans.forTest {
+        type = ProsessType.OPPRETT_SAK
+        status = ProsessStatus.KLAR
+        medData(ProsessDataKey.EESSI_MELDING, MelosysEessiMelding().apply {
+            svarAnmodningUnntak = SvarAnmodningUnntak(beslutning = SvarAnmodningUnntak.Beslutning.INNVILGELSE)
+        })
+        medBehandling(behandling)
+    }
+
     private fun lagBehandling() = Behandling.forTest {
         id = 123L
         status = Behandlingsstatus.ANMODNING_UNNTAK_SENDT

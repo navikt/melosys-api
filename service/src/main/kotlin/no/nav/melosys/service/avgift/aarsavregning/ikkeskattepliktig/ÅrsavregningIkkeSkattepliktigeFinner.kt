@@ -11,10 +11,7 @@ import org.springframework.data.repository.Repository
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
-import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
 
 private val log = KotlinLogging.logger {}
 
@@ -29,12 +26,7 @@ class ÅrsavregningIkkeSkattepliktigeFinner(
     fun finnSakerMedBehandlinger(fomDato: LocalDate, tomDato: LocalDate): List<SakMedBehandlinger> {
         val år = fomDato.year
 
-        val kandidatSaksnumre = ikkeSkattepliktigeRepository.finnFTRLSaksnumre(
-            fomDato,
-            tomDato,
-            fomDato.atStartOfDay(ZoneId.systemDefault()).toInstant(),
-            tomDato.atTime(LocalTime.MAX).atZone(ZoneId.systemDefault()).toInstant()
-        )
+        val kandidatSaksnumre = ikkeSkattepliktigeRepository.finnFTRLSaksnumre(fomDato, tomDato)
 
         return kandidatSaksnumre.mapNotNull { saksnummer ->
             val gjeldendeBehandlingsresultater = årsavregningService
@@ -44,8 +36,18 @@ class ÅrsavregningIkkeSkattepliktigeFinner(
                     return@mapNotNull null
                 }
 
+            val sisteMedAvgiftspliktigPeriode = gjeldendeBehandlingsresultater.sisteBehandlingsresultatMedAvgiftspliktigPeriode
+            // Har et nyere vedtak kuttet perioden før året, skal ikke et eldre vedtak gi årsavregning for det.
+            if (sisteMedAvgiftspliktigPeriode?.harInnvilgetAvgiftspliktigPeriodeSomOverlapperMedÅr(år) != true) {
+                log.info {
+                    "Sak $saksnummer velges ikke for $år: siste vedtak med avgiftspliktige perioder " +
+                        "(behandling ${sisteMedAvgiftspliktigPeriode?.behandling?.id}) har ingen innvilget periode i året"
+                }
+                return@mapNotNull null
+            }
+
             // Sjekk om nyeste behandling har SKATTEPLIKTIG perioder
-            if (harSkattepliktigPeriode(gjeldendeBehandlingsresultater.sisteBehandlingsresultatMedAvgiftspliktigPeriode)) {
+            if (harSkattepliktigPeriode(sisteMedAvgiftspliktigPeriode)) {
                 log.debug { "Ekskluderer sak $saksnummer: nyeste behandling har SKATTEPLIKTIG periode" }
                 return@mapNotNull null
             }
@@ -107,14 +109,6 @@ interface ÅrsavregningIkkeSkattepliktigeRepository : Repository<Fagsak, String>
                             AND b2.status = 'AVSLUTTET'
                     )
             )
-            AND NOT EXISTS (
-                SELECT 1 FROM Behandling b
-                JOIN Behandlingsresultat br ON b.id = br.behandling.id
-                WHERE b.fagsak = f
-                    AND b.type = 'ÅRSAVREGNING'
-                    AND br.type = 'FASTSATT_TRYGDEAVGIFT'
-                    AND br.registrertDato between :fomInstant and :tomInstant
-            )
             AND EXISTS (
                 SELECT 1 FROM Behandling b
                 JOIN Behandlingsresultat br ON b.id = br.behandling.id
@@ -133,8 +127,6 @@ interface ÅrsavregningIkkeSkattepliktigeRepository : Repository<Fagsak, String>
     )
     fun finnFTRLSaksnumre(
         @Param("fomDato") fomDato: LocalDate,
-        @Param("tomDato") tomDato: LocalDate,
-        @Param("fomInstant") fomInstant: Instant,
-        @Param("tomInstant") tomInstant: Instant
+        @Param("tomDato") tomDato: LocalDate
     ): List<String>
 }

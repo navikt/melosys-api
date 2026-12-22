@@ -5,6 +5,7 @@ import io.kotest.matchers.shouldBe
 import io.mockk.*
 import no.nav.melosys.domain.*
 import no.nav.melosys.domain.avgift.*
+import no.nav.melosys.domain.kodeverk.EndeligAvgiftValg
 import no.nav.melosys.domain.kodeverk.Sakstyper
 import no.nav.melosys.domain.kodeverk.Skatteplikttype
 import no.nav.melosys.domain.forTest
@@ -302,6 +303,39 @@ class SendPensjonsopptjeningHendelseTest {
                 aar = 2023
             }
             // Ingen trygdeavgiftsperioder - vil føre til at utledSkatteplikttype() Skatteplikttype.SKATTEPLIKTIG
+        }
+
+        val prosessinstans = Prosessinstans.prosessinstansForTest {
+            behandling = behandlingsresultat.hentBehandling()
+        }
+
+        every { behandlingsresultatService.hentBehandlingsresultat(BehandlingTestFactory.BEHANDLING_ID) } returns behandlingsresultat
+
+
+        sendPensjonsopptjeningHendelse.utfør(prosessinstans)
+
+
+        verify(exactly = 0) { kafkaPensjonsopptjeningHendelseProducer.sendPensjonsopptjeningHendelse(any()) }
+    }
+
+    @Test
+    fun `utfør feiler ikke og sender ikke hendelse ved manuelt fastsatt avgift for avsluttet år`() {
+        val behandlingsresultat = Behandlingsresultat.forTest {
+            behandling {
+                fagsak {
+                    type = Sakstyper.FTRL
+                    medBruker()
+                }
+            }
+            årsavregning {
+                aar = 2023
+                endeligAvgiftValg = EndeligAvgiftValg.MANUELL_ENDELIG_AVGIFT
+                manueltAvgiftBeloep = BigDecimal("12000")
+            }
+            medlemskapsperiode {
+                fom = LocalDate.of(2023, 1, 1)
+                tom = LocalDate.of(2023, 12, 31)
+            }
         }
 
         val prosessinstans = Prosessinstans.prosessinstansForTest {

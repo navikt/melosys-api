@@ -2,6 +2,7 @@ package no.nav.melosys.integrasjon.tilgangsmaskinen
 
 import no.nav.melosys.integrasjon.felles.GenericAuthFilterFactory
 import no.nav.melosys.integrasjon.felles.errorFilter
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -32,6 +33,23 @@ class TilgangsmaskinenClientProducer(
         )
     }
 
+    /**
+     * Innsynsuttrekket ligger under `/admin/`, der de andre klientene bruker systemtoken. Tilgangen skal sjekkes for
+     * den som tar uttrekket, så denne klienten bruker alltid brukertokenet.
+     */
+    @Bean(defaultCandidate = false)
+    @Qualifier(INNSYN)
+    fun tilgangsmaskinenInnsynClient(
+        webClientBuilder: WebClient.Builder,
+    ): TilgangsmaskinenInnsynClient =
+        TilgangsmaskinenInnsynClient(
+            webClientBuilder
+                .baseUrl(url)
+                .filter(genericAuthFilterFactory.getBrukertokenFilter(CLIENT_NAME))
+                .defaultHeaders(this::defaultHeaders)
+                .build()
+        )
+
     private fun defaultHeaders(httpHeaders: HttpHeaders) {
         httpHeaders.add(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
         httpHeaders.add(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
@@ -39,5 +57,6 @@ class TilgangsmaskinenClientProducer(
 
     companion object {
         private const val CLIENT_NAME = "tilgangsmaskinen"
+        const val INNSYN = "tilgangsmaskinenInnsyn"
     }
 }

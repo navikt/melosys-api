@@ -72,6 +72,13 @@ public class Anmodningsperiode implements PeriodeOmLovvalg {
     @Column(name = "er_fjernarbeid_twfa")
     private Boolean erFjernarbeidTWFA;
 
+    /**
+     * Saksbehandlers valg ved anmodning om unntak: skal Nav beregne og fakturere trygdeavgift etter positivt svar.
+     * Nullbar med vilje: null betyr at valget ikke er gjort, og svaret behandles som før.
+     */
+    @Column(name = "skal_beregne_trygdeavgift")
+    private Boolean skalBeregneTrygdeavgift;
+
     @OneToOne(cascade = CascadeType.ALL, mappedBy = "anmodningsperiode")
     private AnmodningsperiodeSvar anmodningsperiodeSvar;
 
@@ -212,6 +219,14 @@ public class Anmodningsperiode implements PeriodeOmLovvalg {
         this.erFjernarbeidTWFA = erFjernarbeidTWFA;
     }
 
+    public Boolean getSkalBeregneTrygdeavgift() {
+        return skalBeregneTrygdeavgift;
+    }
+
+    public void setSkalBeregneTrygdeavgift(Boolean skalBeregneTrygdeavgift) {
+        this.skalBeregneTrygdeavgift = skalBeregneTrygdeavgift;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -228,14 +243,15 @@ public class Anmodningsperiode implements PeriodeOmLovvalg {
             && Objects.equals(medlPeriodeID, that.medlPeriodeID)
             && sendtUtland == that.sendtUtland
             && Objects.equals(anmodetAv, that.anmodetAv)
-            && Objects.equals(erFjernarbeidTWFA, that.erFjernarbeidTWFA);
+            && Objects.equals(erFjernarbeidTWFA, that.erFjernarbeidTWFA)
+            && Objects.equals(skalBeregneTrygdeavgift, that.skalBeregneTrygdeavgift);
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(behandlingsresultat, fom, tom, lovvalgsland, bestemmelse, tilleggsbestemmelse,
             unntakFraLovvalgsland, unntakFraBestemmelse, dekning, medlPeriodeID, sendtUtland,
-            anmodetAv, erFjernarbeidTWFA);
+            anmodetAv, erFjernarbeidTWFA, skalBeregneTrygdeavgift);
     }
 
     @Override
@@ -245,6 +261,7 @@ public class Anmodningsperiode implements PeriodeOmLovvalg {
             + ", unntakFraLovvalgsland=" + unntakFraLovvalgsland + ", unntakFraBestemmelse=" + unntakFraBestemmelse
             + ", dekning=" + dekning + ", medlPeriodeID=" + medlPeriodeID + ", sendtUtland=" + sendtUtland
             + ", anmodetAv='" + anmodetAv + '\'' + ", erFjernarbeidTWFA=" + erFjernarbeidTWFA
+            + ", skalBeregneTrygdeavgift=" + skalBeregneTrygdeavgift
             + ", anmodningsperiodeSvar=" + anmodningsperiodeSvar + '}';
     }
 

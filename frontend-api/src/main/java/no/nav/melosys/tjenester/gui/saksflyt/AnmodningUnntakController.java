@@ -48,7 +48,8 @@ public class AnmodningUnntakController {
                 .collect(Collectors.toUnmodifiableSet()),
             anmodningUnntakDto.getFritekstSed(),
             anmodningUnntakDto.getBegrunnelseFritekst(),
-            anmodningUnntakDto.getErFjernarbeidTWFA());
+            anmodningUnntakDto.getErFjernarbeidTWFA(),
+            anmodningUnntakDto.getSkalBeregneTrygdeavgift());
         return ResponseEntity.noContent().build();
     }
 

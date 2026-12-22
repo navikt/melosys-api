@@ -13,7 +13,10 @@ import no.nav.melosys.domain.avgift.Avgiftsberegningsregel
 import no.nav.melosys.domain.avgift.Avgiftsdel
 import no.nav.melosys.domain.avgift.Penger
 import no.nav.melosys.domain.avgift.Trygdeavgiftsperiode
+import no.nav.melosys.domain.avgift.TrygdeavgiftsperiodeGrunnlag
 import no.nav.melosys.domain.avgift.forTest
+import no.nav.melosys.domain.avgift.inntektForTest
+import no.nav.melosys.domain.avgift.skatteforholdForTest
 import no.nav.melosys.domain.brev.ÅrsavregningVedtakBrevBestilling
 import no.nav.melosys.domain.dokument.personDokumentForTest
 import no.nav.melosys.domain.helseutgiftdekkesperiode.HelseutgiftDekkesPeriode
@@ -103,24 +106,26 @@ class ÅrsavregningVedtakMapperTest {
             fom = LocalDate.of(2023, 1, 1),
             tom = LocalDate.of(2023, 12, 31),
             avgiftssats = BigDecimal(1000),
-            avgiftPerMd = BigDecimal(500),
-            avgiftspliktigInntektPerMd = BigDecimal(2800),
+            trygdeavgift = BigDecimal("6000.00"),
+            avgiftspliktigInntekt = BigDecimal(33600),
             inntektskilde = Inntektskildetype.INNTEKT_FRA_UTLANDET.beskrivelse,
+            harSammenslåtteInntektskilder = false,
             trygdedekning = Trygdedekninger.FULL_DEKNING.name,
-            arbeidsgiveravgiftBetalt = SvarAlternativ.JA,
-            skatteplikt = true,
+            arbeidsgiversavgiftBetalesTilSkatt = SvarAlternativ.JA,
+            erSkattepliktig = true,
             beregningsregel = Avgiftsberegningsregel.ORDINÆR
         )
         result.forskuddsvisFakturertTrygdeavgift[0] shouldBe ÅrsavregningVedtaksbrev.Avgiftsperiode(
             fom = LocalDate.of(2023, 1, 1),
             tom = LocalDate.of(2023, 12, 31),
             avgiftssats = BigDecimal(900),
-            avgiftPerMd = BigDecimal(450),
-            avgiftspliktigInntektPerMd = BigDecimal(2800),
+            trygdeavgift = BigDecimal("5400.00"),
+            avgiftspliktigInntekt = BigDecimal(33600),
             inntektskilde = Inntektskildetype.INNTEKT_FRA_UTLANDET.beskrivelse,
+            harSammenslåtteInntektskilder = false,
             trygdedekning = Trygdedekninger.FULL_DEKNING.name,
-            arbeidsgiveravgiftBetalt = SvarAlternativ.NEI,
-            skatteplikt = false,
+            arbeidsgiversavgiftBetalesTilSkatt = SvarAlternativ.NEI,
+            erSkattepliktig = false,
             beregningsregel = Avgiftsberegningsregel.ORDINÆR
         )
 
@@ -301,7 +306,7 @@ class ÅrsavregningVedtakMapperTest {
     }
 
     @Test
-    fun `mapÅrsavregningVedtak setter korrekt arbeidsgiveravgiftBetalt verdi`() {
+    fun `mapÅrsavregningVedtak setter korrekt arbeidsgiversavgiftBetalesTilSkatt verdi`() {
         testArbeidsgiveravgiftBetalt(Medlemskapstyper.PLIKTIG, false, SvarAlternativ.IKKE_RELEVANT)
         testArbeidsgiveravgiftBetalt(Medlemskapstyper.FRIVILLIG, false, SvarAlternativ.NEI)
         testArbeidsgiveravgiftBetalt(Medlemskapstyper.FRIVILLIG, true, SvarAlternativ.JA)
@@ -472,10 +477,9 @@ class ÅrsavregningVedtakMapperTest {
             it.trygdedekning shouldBe Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_HELSE_PENSJON.name
         }
 
-        val avgiftPerMdPerAvgiftsdel = result.endeligTrygdeavgift.associate { it.avgiftsdel to it.avgiftPerMd }
-        avgiftPerMdPerAvgiftsdel shouldBe mapOf(
-            Avgiftsdel.HELSE to helseAvgiftPerMd,
-            Avgiftsdel.PENSJON to pensjonAvgiftPerMd,
+        result.endeligTrygdeavgift.associate { it.avgiftsdel to it.trygdeavgift } shouldBe mapOf(
+            Avgiftsdel.HELSE to BigDecimal("3600.00"),
+            Avgiftsdel.PENSJON to BigDecimal("2400.00"),
         )
     }
 
@@ -578,7 +582,7 @@ class ÅrsavregningVedtakMapperTest {
         result.shouldNotBeNull()
         behandlingsresultat.hentÅrsavregning().aar shouldBe result.årsavregningsår
 
-        result.endeligTrygdeavgift[0].arbeidsgiveravgiftBetalt shouldBe forventetVerdi
+        result.endeligTrygdeavgift[0].arbeidsgiversavgiftBetalesTilSkatt shouldBe forventetVerdi
     }
 
     @Test
@@ -695,6 +699,140 @@ class ÅrsavregningVedtakMapperTest {
 
         result.harMisjonaerInntekt shouldBe false
     }
+
+    @Test
+    fun `mapÅrsavregning markerer sammenslåtte inntektskilder og summerer inntekten for dem`() {
+        val (brevbestilling, behandlingsresultat) = lagFellesTestdata()
+        val sammenslåtte = lagTjuefemProsentTrygdeavgiftsperiode().apply {
+            leggTilGrunnlag(lagGrunnlag(this, Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE))
+            leggTilGrunnlag(lagGrunnlag(this, Inntektskildetype.INNTEKT_FRA_UTLANDET))
+        }
+        val énInntektskilde = lagTjuefemProsentTrygdeavgiftsperiode().apply {
+            leggTilGrunnlag(lagGrunnlag(this, Inntektskildetype.INNTEKT_FRA_UTLANDET))
+        }
+        val årsavregningModel = lagÅrsavregningModelMedPerioder(
+            endeligAvgift = listOf(sammenslåtte, énInntektskilde),
+            tidligereAvgift = listOf(lagTidligereTrygdeavgiftsperiode())
+        )
+        every { årsavregningService.finnÅrsavregningForBehandling(any()) } returns årsavregningModel
+
+        val result = mapper.mapÅrsavregning(brevbestilling, behandlingsresultat)
+
+        result.endeligTrygdeavgift.map { it.harSammenslåtteInntektskilder } shouldBe listOf(true, false)
+        result.endeligTrygdeavgift[1].inntektskilde shouldBe Inntektskildetype.INNTEKT_FRA_UTLANDET.beskrivelse
+        result.forskuddsvisFakturertTrygdeavgift[0].harSammenslåtteInntektskilder shouldBe false
+        result.endeligTrygdeavgift.map { it.avgiftspliktigInntekt } shouldBe listOf(BigDecimal(96000), BigDecimal(48000))
+        result.endeligTrygdeavgift.map { it.trygdeavgift } shouldBe listOf(BigDecimal("3000.00"), BigDecimal("3000.00"))
+    }
+
+    @Test
+    fun `mapÅrsavregning regner inntekt og avgift for en periode som er kortere enn inntektsperioden`() {
+        val (brevbestilling, behandlingsresultat) = lagFellesTestdata()
+        val førsteHalvår = Trygdeavgiftsperiode.forTest {
+            periodeFra = LocalDate.of(2024, 1, 1)
+            periodeTil = LocalDate.of(2024, 6, 30)
+            trygdesats = BigDecimal("6.8")
+            trygdeavgiftsbeløpMd = BigDecimal(1700)
+            medlemskapsperiode = medlemskapsperiodeForTest {
+                trygdedekning = Trygdedekninger.FULL_DEKNING
+            }
+            grunnlagInntekstperiode {
+                fomDato = LocalDate.of(2024, 1, 1)
+                tomDato = LocalDate.of(2024, 12, 31)
+                avgiftspliktigMndInntekt = null
+                avgiftspliktigTotalinntekt = Penger(BigDecimal(300000), NOK.kode)
+                type = Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE
+                arbeidsgiversavgiftBetalesTilSkatt = true
+            }
+            grunnlagSkatteforholdTilNorge {
+                skatteplikttype = Skatteplikttype.IKKE_SKATTEPLIKTIG
+            }
+        }
+        val årsavregningModel = lagÅrsavregningModelMedPerioder(
+            endeligAvgift = listOf(førsteHalvår),
+            tidligereAvgift = listOf(lagTidligereTrygdeavgiftsperiode())
+        )
+        every { årsavregningService.finnÅrsavregningForBehandling(any()) } returns årsavregningModel
+
+        val result = mapper.mapÅrsavregning(brevbestilling, behandlingsresultat)
+
+        result.endeligTrygdeavgift[0].avgiftspliktigInntekt shouldBe BigDecimal(150000)
+        result.endeligTrygdeavgift[0].trygdeavgift shouldBe BigDecimal("10200.00")
+    }
+
+    @Test
+    fun `mapÅrsavregning viser oppgitt avgiftspliktig totalinntekt når raden dekker hele inntektsperioden`() {
+        val (brevbestilling, behandlingsresultat) = lagFellesTestdata()
+        val periode = Trygdeavgiftsperiode.forTest {
+            periodeFra = LocalDate.of(2024, 3, 11)
+            periodeTil = LocalDate.of(2024, 10, 17)
+            trygdesats = BigDecimal("6.8")
+            trygdeavgiftsbeløpMd = BigDecimal(1000)
+            medlemskapsperiode = medlemskapsperiodeForTest {
+                trygdedekning = Trygdedekninger.FULL_DEKNING
+            }
+            grunnlagInntekstperiode {
+                avgiftspliktigMndInntekt = null
+                avgiftspliktigTotalinntekt = Penger(BigDecimal(123457), NOK.kode)
+                type = Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE
+            }
+            grunnlagSkatteforholdTilNorge {
+                skatteplikttype = Skatteplikttype.IKKE_SKATTEPLIKTIG
+            }
+        }
+        val årsavregningModel = lagÅrsavregningModelMedPerioder(
+            endeligAvgift = listOf(periode),
+            tidligereAvgift = listOf(lagTidligereTrygdeavgiftsperiode())
+        )
+        every { årsavregningService.finnÅrsavregningForBehandling(any()) } returns årsavregningModel
+
+        val result = mapper.mapÅrsavregning(brevbestilling, behandlingsresultat)
+
+        result.endeligTrygdeavgift[0].avgiftspliktigInntekt shouldBe BigDecimal(123457)
+    }
+
+    @Test
+    fun `mapÅrsavregning sorterer periodene etter fra-dato og avgiftsdel`() {
+        val (brevbestilling, behandlingsresultat) = lagFellesTestdata()
+        fun periode(fom: LocalDate, tom: LocalDate, avgiftsdel: Avgiftsdel?) = lagTjuefemProsentTrygdeavgiftsperiode().copyEntity(
+            periodeFra = fom,
+            periodeTil = tom,
+            avgiftsdel = avgiftsdel
+        )
+        val årsavregningModel = lagÅrsavregningModelMedPerioder(
+            endeligAvgift = listOf(
+                periode(LocalDate.of(2024, 10, 1), LocalDate.of(2024, 12, 31), null),
+                periode(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 9, 30), Avgiftsdel.PENSJON),
+                periode(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 9, 30), Avgiftsdel.HELSE),
+            ),
+            tidligereAvgift = listOf(lagTidligereTrygdeavgiftsperiode())
+        )
+        every { årsavregningService.finnÅrsavregningForBehandling(any()) } returns årsavregningModel
+
+        val result = mapper.mapÅrsavregning(brevbestilling, behandlingsresultat)
+
+        result.endeligTrygdeavgift.map { it.fom to it.avgiftsdel } shouldBe listOf(
+            LocalDate.of(2024, 1, 1) to Avgiftsdel.HELSE,
+            LocalDate.of(2024, 1, 1) to Avgiftsdel.PENSJON,
+            LocalDate.of(2024, 10, 1) to null,
+        )
+    }
+
+    private fun lagGrunnlag(trygdeavgiftsperiode: Trygdeavgiftsperiode, inntektskildetype: Inntektskildetype) =
+        TrygdeavgiftsperiodeGrunnlag(
+            trygdeavgiftsperiode = trygdeavgiftsperiode,
+            inntektsperiode = inntektForTest {
+                fomDato = LocalDate.of(2024, 1, 1)
+                tomDato = LocalDate.of(2024, 12, 31)
+                type = inntektskildetype
+                avgiftspliktigMndInntekt = Penger(BigDecimal(4000), NOK.kode)
+            },
+            skatteforhold = skatteforholdForTest {
+                fomDato = LocalDate.of(2024, 1, 1)
+                tomDato = LocalDate.of(2024, 12, 31)
+                skatteplikttype = Skatteplikttype.IKKE_SKATTEPLIKTIG
+            },
+        )
 
     private fun lagÅrsavregningModelMedPerioder(
         endeligAvgift: List<Trygdeavgiftsperiode>,

@@ -43,9 +43,10 @@ class AnmodningUnntakControllerTest {
             this.begrunnelseFritekst = begrunnelseFritekst
             val vedleggDto = VedleggDto("jpID", "dokID")
             vedlegg = setOf(vedleggDto)
+            skalBeregneTrygdeavgift = true
         }
         every { aksesskontroll.autoriserSkriv(BEHANDLING_ID) } returns Unit
-        every { anmodningUnntakService.anmodningOmUnntak(any(), any(), any(), any(), any(), any()) } returns Unit
+        every { anmodningUnntakService.anmodningOmUnntak(any(), any(), any(), any(), any(), any(), any()) } returns Unit
 
 
         mockMvc.perform(
@@ -64,7 +65,8 @@ class AnmodningUnntakControllerTest {
                 setOf(DokumentReferanse("jpID", "dokID")),
                 fritekstSed,
                 begrunnelseFritekst,
-                null
+                null,
+                true
             )
         }
     }

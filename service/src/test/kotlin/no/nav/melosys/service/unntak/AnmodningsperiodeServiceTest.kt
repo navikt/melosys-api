@@ -109,14 +109,14 @@ class AnmodningsperiodeServiceTest {
             this.anmodningsperiode = anmodningsperiode
         }
         every { anmodningsperiodeSvarRepository.save(any<AnmodningsperiodeSvar>()) } returns svar
-        every { lovvalgsperiodeService.lagreLovvalgsperioder(eq(BEHANDLINGS_ID), any()) } returns emptyList()
+        every { lovvalgsperiodeService.lagreLovvalgsperioderOgTømTrygdeavgiftVedEndring(eq(BEHANDLINGS_ID), any()) } returns emptyList()
 
 
         anmodningsperiodeService.lagreAnmodningsperiodeSvarMedLovvalgsperiode(ANMODNINGSPERIODE_ID, svar)
 
 
         verify { anmodningsperiodeSvarRepository.save(any<AnmodningsperiodeSvar>()) }
-        verify { lovvalgsperiodeService.lagreLovvalgsperioder(eq(BEHANDLINGS_ID), any()) }
+        verify { lovvalgsperiodeService.lagreLovvalgsperioderOgTømTrygdeavgiftVedEndring(eq(BEHANDLINGS_ID), any()) }
     }
 
     @Test
@@ -127,14 +127,14 @@ class AnmodningsperiodeServiceTest {
             this.anmodningsperiode = anmodningsperiode
         }
         every { anmodningsperiodeSvarRepository.save(svar) } returns svar
-        every { lovvalgsperiodeService.lagreLovvalgsperioder(eq(BEHANDLINGS_ID), any()) } returns emptyList()
+        every { lovvalgsperiodeService.lagreLovvalgsperioderOgTømTrygdeavgiftVedEndring(eq(BEHANDLINGS_ID), any()) } returns emptyList()
 
 
         anmodningsperiodeService.lagreAnmodningsperiodeSvarMedLovvalgsperiode(ANMODNINGSPERIODE_ID, svar)
 
 
         verify { anmodningsperiodeSvarRepository.save(svar) }
-        verify { lovvalgsperiodeService.lagreLovvalgsperioder(eq(BEHANDLINGS_ID), any()) }
+        verify { lovvalgsperiodeService.lagreLovvalgsperioderOgTømTrygdeavgiftVedEndring(eq(BEHANDLINGS_ID), any()) }
     }
 
     @Test
@@ -225,7 +225,7 @@ class AnmodningsperiodeServiceTest {
         every { anmodningsperiodeRepository.save(anmodningsperiode) } returns anmodningsperiode
 
 
-        anmodningsperiodeService.registrerAnmodning(1L, anmodetAv, true)
+        anmodningsperiodeService.registrerAnmodning(1L, anmodetAv, true, null)
 
 
         anmodningsperiode.anmodetAv shouldBe anmodetAv
@@ -240,7 +240,7 @@ class AnmodningsperiodeServiceTest {
         every { anmodningsperiodeRepository.save(anmodningsperiode) } returns anmodningsperiode
 
 
-        anmodningsperiodeService.registrerAnmodning(1L, "MEG", null)
+        anmodningsperiodeService.registrerAnmodning(1L, "MEG", null, null)
 
 
         anmodningsperiode.erFjernarbeidTWFA.shouldBeNull()
@@ -253,7 +253,7 @@ class AnmodningsperiodeServiceTest {
         every { anmodningsperiodeRepository.save(anmodningsperiode) } returns anmodningsperiode
 
 
-        anmodningsperiodeService.registrerAnmodning(1L, "MEG", false)
+        anmodningsperiodeService.registrerAnmodning(1L, "MEG", false, null)
 
 
         anmodningsperiode.erFjernarbeidTWFA shouldBe false
@@ -269,7 +269,7 @@ class AnmodningsperiodeServiceTest {
 
 
         val exception = shouldThrow<FunksjonellException> {
-            anmodningsperiodeService.registrerAnmodning(1L, "MEG", false)
+            anmodningsperiodeService.registrerAnmodning(1L, "MEG", false, null)
         }
 
 
@@ -296,6 +296,37 @@ class AnmodningsperiodeServiceTest {
 
 
         innsendt.erFjernarbeidTWFA shouldBe true
+    }
+
+    @Test
+    fun `registrerAnmodning - lagrer valg om trygdeavgift`() {
+        val anmodningsperiode = anmodningsperiodeForTest { }
+        every { anmodningsperiodeRepository.findByBehandlingsresultatId(any<Long>()) } returns listOf(anmodningsperiode)
+        every { anmodningsperiodeRepository.save(anmodningsperiode) } returns anmodningsperiode
+
+
+        anmodningsperiodeService.registrerAnmodning(1L, "MEG", null, true)
+
+
+        anmodningsperiode.skalBeregneTrygdeavgift shouldBe true
+    }
+
+    @Test
+    fun `lagreAnmodningsperioder - bevarer skalBeregneTrygdeavgift over slett og gjenopprett`() {
+        val behandlingsresultat = Behandlingsresultat.forTest { }
+        val eksisterende = anmodningsperiodeForTest { skalBeregneTrygdeavgift = true }
+        val innsendt = anmodningsperiodeForTest { fom = LocalDate.of(2024, 3, 1) }
+        every { anmodningsperiodeRepository.findByBehandlingsresultatId(any<Long>()) } returns listOf(eksisterende)
+        every { behandlingsresultatService.hentBehandlingsresultat(any<Long>()) } returns behandlingsresultat
+        every { anmodningsperiodeRepository.deleteByBehandlingsresultat(any()) } returns emptyList()
+        every { anmodningsperiodeRepository.flush() } returns Unit
+        every { anmodningsperiodeRepository.saveAll(any<Collection<Anmodningsperiode>>()) } returns listOf(innsendt)
+
+
+        anmodningsperiodeService.lagreAnmodningsperioder(1L, listOf(innsendt))
+
+
+        innsendt.skalBeregneTrygdeavgift shouldBe true
     }
 
     @Test

@@ -108,7 +108,9 @@ public class BestemBehandlingsmåteSvarAnmodningUnntak implements StegBehandler 
     private boolean vedtakFattesAutomatisk(long behandlingID,
                                            Anmodningsperiode anmodningsperiode,
                                            MelosysEessiMelding melosysEessiMelding) {
+        // Valget lagres bare når togglen er på ved anmodningen, og gjelder selv om togglen slås av før svaret kommer.
         return anmodningsperiode.getAnmodningsperiodeSvar().erInnvilgelse()
+            && !Boolean.TRUE.equals(anmodningsperiode.getSkalBeregneTrygdeavgift())
             && !melosysEessiMelding.inneholderYtterligereInformasjon()
             && behandlingService.hentBehandlingMedSaksopplysninger(behandlingID).harStatus(Behandlingsstatus.ANMODNING_UNNTAK_SENDT);
     }

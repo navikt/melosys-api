@@ -123,8 +123,8 @@ class TrygdeavgiftsgrunnlagVedleggMapperTest {
         mapTilNav(pensjon).inntektsperioder.single().avgiftspliktigInntekt shouldBe BigDecimal("50000.0")
     }
 
-    private fun mapTilNav(periode: Trygdeavgiftsperiode) =
-        mapper.mapNårAvgiftBetalesTilNav(listOf(periode), Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV).shouldNotBeNull()
+    private fun mapTilNav(vararg perioder: Trygdeavgiftsperiode) =
+        mapper.mapNårAvgiftBetalesTilNav(perioder.toList(), Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV).shouldNotBeNull()
 
     @Test
     fun `trygdeavgiftssatser for frivillig viser hver avgiftsdel med tilleggene regnet inn, uten satser på 0 prosent`() {
@@ -150,21 +150,19 @@ class TrygdeavgiftsgrunnlagVedleggMapperTest {
     }
 
     @Test
-    fun `trygdeavgiftssatser er for inneværende år, også når de hentes fra første år fordi alle periodene er frem i tid`() {
-        fun periodeMedSats(år: Int, sats: String) = periode(
-            år, satser = listOf(sats(år, Inntektskildetype.INNTEKT_FRA_UTLANDET, Avgiftsdel.HELSE, "HELSE_UTEN_SYKEPENGER", sats))
-        )
+    fun `trygdeavgiftssatser er for inneværende år når det finnes satser for i år`() {
+        mapTilNav(periodeMedSats(iÅr + 1, "9.1"), periodeMedSats(iÅr, "6.8")).trygdeavgiftssatser.shouldNotBeNull().run {
+            år shouldBe iÅr
+            satser.single().avgiftssats shouldBe BigDecimal("6.8")
+        }
+    }
 
-        mapper.mapNårAvgiftBetalesTilNav(listOf(periodeMedSats(iÅr + 1, "9.1"), periodeMedSats(iÅr, "6.8")), Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV)
-            .shouldNotBeNull().trygdeavgiftssatser.shouldNotBeNull().run {
-                år shouldBe iÅr
-                satser.single().avgiftssats shouldBe BigDecimal("6.8")
-            }
-        mapper.mapNårAvgiftBetalesTilNav(listOf(periodeMedSats(iÅr + 2, "7.0"), periodeMedSats(iÅr + 1, "9.1")), Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV)
-            .shouldNotBeNull().trygdeavgiftssatser.shouldNotBeNull().run {
-                år shouldBe iÅr
-                satser.single().avgiftssats shouldBe BigDecimal("9.1")
-            }
+    @Test
+    fun `trygdeavgiftssatser hentes fra første år og gjelder inneværende år når alle periodene er frem i tid`() {
+        mapTilNav(periodeMedSats(iÅr + 2, "7.0"), periodeMedSats(iÅr + 1, "9.1")).trygdeavgiftssatser.shouldNotBeNull().run {
+            år shouldBe iÅr
+            satser.single().avgiftssats shouldBe BigDecimal("9.1")
+        }
     }
 
     @Test
@@ -190,32 +188,30 @@ class TrygdeavgiftsgrunnlagVedleggMapperTest {
     }
 
     @Test
-    fun `ulik skatteplikt eller arbeidsgiveravgift for samme inntektskilde og avgiftsdel gir hver sin rad`() {
+    fun `ulik skatteplikt for samme inntektskilde og avgiftsdel gir hver sin rad`() {
         val periode = periode(
             iÅr, satser = listOf(
                 sats(iÅr, Inntektskildetype.INNTEKT_FRA_UTLANDET, Avgiftsdel.HELSE, "HELSE_UTEN_SYKEPENGER", "9.1", tom = 6),
                 sats(iÅr, Inntektskildetype.INNTEKT_FRA_UTLANDET, Avgiftsdel.HELSE, "HELSE_UTEN_SYKEPENGER", "7.4", fom = 7, skatteplikt = Skatteplikttype.SKATTEPLIKTIG),
-                sats(iÅr, Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE, Avgiftsdel.HELSE, "HELSE_UTEN_SYKEPENGER", "6.8"),
             )
         )
 
-        val satser = mapper.mapNårAvgiftBetalesTilNav(listOf(periode), Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV)
-            .shouldNotBeNull().trygdeavgiftssatser.shouldNotBeNull()
-
-        satser.satser.map { Triple(it.inntektskildetype, it.skatteplikttype, it.avgiftssats) } shouldContainExactlyInAnyOrder listOf(
-            Triple(Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE, Skatteplikttype.IKKE_SKATTEPLIKTIG, BigDecimal("6.8")),
-            Triple(Inntektskildetype.INNTEKT_FRA_UTLANDET, Skatteplikttype.SKATTEPLIKTIG, BigDecimal("7.4")),
-            Triple(Inntektskildetype.INNTEKT_FRA_UTLANDET, Skatteplikttype.IKKE_SKATTEPLIKTIG, BigDecimal("9.1")),
+        mapTilNav(periode).trygdeavgiftssatser.shouldNotBeNull().satser.map { it.skatteplikttype to it.avgiftssats } shouldContainExactlyInAnyOrder listOf(
+            Skatteplikttype.IKKE_SKATTEPLIKTIG to BigDecimal("9.1"),
+            Skatteplikttype.SKATTEPLIKTIG to BigDecimal("7.4"),
         )
+    }
 
-        val medUlikArbeidsgiveravgift = periode(
+    @Test
+    fun `ulik arbeidsgiveravgift for samme inntektskilde og avgiftsdel gir hver sin rad`() {
+        val periode = periode(
             iÅr, satser = listOf(
                 sats(iÅr, Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE, Avgiftsdel.HELSE, "HELSE_UTEN_SYKEPENGER", "6.8"),
                 sats(iÅr, Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE, Avgiftsdel.HELSE, "HELSE_UTEN_SYKEPENGER", "9.1", arbeidsgiverBetalerAvgift = false),
             )
         )
-        mapper.mapNårAvgiftBetalesTilNav(listOf(medUlikArbeidsgiveravgift), Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV)
-            .shouldNotBeNull().trygdeavgiftssatser.shouldNotBeNull().satser.map { it.arbeidsgiversavgiftBetalesTilSkatt to it.avgiftssats }
+
+        mapTilNav(periode).trygdeavgiftssatser.shouldNotBeNull().satser.map { it.arbeidsgiversavgiftBetalesTilSkatt to it.avgiftssats }
             .shouldContainExactlyInAnyOrder(true to BigDecimal("6.8"), false to BigDecimal("9.1"))
     }
 
@@ -263,7 +259,7 @@ class TrygdeavgiftsgrunnlagVedleggMapperTest {
     }
 
     @Test
-    fun `satser fra senere år tas ikke med når året er passert`() {
+    fun `trygdeavgiftssatser er for siste år når alle årene er passert`() {
         val forToÅrSiden = periode(
             iÅr - 2, satser = listOf(sats(iÅr - 2, Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE, Avgiftsdel.HELSE, "HELSE_UTEN_SYKEPENGER", "6.8"))
         )
@@ -273,12 +269,34 @@ class TrygdeavgiftsgrunnlagVedleggMapperTest {
 
         mapper.mapNårAvgiftBetalesTilNav(listOf(forToÅrSiden, iFjor), Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV)
             .shouldNotBeNull().trygdeavgiftssatser.shouldNotBeNull().run {
-                år shouldBe iÅr - 2
+                år shouldBe iÅr - 1
+                satser.map { it.inntektskildetype to it.avgiftssats } shouldContainExactly listOf(
+                    Inntektskildetype.INNTEKT_FRA_UTLANDET to BigDecimal("9.1"),
+                )
+            }
+    }
+
+    @Test
+    fun `satser fra senere år tas ikke med når valgt år er passert`() {
+        val iFjor = periode(
+            iÅr - 1, satser = listOf(sats(iÅr - 1, Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE, Avgiftsdel.HELSE, "HELSE_UTEN_SYKEPENGER", "6.8"))
+        )
+        val nesteÅr = periode(
+            iÅr + 1, satser = listOf(sats(iÅr + 1, Inntektskildetype.INNTEKT_FRA_UTLANDET, Avgiftsdel.HELSE, "HELSE_UTEN_SYKEPENGER", "9.1"))
+        )
+
+        mapper.mapNårAvgiftBetalesTilNav(listOf(iFjor, nesteÅr), Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV)
+            .shouldNotBeNull().trygdeavgiftssatser.shouldNotBeNull().run {
+                år shouldBe iÅr - 1
                 satser.map { it.inntektskildetype to it.avgiftssats } shouldContainExactly listOf(
                     Inntektskildetype.ARBEIDSINNTEKT_FRA_NORGE to BigDecimal("6.8"),
                 )
             }
     }
+
+    private fun periodeMedSats(år: Int, sats: String) = periode(
+        år, satser = listOf(sats(år, Inntektskildetype.INNTEKT_FRA_UTLANDET, Avgiftsdel.HELSE, "HELSE_UTEN_SYKEPENGER", sats))
+    )
 
     private fun sats(
         år: Int,

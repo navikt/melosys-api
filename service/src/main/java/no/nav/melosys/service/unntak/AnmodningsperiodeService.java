@@ -80,11 +80,16 @@ public class AnmodningsperiodeService {
         }
 
         // Periodene slettes og gjenopprettes fra saksbehandlerens skjema, og AnmodningsperiodeSkrivDto.til() kjenner
-        // kun skjemafeltene. er_fjernarbeid_twfa settes derimot ved anmodning, så uten dette ville en redigering
-        // mellom anmodning og sending nullet flagget. Verken sperren over eller Behandling.erRedigerbar() dekker
-        // det vinduet: begge slår først inn inne i SendAnmodningOmUnntak.
+        // kun skjemafeltene. er_fjernarbeid_twfa og skal_beregne_trygdeavgift settes derimot ved anmodning, så uten
+        // dette ville en redigering mellom anmodning og sending nullet flaggene. Verken sperren over eller
+        // Behandling.erRedigerbar() dekker det vinduet: begge slår først inn inne i SendAnmodningOmUnntak.
         Boolean erFjernarbeidTWFA = eksisterende.stream()
             .map(Anmodningsperiode::getErFjernarbeidTWFA)
+            .filter(Objects::nonNull)
+            .findFirst()
+            .orElse(null);
+        Boolean skalBeregneTrygdeavgift = eksisterende.stream()
+            .map(Anmodningsperiode::getSkalBeregneTrygdeavgift)
             .filter(Objects::nonNull)
             .findFirst()
             .orElse(null);
@@ -95,6 +100,7 @@ public class AnmodningsperiodeService {
         anmodningsperioder.forEach(a -> {
             a.setBehandlingsresultat(behandlingsresultat);
             a.setErFjernarbeidTWFA(erFjernarbeidTWFA);
+            a.setSkalBeregneTrygdeavgift(skalBeregneTrygdeavgift);
         });
         return anmodningsperiodeRepository.saveAll(anmodningsperioder);
     }
@@ -139,7 +145,8 @@ public class AnmodningsperiodeService {
         anmodningsperiodeSvarRepository.save(anmodningsperiodeSvar);
 
         Lovvalgsperiode lovvalgsperiode = Lovvalgsperiode.av(anmodningsperiodeSvar, Medlemskapstyper.PLIKTIG);
-        lovvalgsperiodeService.lagreLovvalgsperioder(anmodningsperiode.hentBehandlingsresultatId(), Collections.singleton(lovvalgsperiode));
+        // Trygdeavgiften er beregnet for lovvalgsperioden, så den tømmes hvis svaret gir en annen periode.
+        lovvalgsperiodeService.lagreLovvalgsperioderOgTømTrygdeavgiftVedEndring(anmodningsperiode.hentBehandlingsresultatId(), Collections.singleton(lovvalgsperiode));
 
         return anmodningsperiodeSvar;
     }
@@ -177,12 +184,14 @@ public class AnmodningsperiodeService {
     }
 
     /**
-     * De to feltene settes i samme operasjon med vilje: en egen metode for TWFA-flagget ville kunne kalles uten
+     * Feltene settes i samme operasjon med vilje: en egen metode for flaggene ville kunne kalles uten
      * sperren mot dobbel anmodning under.
      *
-     * @param erFjernarbeidTWFA null når spørsmålet ikke er besvart; skilles fra et eksplisitt nei.
+     * @param erFjernarbeidTWFA       null når spørsmålet ikke er besvart; skilles fra et eksplisitt nei.
+     * @param skalBeregneTrygdeavgift null når valget ikke er gjort; skilles fra et eksplisitt nei.
      */
-    public void registrerAnmodning(long behandlingID, String subjekt, Boolean erFjernarbeidTWFA) {
+    public void registrerAnmodning(long behandlingID, String subjekt, Boolean erFjernarbeidTWFA,
+                                   Boolean skalBeregneTrygdeavgift) {
         var anmodningsperiode = hentFørsteAnmodningsperiode(behandlingID);
         if (hasText(anmodningsperiode.getAnmodetAv())) {
             throw new FunksjonellException(
@@ -192,6 +201,7 @@ public class AnmodningsperiodeService {
 
         anmodningsperiode.setAnmodetAv(subjekt);
         anmodningsperiode.setErFjernarbeidTWFA(erFjernarbeidTWFA);
+        anmodningsperiode.setSkalBeregneTrygdeavgift(skalBeregneTrygdeavgift);
         anmodningsperiodeRepository.save(anmodningsperiode);
     }
 }

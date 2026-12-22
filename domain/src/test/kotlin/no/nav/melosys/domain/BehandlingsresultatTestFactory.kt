@@ -218,6 +218,7 @@ object AnmodningsperiodeTestFactory {
         var sendtUtland: Boolean = false
         var anmodetAv: String? = null
         var erFjernarbeidTWFA: Boolean? = null
+        var skalBeregneTrygdeavgift: Boolean? = null
         var medlPeriodeID: Long? = null
         var behandlingsresultat: Behandlingsresultat? = null
         private var anmodningsperiodeSvarBuilder: AnmodningsperiodeSvarBuilder? = null
@@ -241,6 +242,7 @@ object AnmodningsperiodeTestFactory {
                 this@apply.setSendtUtland(this@Builder.sendtUtland)
                 this@apply.anmodetAv = this@Builder.anmodetAv
                 this@apply.erFjernarbeidTWFA = this@Builder.erFjernarbeidTWFA
+                this@apply.skalBeregneTrygdeavgift = this@Builder.skalBeregneTrygdeavgift
                 this@apply.medlPeriodeID = this@Builder.medlPeriodeID
                 this@apply.behandlingsresultat = this@Builder.behandlingsresultat
             }
