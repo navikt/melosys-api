@@ -75,7 +75,6 @@ internal class InnvilgelseFtrlYrkesaktivMapperTest {
     @BeforeEach
     fun setup() {
         unleash.resetAll()
-        every { minstebeløpService.finnMinstebeløp(any()) } returns MinstebeløpResponse(2024, BigDecimal(7000))
         every { minstebeløpService.hentMinstebeløp(any()) } returns MinstebeløpResponse(2024, BigDecimal(7000))
         trygdeavgiftMottakerService = TrygdeavgiftMottakerService(mockBehandlingsresultatService)
         innvilgelseFtrlMapper = InnvilgelseFtrlMapper(

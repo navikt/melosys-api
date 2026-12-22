@@ -24,6 +24,7 @@ import no.nav.melosys.service.avgift.TrygdeavgiftsberegningService
 import no.nav.melosys.service.avklartefakta.AvklartUkjentSluttdatoMedlemskapsperiodeService
 import no.nav.melosys.service.avklartefakta.AvklarteVirksomheterService
 import no.nav.melosys.service.dokument.brev.mapper.felles.TrygdeavgiftPerÅr
+import no.nav.melosys.service.dokument.brev.mapper.felles.harLavSatsPgaAlderIPerioden
 import org.springframework.stereotype.Component
 import java.math.BigDecimal
 import java.time.Instant
@@ -269,7 +270,7 @@ class InnvilgelseFtrlMapper(
         val medlemskapsperiode = behandlingsresultat.medlemskapsperioder.single()
         val harLavSatsPgaAlder = medlemskapsperiode.bestemmelse != TILLEGGSAVTALE_NATO &&
             dokgenMapperDatahenter.hentPersondata(behandling).hentFødselsdato().let { fødselsdato ->
-                harLavSatsPgaAlderIMinstEnPeriode(fødselsdato, medlemskapsperiode)
+                harLavSatsPgaAlderIPerioden(fødselsdato, medlemskapsperiode.hentFom(), medlemskapsperiode.tom)
             }
         val ukjentSluttdatoMedlemskapsperiode = hentUkjentSluttdatoMedlemskapsperiodeAvklartFakta(behandlingsresultat.hentBehandling().id)
         val trygdeavgiftPerÅr = trygdeavgiftPerÅr(behandlingsresultat)
@@ -314,14 +315,6 @@ class InnvilgelseFtrlMapper(
     private fun hentAvklartFakta(behandlingsresultat: Behandlingsresultat, type: Avklartefaktatyper): String? =
         behandlingsresultat.avklartefakta.firstOrNull { it.type == type }?.fakta
 
-    private fun harLavSatsPgaAlderIMinstEnPeriode(foedselsdato: LocalDate, medlemskapsperiode: Medlemskapsperiode): Boolean {
-        val alderForInneværendeÅrForMedlemskapsperiodeFom = medlemskapsperiode.hentFom().year.minus(foedselsdato.year)
-        val alderForInneværendeÅrForMedlemskapsperiodeTom = medlemskapsperiode.tom?.year?.minus(foedselsdato.year)
-
-        return alderForInneværendeÅrForMedlemskapsperiodeFom !in 17..68
-            || alderForInneværendeÅrForMedlemskapsperiodeTom?.let { it !in 17..68 } ?: false
-    }
-
     private fun hentBetalingsvalg(behandling: Behandling): Betalingstype {
         return behandling.fagsak.betalingsvalg ?: Betalingstype.TREKK
     }
@@ -348,37 +341,17 @@ class InnvilgelseFtrlMapper(
         }
 
 
-    /** Med togglen for tidligere perioder av tas alle periodene med, slik brevet har vist dem før. */
-    private fun trygdeavgiftPerÅr(behandlingsresultat: Behandlingsresultat): TrygdeavgiftPerÅr {
-        val perioderMedInntekt = behandlingsresultat.trygdeavgiftsperioderMedInntektsgrunnlag()
-        if (!unleash.isEnabled(ToggleName.MELOSYS_FAKTURERINGSKOMPONENTEN_IKKE_TIDLIGERE_PERIODER)) {
-            return TrygdeavgiftPerÅr(perioderMedInntekt, visAlleÅrSammen = true)
-        }
-
-        val perioderPerÅr = perioderMedInntekt.groupBy { it.periodeFra.year }
-        val relevantÅr = velgRelevantÅr(perioderPerÅr.keys, LocalDate.now().year)
-        return TrygdeavgiftPerÅr(perioderPerÅr[relevantÅr].orEmpty() + perioderPerÅr[relevantÅr + 1].orEmpty())
-    }
-
-    /**
-     * Trygdeavgiftsperioder uten inntektsgrunnlag kan oppstå fordi bruker er skattepliktig
-     * (pliktig medlem, skattepliktig, ingen inntekt – se SkattepliktigTrygdeavgiftsperiodeSplitter.kt).
-     * De har ingen avgift og ingen inntektskilde å vise i beregningstabellen, og kan ikke mappes
-     * til avgiftsperiode-DTO-ene som krever inntektskildetype.
-     */
-    private fun Behandlingsresultat.trygdeavgiftsperioderMedInntektsgrunnlag(): List<Trygdeavgiftsperiode> =
-        trygdeavgiftsperioder.filter { it.grunnlagInntekstperiode != null }
-
-    private fun velgRelevantÅr(tilgjengeligeÅr: Set<Int>, inneværendeÅr: Int): Int = when {
-        inneværendeÅr in tilgjengeligeÅr -> inneværendeÅr
-        tilgjengeligeÅr.all { it < inneværendeÅr } -> tilgjengeligeÅr.maxOrNull() ?: inneværendeÅr
-        else -> tilgjengeligeÅr.minOrNull() ?: inneværendeÅr
-    }
-
+    private fun trygdeavgiftPerÅr(behandlingsresultat: Behandlingsresultat): TrygdeavgiftPerÅr =
+        TrygdeavgiftPerÅr.av(
+            behandlingsresultat.trygdeavgiftsperioder,
+            ikkeTidligerePerioder = unleash.isEnabled(ToggleName.MELOSYS_FAKTURERINGSKOMPONENTEN_IKKE_TIDLIGERE_PERIODER),
+        )
 
     private fun mapAvgiftsperioderPensjonist(behandlingsresultat: Behandlingsresultat): List<AvgiftsperiodePensjonist> {
-        val gruppertePerioder = behandlingsresultat.trygdeavgiftsperioderMedInntektsgrunnlag().groupBy { it.periodeTil.year }
-        val valgtÅr = velgRelevantÅr(gruppertePerioder.keys, LocalDate.now().year)
+        val gruppertePerioder = behandlingsresultat.trygdeavgiftsperioder
+            .filter { it.grunnlagInntekstperiode != null }
+            .groupBy { it.periodeTil.year }
+        val valgtÅr = TrygdeavgiftPerÅr.velgRelevantÅr(gruppertePerioder.keys, LocalDate.now().year)
 
         return gruppertePerioder[valgtÅr]
             ?.map {
