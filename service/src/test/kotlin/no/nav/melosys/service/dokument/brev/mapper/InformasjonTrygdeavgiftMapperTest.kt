@@ -630,6 +630,16 @@ internal class InformasjonTrygdeavgiftMapperTest {
         }
     }
 
+    @Test
+    fun `mapInformasjonTrygdeavgift sender null når innledningFritekst er tom, fordi dokgen avviser tom tekst`() {
+        val behandlingsresultat = lagBehandlingsresultatMedBeregningsregel(Avgiftsberegningsregel.ORDINÆR).apply {
+            innledningFritekst = ""
+        }
+        mockHappyCase(behandlingsresultat)
+
+        informasjonTrygdeavgiftMapper.mapInformasjonTrygdeavgift(lagBrevbestilling()).innledningFritekst shouldBe null
+    }
+
     private fun lagBehandlingsresultatMedBeregningsregel(regel: Avgiftsberegningsregel): Behandlingsresultat {
         val år = nå.year
         return Behandlingsresultat.forTest {
