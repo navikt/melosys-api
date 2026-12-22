@@ -4,7 +4,6 @@ import io.getunleash.FakeUnleash
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
-import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldContainOnly
@@ -675,7 +674,7 @@ internal class InnvilgelseFtrlPensjonistMapperTest {
                     periodeFra = LocalDate.of(år, 1, 1)
                     periodeTil = LocalDate.of(år, 12, 31)
                     trygdesats = BigDecimal("5.1")
-                    trygdeavgiftsbeløpMd = BigDecimal(1500 + år)
+                    trygdeavgiftsbeløpMd = BigDecimal(1500)
                 }
             }
         }

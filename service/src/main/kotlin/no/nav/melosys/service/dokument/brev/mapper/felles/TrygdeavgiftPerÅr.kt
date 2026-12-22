@@ -156,7 +156,7 @@ internal class TrygdeavgiftPerÅr(trygdeavgiftsperioder: List<Trygdeavgiftsperio
             return TrygdeavgiftPerÅr(perioderPerÅr[relevantÅr].orEmpty() + perioderPerÅr[relevantÅr + 1].orEmpty())
         }
 
-        fun velgRelevantÅr(tilgjengeligeÅr: Set<Int>, inneværendeÅr: Int): Int = when {
+        private fun velgRelevantÅr(tilgjengeligeÅr: Set<Int>, inneværendeÅr: Int): Int = when {
             inneværendeÅr in tilgjengeligeÅr -> inneværendeÅr
             tilgjengeligeÅr.all { it < inneværendeÅr } -> tilgjengeligeÅr.maxOrNull() ?: inneværendeÅr
             else -> tilgjengeligeÅr.minOrNull() ?: inneværendeÅr
