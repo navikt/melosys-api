@@ -72,8 +72,9 @@ class InnvilgelseEftaStorbritanniaMapper(
             bosted = bostedsland.beskrivelse,
             anmodningsperiodeSvarType = anmodningsperiode.getOrNull()?.anmodningsperiodeSvar?.anmodningsperiodeSvarType?.name ?: "",
             innvilgelseFritekst = brevbestilling.innvilgelseFritekst,
-            innledningFritekst = if (brevbestilling.innledningFritekst == null) behandlingsresultat.innledningFritekst else brevbestilling.innledningFritekst?.ifEmpty { null },
-            begrunnelseFritekst = if (brevbestilling.begrunnelseFritekst == null) behandlingsresultat.begrunnelseFritekst else brevbestilling.begrunnelseFritekst?.ifEmpty { null },
+            // Tom tekst i bestillingen betyr at saksbehandler har tømt feltet. Dokgen avviser tom tekst.
+            innledningFritekst = (brevbestilling.innledningFritekst ?: behandlingsresultat.innledningFritekst)?.ifEmpty { null },
+            begrunnelseFritekst = (brevbestilling.begrunnelseFritekst ?: behandlingsresultat.begrunnelseFritekst)?.ifEmpty { null },
             erArtikkel11_3_a_og_flereArbeidsland = er11_3_a_og_flereArbeidsland
         )
     }
