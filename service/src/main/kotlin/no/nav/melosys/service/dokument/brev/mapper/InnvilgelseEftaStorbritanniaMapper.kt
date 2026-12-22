@@ -129,7 +129,6 @@ class InnvilgelseEftaStorbritanniaMapper(
             erArtikkel11_3_a_og_flereArbeidsland = er11_3_a_og_flereArbeidsland,
             trygdeavgiftMottaker = trygdeavgiftMottaker,
             fullmektigTrygdeavgift = fullmektigTrygdeavgift,
-            trygdeavgiftFritekst = if (erArbeidKunNorge) behandlingsresultat.trygdeavgiftFritekst else null,
             harLavSatsPgaAlder = harLavSatsPgaAlder,
             harMedlemskapsperioderIForegåendeÅr = harMedlemskapsperioderIForegåendeÅr,
             harKunMedlemskapsperioderIForegåendeÅr = harKunMedlemskapsperioderIForegåendeÅr,
