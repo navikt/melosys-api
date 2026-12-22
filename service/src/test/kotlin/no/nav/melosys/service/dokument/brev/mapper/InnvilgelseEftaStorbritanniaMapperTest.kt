@@ -14,6 +14,7 @@ import no.nav.melosys.domain.avgift.Avgiftsberegningsregel
 import no.nav.melosys.domain.avgift.Penger
 import no.nav.melosys.domain.avgift.Trygdeavgiftsperiode
 import no.nav.melosys.domain.avgift.forTest
+import no.nav.melosys.domain.avgift.inntektForTest
 import no.nav.melosys.domain.avgift.skatteforholdForTest
 import no.nav.melosys.domain.avklartefakta.AvklartYrkesgruppeType
 import no.nav.melosys.domain.brev.InnvilgelseEftaStorbritanniaBrevbestilling
@@ -28,9 +29,8 @@ import no.nav.melosys.domain.kodeverk.lovvalgsbestemmelser.Lovvalgbestemmelser_k
 import no.nav.melosys.domain.mottatteopplysninger.MottatteOpplysningerData
 import no.nav.melosys.domain.mottatteopplysninger.data.Periode
 import no.nav.melosys.domain.mottatteopplysninger.data.Soeknadsland
-import no.nav.melosys.domain.person.Persondata
 import no.nav.melosys.featuretoggle.ToggleName
-import no.nav.melosys.integrasjon.dokgen.dto.TrygdeavgiftsgrunnlagVedlegg
+import no.nav.melosys.integrasjon.dokgen.dto.InnvilgelseEftaStorbritannia
 import no.nav.melosys.integrasjon.trygdeavgift.dto.MinstebeløpResponse
 import no.nav.melosys.service.LandvelgerService
 import no.nav.melosys.service.avgift.MinstebeløpService
@@ -38,6 +38,7 @@ import no.nav.melosys.service.avgift.TrygdeavgiftMottakerService
 import no.nav.melosys.service.avgift.TrygdeavgiftsberegningService
 import no.nav.melosys.service.avklartefakta.AvklarteVirksomheterService
 import no.nav.melosys.service.avklartefakta.AvklartefaktaService
+import no.nav.melosys.service.behandling.BehandlingsresultatService
 import no.nav.melosys.service.behandling.VilkaarsresultatService
 import no.nav.melosys.service.dokument.brev.BrevDataTestUtils
 import org.junit.jupiter.api.Test
@@ -65,7 +66,7 @@ internal class InnvilgelseEftaStorbritanniaMapperTest {
     private lateinit var mockLandvelgerService: LandvelgerService
 
     @MockK
-    private lateinit var mockTrygdeavgiftMottakerService: TrygdeavgiftMottakerService
+    private lateinit var mockBehandlingsresultatService: BehandlingsresultatService
 
     @MockK
     private lateinit var mockTrygdeavgiftsberegningService: TrygdeavgiftsberegningService
@@ -73,8 +74,7 @@ internal class InnvilgelseEftaStorbritanniaMapperTest {
     @MockK
     private lateinit var mockMinstebeløpService: MinstebeløpService
 
-    @MockK
-    private lateinit var mockTrygdeavgiftsgrunnlagVedleggMapper: TrygdeavgiftsgrunnlagVedleggMapper
+    private val iÅr = LocalDate.now().year
 
     private val fakeUnleash = FakeUnleash().apply {
         enable(ToggleName.MELOSYS_FAKTURERINGSKOMPONENTEN_IKKE_TIDLIGERE_PERIODER)
@@ -87,10 +87,10 @@ internal class InnvilgelseEftaStorbritanniaMapperTest {
             mockVirksomheterService,
             mockAvklartefaktaService,
             mockLandvelgerService,
-            mockTrygdeavgiftMottakerService,
+            TrygdeavgiftMottakerService(mockBehandlingsresultatService),
             mockTrygdeavgiftsberegningService,
             mockMinstebeløpService,
-            mockTrygdeavgiftsgrunnlagVedleggMapper,
+            TrygdeavgiftsgrunnlagVedleggMapper(fakeUnleash),
             fakeUnleash,
         )
     }
@@ -387,86 +387,24 @@ internal class InnvilgelseEftaStorbritanniaMapperTest {
 
     @Test
     fun `ARBEID_KUN_NORGE med trygdeavgift mapper første år, andre år, minstebeløp, grunnlag og alderssats`() {
-        val iÅr = LocalDate.now().year
-        val behandling = lagBehandling {
-            type = Behandlingstyper.FØRSTEGANG
-            tema = Behandlingstema.ARBEID_KUN_NORGE
-            sakstype = Sakstyper.EU_EOS
-            sakstema = Sakstemaer.MEDLEMSKAP_LOVVALG
-            inkluderSed = false
-            landkoder = listOf(Landkoder.NO.kode)
-        }
-        val resultat = Behandlingsresultat.forTest {
-            id = 1L
-            this.behandling = behandling
-            avklartefakta {
-                fakta = AvklartYrkesgruppeType.ORDINAER.name
-                type = Avklartefaktatyper.YRKESGRUPPE
-            }
-            lovvalgsperiode {
-                fom = LocalDate.of(iÅr, 1, 1)
-                tom = LocalDate.of(iÅr + 1, 12, 31)
-                lovvalgsland = Land_iso2.NO
-                bestemmelse = Lovvalgbestemmelser_883_2004.FO_883_2004_ART11_3A
-                innvilgelsesresultat = InnvilgelsesResultat.INNVILGET
-                dekning = Trygdedekninger.FULL_DEKNING_EOSFO
-                trygdeavgiftsperiode {
-                    periodeFra = LocalDate.of(iÅr, 1, 1)
-                    periodeTil = LocalDate.of(iÅr, 12, 31)
-                    trygdesats = null
-                    trygdeavgiftsbeløpMd = BigDecimal.ZERO
-                    beregningsregel = Avgiftsberegningsregel.MINSTEBELØP
-                    grunnlagInntekstperiode {
-                        type = Inntektskildetype.ARBEIDSINNTEKT
-                        avgiftspliktigMndInntekt = Penger(5000.0)
-                    }
-                    grunnlagSkatteforholdTilNorge { skatteplikttype = Skatteplikttype.IKKE_SKATTEPLIKTIG }
-                }
-                trygdeavgiftsperiode {
-                    periodeFra = LocalDate.of(iÅr + 1, 1, 1)
-                    periodeTil = LocalDate.of(iÅr + 1, 12, 31)
-                    trygdesats = BigDecimal("7.6")
-                    trygdeavgiftsbeløpMd = BigDecimal(3800)
-                    beregningsregel = Avgiftsberegningsregel.ORDINÆR
-                    grunnlagInntekstperiode {
-                        type = Inntektskildetype.ARBEIDSINNTEKT
-                        avgiftspliktigMndInntekt = Penger(50000.0)
-                    }
-                    grunnlagSkatteforholdTilNorge { skatteplikttype = Skatteplikttype.IKKE_SKATTEPLIKTIG }
-                }
-            }
-        }
-        val vedlegg = TrygdeavgiftsgrunnlagVedlegg(emptyList(), emptyList(), null)
-        every { mockDokgenMapperDatahenter.hentBehandlingsresultat(ofType()) } returns resultat
-        every { mockDokgenMapperDatahenter.hentPersondata(behandling) } returns personDokumentForTest {
-            fødselsdato = LocalDate.of(iÅr - 70, 1, 1)
-        }
-        every { mockVilkaarsresultatService.finnVilkaarsresultat(ofType(), Vilkaar.FTRL_2_12_UNNTAK_TURISTSKIP) } returns null
-        every { mockVilkaarsresultatService.oppfyllerVilkaar(ofType(), Vilkaar.FTRL_2_12_UNNTAK_TURISTSKIP) } returns false
-        every { mockVirksomheterService.hentAlleNorskeVirksomheter(ofType()) } returns listOf(BrevDataTestUtils.lagNorskVirksomhet())
-        every { mockVirksomheterService.hentUtenlandskeVirksomheter(ofType()) } returns emptyList()
-        every { mockLandvelgerService.hentBostedsland(ofType()) } returns Bostedsland("NO")
-        every { mockTrygdeavgiftMottakerService.getTrygdeavgiftMottaker(resultat.trygdeavgiftsperioder.toList()) } returns Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV
-        every { mockMinstebeløpService.hentMinstebeløp(iÅr) } returns MinstebeløpResponse(iÅr, BigDecimal(99650))
-        every {
-            mockTrygdeavgiftsgrunnlagVedleggMapper.mapNårAvgiftBetalesTilNav(resultat.trygdeavgiftsperioder, Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV)
-        } returns vedlegg
+        fakeUnleash.enable(ToggleName.MELOSYS_VEDLEGG_TRYGDEAVGIFTSGRUNNLAG)
 
-        val brevbestilling = InnvilgelseEftaStorbritanniaBrevbestilling.Builder()
-            .medBehandling(behandling)
-            .medPersonDokument(personDokumentForTest { sammensattNavn = "Hei Test" })
-            .medPersonMottaker(personDokumentForTest {
-                sammensattNavn = "Hei Test"
-                bostedsadresse = Bostedsadresse(land = Land.av("NOR"))
-            })
-            .build()
-
-        innvilgelseEftaStorbritanniaMapper.mapInnvilgelseEftaStorbritannia(brevbestilling).run {
+        mapArbeidKunNorge(
+            årFom = iÅr,
+            årTom = iÅr + 1,
+            avgiftsperioder = listOf(
+                avgiftsperiode(iÅr, Avgiftsberegningsregel.MINSTEBELØP, beløp = 0),
+                avgiftsperiode(iÅr + 1, Avgiftsberegningsregel.ORDINÆR, beløp = 3800),
+            ),
+            alder = 70,
+        ).run {
             trygdeavgiftMottaker shouldBe Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV
             harLavSatsPgaAlder.shouldBeTrue()
+            harMedlemskapsperioderIForegåendeÅr.shouldBeFalse()
+            fullmektigTrygdeavgift.shouldBeNull()
             minstebelopVerdi shouldBe BigDecimal(99650)
             minstebelopAar shouldBe iÅr
-            trygdeavgiftsgrunnlag shouldBe vedlegg
+            trygdeavgiftsgrunnlag.shouldNotBeNull()
             trygdeavgiftFørsteÅr.shouldNotBeNull().run {
                 år shouldBe iÅr
                 beregningsregelForVisning shouldBe Avgiftsberegningsregel.MINSTEBELØP
@@ -480,66 +418,13 @@ internal class InnvilgelseEftaStorbritanniaMapperTest {
 
     @Test
     fun `ARBEID_KUN_NORGE skattepliktig uten inntektsgrunnlag gir mottaker SKATT og ingen perioder i tabell`() {
-        val iÅr = LocalDate.now().year
-        val behandling = lagBehandling {
-            type = Behandlingstyper.FØRSTEGANG
-            tema = Behandlingstema.ARBEID_KUN_NORGE
-            sakstype = Sakstyper.EU_EOS
-            sakstema = Sakstemaer.MEDLEMSKAP_LOVVALG
-            inkluderSed = false
-            landkoder = listOf(Landkoder.NO.kode)
-        }
-        val resultat = Behandlingsresultat.forTest {
-            id = 1L
-            this.behandling = behandling
-            avklartefakta {
-                fakta = AvklartYrkesgruppeType.ORDINAER.name
-                type = Avklartefaktatyper.YRKESGRUPPE
-            }
-            lovvalgsperiode {
-                fom = LocalDate.of(iÅr, 1, 1)
-                tom = LocalDate.of(iÅr, 12, 31)
-                lovvalgsland = Land_iso2.NO
-                bestemmelse = Lovvalgbestemmelser_883_2004.FO_883_2004_ART11_3A
-                innvilgelsesresultat = InnvilgelsesResultat.INNVILGET
-                dekning = Trygdedekninger.FULL_DEKNING_EOSFO
-            }
-        }.apply {
-            val lovvalgsperiode = hentLovvalgsperiode()
-            lovvalgsperiode.addTrygdeavgiftsperiode(
-                Trygdeavgiftsperiode(
-                    periodeFra = LocalDate.of(iÅr, 1, 1),
-                    periodeTil = LocalDate.of(iÅr, 12, 31),
-                    trygdeavgiftsbeløpMd = Penger(BigDecimal.ZERO),
-                    trygdesats = BigDecimal.ZERO,
-                    grunnlagInntekstperiode = null,
-                    grunnlagLovvalgsPeriode = lovvalgsperiode,
-                    grunnlagSkatteforholdTilNorge = skatteforholdForTest {
-                        fomDato = LocalDate.of(iÅr, 1, 1)
-                        tomDato = LocalDate.of(iÅr, 12, 31)
-                        skatteplikttype = Skatteplikttype.SKATTEPLIKTIG
-                    },
-                )
-            )
-        }
-        every { mockDokgenMapperDatahenter.hentBehandlingsresultat(ofType()) } returns resultat
-        every { mockVilkaarsresultatService.finnVilkaarsresultat(ofType(), Vilkaar.FTRL_2_12_UNNTAK_TURISTSKIP) } returns null
-        every { mockVilkaarsresultatService.oppfyllerVilkaar(ofType(), Vilkaar.FTRL_2_12_UNNTAK_TURISTSKIP) } returns false
-        every { mockVirksomheterService.hentAlleNorskeVirksomheter(ofType()) } returns listOf(BrevDataTestUtils.lagNorskVirksomhet())
-        every { mockVirksomheterService.hentUtenlandskeVirksomheter(ofType()) } returns emptyList()
-        every { mockLandvelgerService.hentBostedsland(ofType()) } returns Bostedsland("NO")
-        every { mockTrygdeavgiftMottakerService.getTrygdeavgiftMottaker(resultat.trygdeavgiftsperioder.toList()) } returns Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_SKATT
-
-        val brevbestilling = InnvilgelseEftaStorbritanniaBrevbestilling.Builder()
-            .medBehandling(behandling)
-            .medPersonDokument(personDokumentForTest { sammensattNavn = "Hei Test" })
-            .medPersonMottaker(personDokumentForTest {
-                sammensattNavn = "Hei Test"
-                bostedsadresse = Bostedsadresse(land = Land.av("NOR"))
-            })
-            .build()
-
-        innvilgelseEftaStorbritanniaMapper.mapInnvilgelseEftaStorbritannia(brevbestilling).run {
+        mapArbeidKunNorge(
+            årFom = iÅr,
+            årTom = iÅr,
+            avgiftsperioder = listOf(
+                avgiftsperiode(iÅr, beløp = 0, skatteplikttype = Skatteplikttype.SKATTEPLIKTIG, harInntekt = false)
+            ),
+        ).run {
             trygdeavgiftMottaker shouldBe Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_SKATT
             harLavSatsPgaAlder.shouldBeFalse()
             trygdeavgiftFørsteÅr.shouldBeNull()
@@ -549,49 +434,60 @@ internal class InnvilgelseEftaStorbritanniaMapperTest {
     }
 
     @Test
+    fun `ARBEID_KUN_NORGE som er skattepliktig i deler av perioden betaler til Nav og Skatteetaten`() {
+        mapArbeidKunNorge(
+            årFom = iÅr,
+            årTom = iÅr + 1,
+            avgiftsperioder = listOf(
+                avgiftsperiode(iÅr, beløp = 3800),
+                avgiftsperiode(iÅr + 1, beløp = 0, skatteplikttype = Skatteplikttype.SKATTEPLIKTIG, harInntekt = false),
+            ),
+        ).run {
+            trygdeavgiftMottaker shouldBe Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV_OG_SKATT
+            trygdeavgiftFørsteÅr.shouldNotBeNull().år shouldBe iÅr
+        }
+    }
+
+    @Test
+    fun `ARBEID_KUN_NORGE med fullmektig for trygdeavgift sender navnet på fullmektigen`() {
+        mapArbeidKunNorge(
+            årFom = iÅr,
+            årTom = iÅr,
+            avgiftsperioder = listOf(avgiftsperiode(iÅr, beløp = 3800)),
+            harFullmektigTrygdeavgift = true,
+        ).fullmektigTrygdeavgift shouldBe "Fullmektig AS"
+    }
+
+    @Test
+    fun `ARBEID_KUN_NORGE med perioder både i år og i foregående år viser bare avgiften fra i år`() {
+        mapArbeidKunNorge(
+            årFom = iÅr - 1,
+            årTom = iÅr,
+            avgiftsperioder = listOf(avgiftsperiode(iÅr - 1, beløp = 3000), avgiftsperiode(iÅr, beløp = 3800)),
+        ).run {
+            harMedlemskapsperioderIForegåendeÅr.shouldBeTrue()
+            harKunMedlemskapsperioderIForegåendeÅr.shouldBeFalse()
+            trygdeavgiftFørsteÅr.shouldNotBeNull().avgiftsperioder.map { it.fom.year } shouldBe listOf(iÅr)
+        }
+    }
+
+    @Test
+    fun `ARBEID_KUN_NORGE viser alle årene når togglen for tidligere perioder er av`() {
+        fakeUnleash.disable(ToggleName.MELOSYS_FAKTURERINGSKOMPONENTEN_IKKE_TIDLIGERE_PERIODER)
+
+        mapArbeidKunNorge(
+            årFom = iÅr - 1,
+            årTom = iÅr,
+            avgiftsperioder = listOf(avgiftsperiode(iÅr - 1, beløp = 3000), avgiftsperiode(iÅr, beløp = 3800)),
+        ).run {
+            harMedlemskapsperioderIForegåendeÅr.shouldBeFalse()
+            trygdeavgiftFørsteÅr.shouldNotBeNull().avgiftsperioder.map { it.fom.year } shouldBe listOf(iÅr - 1, iÅr)
+        }
+    }
+
+    @Test
     fun `ARBEID_KUN_NORGE uten trygdeavgiftsperioder og kun foregående år setter flagg for tidligere år`() {
-        val forrigeÅr = LocalDate.now().year - 1
-        val behandling = lagBehandling {
-            type = Behandlingstyper.FØRSTEGANG
-            tema = Behandlingstema.ARBEID_KUN_NORGE
-            sakstype = Sakstyper.EU_EOS
-            sakstema = Sakstemaer.MEDLEMSKAP_LOVVALG
-            inkluderSed = false
-            landkoder = listOf(Landkoder.NO.kode)
-        }
-        val resultat = Behandlingsresultat.forTest {
-            id = 1L
-            this.behandling = behandling
-            avklartefakta {
-                fakta = AvklartYrkesgruppeType.ORDINAER.name
-                type = Avklartefaktatyper.YRKESGRUPPE
-            }
-            lovvalgsperiode {
-                fom = LocalDate.of(forrigeÅr, 1, 1)
-                tom = LocalDate.of(forrigeÅr, 12, 31)
-                lovvalgsland = Land_iso2.NO
-                bestemmelse = Lovvalgbestemmelser_883_2004.FO_883_2004_ART11_3A
-                innvilgelsesresultat = InnvilgelsesResultat.INNVILGET
-                dekning = Trygdedekninger.FULL_DEKNING_EOSFO
-            }
-        }
-        every { mockDokgenMapperDatahenter.hentBehandlingsresultat(ofType()) } returns resultat
-        every { mockVilkaarsresultatService.finnVilkaarsresultat(ofType(), Vilkaar.FTRL_2_12_UNNTAK_TURISTSKIP) } returns null
-        every { mockVilkaarsresultatService.oppfyllerVilkaar(ofType(), Vilkaar.FTRL_2_12_UNNTAK_TURISTSKIP) } returns false
-        every { mockVirksomheterService.hentAlleNorskeVirksomheter(ofType()) } returns listOf(BrevDataTestUtils.lagNorskVirksomhet())
-        every { mockVirksomheterService.hentUtenlandskeVirksomheter(ofType()) } returns emptyList()
-        every { mockLandvelgerService.hentBostedsland(ofType()) } returns Bostedsland("NO")
-
-        val brevbestilling = InnvilgelseEftaStorbritanniaBrevbestilling.Builder()
-            .medBehandling(behandling)
-            .medPersonDokument(personDokumentForTest { sammensattNavn = "Hei Test" })
-            .medPersonMottaker(personDokumentForTest {
-                sammensattNavn = "Hei Test"
-                bostedsadresse = Bostedsadresse(land = Land.av("NOR"))
-            })
-            .build()
-
-        innvilgelseEftaStorbritanniaMapper.mapInnvilgelseEftaStorbritannia(brevbestilling).run {
+        mapArbeidKunNorge(årFom = iÅr - 1, årTom = iÅr - 1, avgiftsperioder = emptyList()).run {
             trygdeavgiftMottaker.shouldBeNull()
             harMedlemskapsperioderIForegåendeÅr.shouldBeTrue()
             harKunMedlemskapsperioderIForegåendeÅr.shouldBeTrue()
@@ -602,66 +498,99 @@ internal class InnvilgelseEftaStorbritanniaMapperTest {
 
     @Test
     fun `ARBEID_KUN_NORGE med kun perioder i foregående år nullstiller trygdeavgiftMottaker selv om perioder finnes`() {
-        val forrigeÅr = LocalDate.now().year - 1
-        val behandling = lagBehandling {
-            type = Behandlingstyper.FØRSTEGANG
-            tema = Behandlingstema.ARBEID_KUN_NORGE
-            sakstype = Sakstyper.EU_EOS
-            sakstema = Sakstemaer.MEDLEMSKAP_LOVVALG
-            inkluderSed = false
-            landkoder = listOf(Landkoder.NO.kode)
-        }
-        val resultat = Behandlingsresultat.forTest {
-            id = 1L
-            this.behandling = behandling
-            avklartefakta {
-                fakta = AvklartYrkesgruppeType.ORDINAER.name
-                type = Avklartefaktatyper.YRKESGRUPPE
-            }
-            lovvalgsperiode {
-                fom = LocalDate.of(forrigeÅr, 1, 1)
-                tom = LocalDate.of(forrigeÅr, 12, 31)
-                lovvalgsland = Land_iso2.NO
-                bestemmelse = Lovvalgbestemmelser_883_2004.FO_883_2004_ART11_3A
-                innvilgelsesresultat = InnvilgelsesResultat.INNVILGET
-                dekning = Trygdedekninger.FULL_DEKNING_EOSFO
-                trygdeavgiftsperiode {
-                    periodeFra = LocalDate.of(forrigeÅr, 1, 1)
-                    periodeTil = LocalDate.of(forrigeÅr, 12, 31)
-                    trygdesats = BigDecimal("7.6")
-                    trygdeavgiftsbeløpMd = BigDecimal(3800)
-                    beregningsregel = Avgiftsberegningsregel.ORDINÆR
-                    grunnlagInntekstperiode {
-                        type = Inntektskildetype.ARBEIDSINNTEKT
-                        avgiftspliktigMndInntekt = Penger(50000.0)
-                    }
-                    grunnlagSkatteforholdTilNorge { skatteplikttype = Skatteplikttype.IKKE_SKATTEPLIKTIG }
-                }
-            }
-        }
-        every { mockDokgenMapperDatahenter.hentBehandlingsresultat(ofType()) } returns resultat
-        every { mockVilkaarsresultatService.finnVilkaarsresultat(ofType(), Vilkaar.FTRL_2_12_UNNTAK_TURISTSKIP) } returns null
-        every { mockVilkaarsresultatService.oppfyllerVilkaar(ofType(), Vilkaar.FTRL_2_12_UNNTAK_TURISTSKIP) } returns false
-        every { mockVirksomheterService.hentAlleNorskeVirksomheter(ofType()) } returns listOf(BrevDataTestUtils.lagNorskVirksomhet())
-        every { mockVirksomheterService.hentUtenlandskeVirksomheter(ofType()) } returns emptyList()
-        every { mockLandvelgerService.hentBostedsland(ofType()) } returns Bostedsland("NO")
-
-        val brevbestilling = InnvilgelseEftaStorbritanniaBrevbestilling.Builder()
-            .medBehandling(behandling)
-            .medPersonDokument(personDokumentForTest { sammensattNavn = "Hei Test" })
-            .medPersonMottaker(personDokumentForTest {
-                sammensattNavn = "Hei Test"
-                bostedsadresse = Bostedsadresse(land = Land.av("NOR"))
-            })
-            .build()
-
-        innvilgelseEftaStorbritanniaMapper.mapInnvilgelseEftaStorbritannia(brevbestilling).run {
+        mapArbeidKunNorge(
+            årFom = iÅr - 1,
+            årTom = iÅr - 1,
+            avgiftsperioder = listOf(avgiftsperiode(iÅr - 1, beløp = 3800)),
+        ).run {
             harKunMedlemskapsperioderIForegåendeÅr.shouldBeTrue()
             trygdeavgiftMottaker.shouldBeNull()
             trygdeavgiftFørsteÅr.shouldBeNull()
             trygdeavgiftsgrunnlag.shouldBeNull()
         }
     }
+
+    private fun mapArbeidKunNorge(
+        årFom: Int,
+        årTom: Int,
+        avgiftsperioder: List<Trygdeavgiftsperiode>,
+        alder: Int = 40,
+        harFullmektigTrygdeavgift: Boolean = false,
+    ): InnvilgelseEftaStorbritannia {
+        val behandling = lagBehandling {
+            tema = Behandlingstema.ARBEID_KUN_NORGE
+            sakstype = Sakstyper.EU_EOS
+            inkluderSed = false
+            landkoder = listOf(Landkoder.NO.kode)
+            this.harFullmektigTrygdeavgift = harFullmektigTrygdeavgift
+        }
+        val behandlingsresultat = Behandlingsresultat.forTest {
+            id = 1L
+            this.behandling = behandling
+            lovvalgsperiode {
+                fom = LocalDate.of(årFom, 1, 1)
+                tom = LocalDate.of(årTom, 12, 31)
+                lovvalgsland = Land_iso2.NO
+                bestemmelse = Lovvalgbestemmelser_883_2004.FO_883_2004_ART11_3A
+                innvilgelsesresultat = InnvilgelsesResultat.INNVILGET
+                dekning = Trygdedekninger.FULL_DEKNING_EOSFO
+            }
+        }
+        avgiftsperioder.forEach { behandlingsresultat.hentLovvalgsperiode().addTrygdeavgiftsperiode(it) }
+
+        every { mockDokgenMapperDatahenter.hentBehandlingsresultat(ofType()) } returns behandlingsresultat
+        every { mockDokgenMapperDatahenter.hentPersondata(behandling) } returns personDokumentForTest {
+            fødselsdato = LocalDate.of(iÅr - alder, 1, 1)
+        }
+        every { mockVilkaarsresultatService.finnVilkaarsresultat(ofType(), Vilkaar.FTRL_2_12_UNNTAK_TURISTSKIP) } returns null
+        every { mockVilkaarsresultatService.oppfyllerVilkaar(ofType(), Vilkaar.FTRL_2_12_UNNTAK_TURISTSKIP) } returns false
+        every { mockVirksomheterService.hentAlleNorskeVirksomheter(ofType()) } returns listOf(BrevDataTestUtils.lagNorskVirksomhet())
+        every { mockVirksomheterService.hentUtenlandskeVirksomheter(ofType()) } returns emptyList()
+        every { mockLandvelgerService.hentBostedsland(ofType()) } returns Bostedsland("NO")
+        every { mockTrygdeavgiftsberegningService.finnFakturamottakerNavn(behandling.id) } returns "Fullmektig AS"
+        every { mockMinstebeløpService.hentMinstebeløp(iÅr) } returns MinstebeløpResponse(iÅr, BigDecimal(99650))
+
+        return innvilgelseEftaStorbritanniaMapper.mapInnvilgelseEftaStorbritannia(
+            InnvilgelseEftaStorbritanniaBrevbestilling.Builder()
+                .medBehandling(behandling)
+                .medPersonDokument(personDokumentForTest { sammensattNavn = "Hei Test" })
+                .medPersonMottaker(personDokumentForTest {
+                    sammensattNavn = "Hei Test"
+                    bostedsadresse = Bostedsadresse(land = Land.av("NOR"))
+                })
+                .build()
+        )
+    }
+
+    private fun avgiftsperiode(
+        år: Int,
+        beregningsregel: Avgiftsberegningsregel = Avgiftsberegningsregel.ORDINÆR,
+        beløp: Int,
+        skatteplikttype: Skatteplikttype = Skatteplikttype.IKKE_SKATTEPLIKTIG,
+        harInntekt: Boolean = true,
+    ) = Trygdeavgiftsperiode(
+        id = år.toLong(),
+        periodeFra = LocalDate.of(år, 1, 1),
+        periodeTil = LocalDate.of(år, 12, 31),
+        trygdeavgiftsbeløpMd = Penger(BigDecimal(beløp)),
+        trygdesats = BigDecimal("7.6"),
+        beregningsregel = beregningsregel,
+        grunnlagInntekstperiode = if (harInntekt) {
+            inntektForTest {
+                fomDato = LocalDate.of(år, 1, 1)
+                tomDato = LocalDate.of(år, 12, 31)
+                type = Inntektskildetype.ARBEIDSINNTEKT
+                avgiftspliktigMndInntekt = Penger(50000.0)
+            }
+        } else {
+            null
+        },
+        grunnlagSkatteforholdTilNorge = skatteforholdForTest {
+            fomDato = LocalDate.of(år, 1, 1)
+            tomDato = LocalDate.of(år, 12, 31)
+            this.skatteplikttype = skatteplikttype
+        },
+    )
 
     @MelosysTestDsl
     private class BehandlingBuilder {
@@ -671,6 +600,7 @@ internal class InnvilgelseEftaStorbritanniaMapperTest {
         var type: Behandlingstyper = Behandlingstyper.FØRSTEGANG
         var sakstype: Sakstyper = Sakstyper.FTRL
         var sakstema: Sakstemaer = Sakstemaer.MEDLEMSKAP_LOVVALG
+        var harFullmektigTrygdeavgift: Boolean = false
 
         fun build(): Behandling {
             val builder = this
@@ -679,6 +609,12 @@ internal class InnvilgelseEftaStorbritanniaMapperTest {
                 fagsak {
                     type = builder.sakstype
                     tema = builder.sakstema
+                    if (builder.harFullmektigTrygdeavgift) {
+                        medFullmektig {
+                            personIdent = "1234567890123"
+                            setFullmaktstype(Fullmaktstype.FULLMEKTIG_TRYGDEAVGIFT)
+                        }
+                    }
                 }
                 type = builder.type
                 tema = builder.tema

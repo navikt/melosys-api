@@ -3,8 +3,6 @@ package no.nav.melosys.service.dokument.brev.mapper
 import io.getunleash.Unleash
 import no.nav.melosys.domain.Behandling
 import no.nav.melosys.domain.Behandlingsresultat
-import no.nav.melosys.domain.Lovvalgsperiode
-import no.nav.melosys.domain.avgift.Trygdeavgiftsperiode
 import no.nav.melosys.domain.brev.InnvilgelseEftaStorbritanniaBrevbestilling
 import no.nav.melosys.domain.dokument.felles.Periode
 import no.nav.melosys.domain.kodeverk.Avklartefaktatyper
@@ -24,6 +22,7 @@ import no.nav.melosys.service.avklartefakta.AvklarteVirksomheterService
 import no.nav.melosys.service.avklartefakta.AvklartefaktaService
 import no.nav.melosys.service.behandling.VilkaarsresultatService
 import no.nav.melosys.service.dokument.brev.mapper.felles.TrygdeavgiftPerÅr
+import no.nav.melosys.service.dokument.brev.mapper.felles.harLavSatsPgaAlderIPerioden
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
@@ -73,9 +72,9 @@ class InnvilgelseEftaStorbritanniaMapper(
         }
 
         val erArbeidKunNorge = behandling.tema == Behandlingstema.ARBEID_KUN_NORGE
-        val harPerioderIForegåendeÅr = erArbeidKunNorge && utledHarPerioderIForegåendeÅr(behandlingsresultat)
-        val harKunPerioderIForegåendeÅr = erArbeidKunNorge && utledHarKunPerioderIForegåendeÅr(behandlingsresultat)
-        val trygdeavgiftsperioder = if (erArbeidKunNorge && !harKunPerioderIForegåendeÅr) {
+        val harMedlemskapsperioderIForegåendeÅr = erArbeidKunNorge && utledHarMedlemskapsperioderIForegåendeÅr(behandlingsresultat)
+        val harKunMedlemskapsperioderIForegåendeÅr = erArbeidKunNorge && utledHarKunMedlemskapsperioderIForegåendeÅr(behandlingsresultat)
+        val trygdeavgiftsperioder = if (erArbeidKunNorge && !harKunMedlemskapsperioderIForegåendeÅr) {
             behandlingsresultat.trygdeavgiftsperioder
         } else {
             emptySet()
@@ -86,21 +85,24 @@ class InnvilgelseEftaStorbritanniaMapper(
             null
         }
         val skalBetalesTilNav = trygdeavgiftMottaker?.skalBetalesTilNav() == true
-        val trygdeavgiftPerÅr = if (skalBetalesTilNav) trygdeavgiftPerÅr(trygdeavgiftsperioder) else null
+        val trygdeavgiftPerÅr = if (skalBetalesTilNav) {
+            TrygdeavgiftPerÅr.av(
+                trygdeavgiftsperioder,
+                ikkeTidligerePerioder = unleash.isEnabled(ToggleName.MELOSYS_FAKTURERINGSKOMPONENTEN_IKKE_TIDLIGERE_PERIODER),
+            )
+        } else {
+            null
+        }
         val minstebeløp = trygdeavgiftPerÅr?.minstebeløpÅr?.let(minstebeløpService::hentMinstebeløp)
         val harLavSatsPgaAlder = if (skalBetalesTilNav) {
             dokgenMapperDatahenter.hentPersondata(behandling).hentFødselsdato().let { fødselsdato ->
-                harLavSatsPgaAlderIMinstEnPeriode(fødselsdato, lovvalgsperiode)
+                harLavSatsPgaAlderIPerioden(fødselsdato, lovvalgsperiode.hentFom(), lovvalgsperiode.tom)
             }
         } else {
             false
         }
         val fullmektigTrygdeavgift = if (skalBetalesTilNav) finnFullmektigTrygdeavgift(behandling) else null
-        val trygdeavgiftsgrunnlag = if (skalBetalesTilNav) {
-            trygdeavgiftsgrunnlagVedleggMapper.mapNårAvgiftBetalesTilNav(trygdeavgiftsperioder, trygdeavgiftMottaker)
-        } else {
-            null
-        }
+        val trygdeavgiftsgrunnlag = trygdeavgiftsgrunnlagVedleggMapper.mapNårAvgiftBetalesTilNav(trygdeavgiftsperioder, trygdeavgiftMottaker)
 
         return InnvilgelseEftaStorbritannia(
             brevbestilling = brevbestilling,
@@ -129,8 +131,8 @@ class InnvilgelseEftaStorbritanniaMapper(
             fullmektigTrygdeavgift = fullmektigTrygdeavgift,
             trygdeavgiftFritekst = if (erArbeidKunNorge) behandlingsresultat.trygdeavgiftFritekst else null,
             harLavSatsPgaAlder = harLavSatsPgaAlder,
-            harMedlemskapsperioderIForegåendeÅr = harPerioderIForegåendeÅr,
-            harKunMedlemskapsperioderIForegåendeÅr = harKunPerioderIForegåendeÅr,
+            harMedlemskapsperioderIForegåendeÅr = harMedlemskapsperioderIForegåendeÅr,
+            harKunMedlemskapsperioderIForegåendeÅr = harKunMedlemskapsperioderIForegåendeÅr,
             minstebelopVerdi = minstebeløp?.beloep,
             minstebelopAar = minstebeløp?.aar,
             trygdeavgiftsgrunnlag = trygdeavgiftsgrunnlag,
@@ -139,39 +141,16 @@ class InnvilgelseEftaStorbritanniaMapper(
         )
     }
 
-    private fun trygdeavgiftPerÅr(trygdeavgiftsperioder: Collection<Trygdeavgiftsperiode>): TrygdeavgiftPerÅr {
-        val perioderMedInntekt = trygdeavgiftsperioder.filter { it.grunnlagInntekstperiode != null }
-        if (!unleash.isEnabled(ToggleName.MELOSYS_FAKTURERINGSKOMPONENTEN_IKKE_TIDLIGERE_PERIODER)) {
-            return TrygdeavgiftPerÅr(perioderMedInntekt, visAlleÅrSammen = true)
-        }
-
-        val perioderPerÅr = perioderMedInntekt.groupBy { it.periodeFra.year }
-        val relevantÅr = velgRelevantÅr(perioderPerÅr.keys, LocalDate.now().year)
-        return TrygdeavgiftPerÅr(perioderPerÅr[relevantÅr].orEmpty() + perioderPerÅr[relevantÅr + 1].orEmpty())
-    }
-
-    private fun velgRelevantÅr(tilgjengeligeÅr: Set<Int>, inneværendeÅr: Int): Int = when {
-        inneværendeÅr in tilgjengeligeÅr -> inneværendeÅr
-        tilgjengeligeÅr.all { it < inneværendeÅr } -> tilgjengeligeÅr.maxOrNull() ?: inneværendeÅr
-        else -> tilgjengeligeÅr.minOrNull() ?: inneværendeÅr
-    }
-
-    private fun harLavSatsPgaAlderIMinstEnPeriode(fødselsdato: LocalDate, lovvalgsperiode: Lovvalgsperiode): Boolean {
-        val alderFom = lovvalgsperiode.hentFom().year - fødselsdato.year
-        val alderTom = lovvalgsperiode.tom?.year?.minus(fødselsdato.year)
-        return alderFom !in 17..68 || alderTom?.let { it !in 17..68 } ?: false
-    }
-
     private fun finnFullmektigTrygdeavgift(behandling: Behandling): String? {
         if (behandling.fagsak.finnFullmektig(Fullmaktstype.FULLMEKTIG_TRYGDEAVGIFT) == null) return null
         return trygdeavgiftsberegningService.finnFakturamottakerNavn(behandling.id)
     }
 
-    private fun utledHarPerioderIForegåendeÅr(behandlingsresultat: Behandlingsresultat): Boolean =
+    private fun utledHarMedlemskapsperioderIForegåendeÅr(behandlingsresultat: Behandlingsresultat): Boolean =
         unleash.isEnabled(ToggleName.MELOSYS_FAKTURERINGSKOMPONENTEN_IKKE_TIDLIGERE_PERIODER) &&
             behandlingsresultat.utledAvgiftspliktigperioderFom()?.let { it.year < LocalDate.now().year } == true
 
-    private fun utledHarKunPerioderIForegåendeÅr(behandlingsresultat: Behandlingsresultat): Boolean =
+    private fun utledHarKunMedlemskapsperioderIForegåendeÅr(behandlingsresultat: Behandlingsresultat): Boolean =
         unleash.isEnabled(ToggleName.MELOSYS_FAKTURERINGSKOMPONENTEN_IKKE_TIDLIGERE_PERIODER) &&
             behandlingsresultat.utledAvgiftspliktigperioderTom()?.let { it.year < LocalDate.now().year } == true
 }
