@@ -6,8 +6,6 @@ import no.nav.melosys.domain.Behandling
 import no.nav.melosys.domain.Behandlingsresultat
 import no.nav.melosys.domain.Medlemskapsperiode
 import no.nav.melosys.domain.Vilkaarsresultat
-import no.nav.melosys.domain.avgift.Avgiftsberegningsregel
-import no.nav.melosys.domain.avgift.Trygdeavgiftsperiode
 import no.nav.melosys.domain.brev.DokgenBrevbestilling
 import no.nav.melosys.domain.brev.InnvilgelseFtrlYrkesaktivFrivilligBrevbestilling
 import no.nav.melosys.domain.dokument.felles.Periode
@@ -26,7 +24,6 @@ import no.nav.melosys.service.avklartefakta.AvklarteVirksomheterService
 import no.nav.melosys.service.dokument.brev.mapper.felles.TrygdeavgiftPerÅr
 import no.nav.melosys.service.dokument.brev.mapper.felles.harLavSatsPgaAlderIPerioden
 import org.springframework.stereotype.Component
-import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -56,14 +53,14 @@ class InnvilgelseFtrlMapper(
             mapAvslåttMedlemskapsperiodeFørMottaksdatoHelsedel(behandlingsresultat, brevbestilling.forsendelseMottattNonNull())
         val ukjentSluttdatoMedlemskapsperiode = hentUkjentSluttdatoMedlemskapsperiodeAvklartFakta(behandlingsresultat.hentBehandling().id)
         val bestemmelse = behandlingsresultat.medlemskapsperioder.filter { it.erInnvilget() }.sortedBy { it.fom }.first().hentBestemmelse()
-        val minstebelop = minstebeløpService.finnMinstebeløp(behandlingsresultat.trygdeavgiftsperioder)
+        val trygdeavgiftPerÅr = trygdeavgiftPerÅr(behandlingsresultat)
+        val minstebeløp = trygdeavgiftPerÅr.minstebeløpÅr?.let(minstebeløpService::hentMinstebeløp)
         val trygdeavgiftMottaker = utledTrygdeavgiftsmottaker(behandlingsresultat)
         return InnvilgelseFtrlPensjonistFrivillig(
             brevbestilling = brevbestilling,
             behandlingstype = behandlingsresultat.hentBehandling().type,
             medlemskapsperioder = mapMedlemskapsPerioder(behandlingsresultat),
             bestemmelse = bestemmelse,
-            avgiftsperioder = mapAvgiftsperioderPensjonist(behandlingsresultat),
             avslåttMedlemskapsIPensjonsdel = listOf(
                 Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_HELSE_PENSJON,
                 Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_ANDRE_LEDD_HELSE_PENSJON_SYKE_FORELDREPENGER
@@ -86,11 +83,11 @@ class InnvilgelseFtrlMapper(
             ukjentSluttdatoMedlemskapsperiode = ukjentSluttdatoMedlemskapsperiode,
             betalingsvalg = hentBetalingsvalg(brevbestilling.behandlingNonNull()),
             harMedlemskapsperioderIForegåendeÅr = utledHarMedlemskaperioderIForegåendeÅr(behandlingsresultat),
-            minstebelopVerdi = minstebelop?.beloep,
-            minstebelopAar = minstebelop?.aar,
-            harMinstebelopPeriode = behandlingsresultat.trygdeavgiftsperioder.harPeriodeMedBeregningsregel(Avgiftsberegningsregel.MINSTEBELØP),
-            har25ProsentRegelPeriode = behandlingsresultat.trygdeavgiftsperioder.harPeriodeMedBeregningsregel(Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL),
+            minstebelopVerdi = minstebeløp?.beloep,
+            minstebelopAar = minstebeløp?.aar,
             trygdeavgiftsgrunnlag = mapTrygdeavgiftsgrunnlag(behandlingsresultat, trygdeavgiftMottaker),
+            trygdeavgiftFørsteÅr = trygdeavgiftPerÅr.førsteÅr,
+            trygdeavgiftAndreÅr = trygdeavgiftPerÅr.andreÅr,
         )
     }
 
@@ -100,13 +97,13 @@ class InnvilgelseFtrlMapper(
         val søknadsland = behandling.hentMottatteOpplysninger().mottatteOpplysningerData.soeknadsland
         val medlemskapsperiode = behandlingsresultat.medlemskapsperioder.single()
         val ukjentSluttdatoMedlemskapsperiode = hentUkjentSluttdatoMedlemskapsperiodeAvklartFakta(behandlingsresultat.hentBehandling().id)
-        val minstebelop = minstebeløpService.finnMinstebeløp(behandlingsresultat.trygdeavgiftsperioder)
+        val trygdeavgiftPerÅr = trygdeavgiftPerÅr(behandlingsresultat)
+        val minstebeløp = trygdeavgiftPerÅr.minstebeløpÅr?.let(minstebeløpService::hentMinstebeløp)
         val trygdeavgiftMottaker = utledTrygdeavgiftsmottaker(behandlingsresultat)
 
         return InnvilgelsePensjonistPliktigFtrl(
             brevbestilling = brevbestilling,
             behandlingstype = behandling.type,
-            avgiftsperioder = mapAvgiftsperioderPensjonist(behandlingsresultat),
             medlemskapsperiode = mapMedlemskapsPerioder(behandlingsresultat).single(),
             bestemmelse = medlemskapsperiode.hentBestemmelse(),
             trygdeavgiftMottaker = trygdeavgiftMottaker,
@@ -125,11 +122,11 @@ class InnvilgelseFtrlMapper(
             betalingsvalg = hentBetalingsvalg(behandling),
             harMedlemskapsperioderIForegåendeÅr = utledHarMedlemskaperioderIForegåendeÅr(behandlingsresultat),
             harKunMedlemskapsperioderIForegåendeÅr = utledHarKunMedlemskapsperioderIForegåendeÅr(behandlingsresultat),
-            minstebelopVerdi = minstebelop?.beloep,
-            minstebelopAar = minstebelop?.aar,
-            harMinstebelopPeriode = behandlingsresultat.trygdeavgiftsperioder.harPeriodeMedBeregningsregel(Avgiftsberegningsregel.MINSTEBELØP),
-            har25ProsentRegelPeriode = behandlingsresultat.trygdeavgiftsperioder.harPeriodeMedBeregningsregel(Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL),
+            minstebelopVerdi = minstebeløp?.beloep,
+            minstebelopAar = minstebeløp?.aar,
             trygdeavgiftsgrunnlag = mapTrygdeavgiftsgrunnlag(behandlingsresultat, trygdeavgiftMottaker),
+            trygdeavgiftFørsteÅr = trygdeavgiftPerÅr.førsteÅr,
+            trygdeavgiftAndreÅr = trygdeavgiftPerÅr.andreÅr,
         )
     }
 
@@ -347,32 +344,6 @@ class InnvilgelseFtrlMapper(
             ikkeTidligerePerioder = unleash.isEnabled(ToggleName.MELOSYS_FAKTURERINGSKOMPONENTEN_IKKE_TIDLIGERE_PERIODER),
         )
 
-    private fun mapAvgiftsperioderPensjonist(behandlingsresultat: Behandlingsresultat): List<AvgiftsperiodePensjonist> {
-        val gruppertePerioder = behandlingsresultat.trygdeavgiftsperioder
-            .filter { it.grunnlagInntekstperiode != null }
-            .groupBy { it.periodeTil.year }
-        val valgtÅr = TrygdeavgiftPerÅr.velgRelevantÅr(gruppertePerioder.keys, LocalDate.now().year)
-
-        return gruppertePerioder[valgtÅr]
-            ?.map {
-                AvgiftsperiodePensjonist(
-                    fom = it.periodeFra,
-                    tom = it.periodeTil,
-                    avgiftssats = it.trygdesats,
-                    avgiftPerMd = it.trygdeavgiftsbeløpMd.hentVerdi(),
-                    inntektskildetype = it.hentGrunnlagInntekstperiode().type.name,
-                    trygdedekning = it.trygdedekningForVisning().name,
-                    avgiftsdel = it.avgiftsdel,
-                    avgiftspliktigInntektPerMd = it.hentGrunnlagInntekstperiode().avgiftspliktigMndInntekt?.verdi ?: BigDecimal.ZERO,
-                    arbeidsgiveravgiftBetalt = SvarAlternativ.IKKE_RELEVANT,
-                    skatteplikt = it.hentGrunnlagSkatteforholdTilNorge().skatteplikttype == Skatteplikttype.SKATTEPLIKTIG,
-                    beregningsregel = it.beregningsregel,
-                )
-            }
-            ?.sortedByDescending { it.fom }
-            ?: emptyList()
-    }
-
     private fun mapTrygdeavtaleLand(landkoder: List<String>): List<String> =
         Trygdeavtale_myndighetsland.values().filter { landkoder.contains(it.kode) }.map { dokgenMapperDatahenter.hentLandnavnFraLandkode(it.kode) }
 
@@ -432,7 +403,4 @@ class InnvilgelseFtrlMapper(
 
     private fun Medlemskapsperiode.fomErFør(instant: Instant): Boolean =
         this.hentFom().isBefore(LocalDate.ofInstant(instant, ZoneId.systemDefault()))
-
-    private fun Collection<Trygdeavgiftsperiode>.harPeriodeMedBeregningsregel(regel: Avgiftsberegningsregel): Boolean =
-        any { it.beregningsregel == regel }
 }
