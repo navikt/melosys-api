@@ -628,6 +628,23 @@ class EosVedtakServiceKtTest {
         verify(exactly = 0) { melosysEventMulticaster.multicastEvent(ofType<VedtakMetadataLagretEvent>()) }
     }
 
+    @Test
+    fun `fattVedtak - innledningFritekst lagres på behandlingsresultat`() {
+        mockBehandlingsresultat()
+        leggTilLovvalgsperiode(InnvilgelsesResultat.INNVILGET, Lovvalgbestemmelser_883_2004.FO_883_2004_ART11_3A)
+        val request = FattVedtakRequest.Builder()
+            .medBehandlingsresultatType(Behandlingsresultattyper.FASTSATT_LOVVALGSLAND)
+            .medVedtakstype(Vedtakstyper.FØRSTEGANGSVEDTAK)
+            .medInnledningFritekst("<p>Innledning fritekst</p>")
+            .medBegrunnelseFritekst("Begrunnelse fritekst")
+            .build()
+
+        vedtakService.fattVedtak(behandling, request)
+
+        behandlingsresultat.innledningFritekst shouldBe "<p>Innledning fritekst</p>"
+        behandlingsresultat.begrunnelseFritekst shouldBe "Begrunnelse fritekst"
+    }
+
     private fun mockBehandlingsresultat() {
         every { behandlingsresultatService.hentBehandlingsresultat(BEHANDLING_ID) } returns behandlingsresultat
         every { behandlingsresultatService.lagre(any()) } returns behandlingsresultat

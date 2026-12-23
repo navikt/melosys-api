@@ -83,6 +83,33 @@ class DokgenServiceTest {
     }
 
     @Test
+    fun `produserUtkast for INNVILGELSE_EFTA_STORBRITANNIA skal videreføre innledningFritekst`() {
+        val brevbestillingDto = lagBrevbestillingDto(
+            Produserbaredokumenter.INNVILGELSE_EFTA_STORBRITANNIA,
+            Mottakerroller.BRUKER
+        ).apply {
+            innledningFritekst = "<p>Innledning fritekst</p>"
+            begrunnelseFritekst = "Begrunnelse fritekst"
+        }
+        val behandling = lagBehandling()
+        val mottaker = Mottaker.medRolle(Mottakerroller.BRUKER)
+        val brevbestillingSlot = slot<InnvilgelseEftaStorbritanniaBrevbestilling>()
+
+        every { behandlingService.hentBehandlingMedSaksopplysninger(behandlingId) } returns behandling
+        every { brevmottakerService.avklarMottakere(any(), any(), any(), any(), any()) } returns listOf(mottaker)
+        every { saksbehandlerService.hentNavnForIdent(any()) } returns "Saksbehandler Navn"
+        every { dokumentproduksjonsInfoMapper.hentMalnavn(any()) } returns "innvilgelse_efta_storbritannia"
+        every { dokgenMalMapper.mapBehandling(capture(brevbestillingSlot), any()) } returns mockk()
+        every { dokgenClient.lagPdf(any(), any(), any(), any()) } returns "PDF".toByteArray()
+        every { utledMottaksdato.getMottaksdato(any(), any()) } returns LocalDate.now()
+
+        dokgenService.produserUtkast(behandlingId, brevbestillingDto)
+
+        brevbestillingSlot.captured.innledningFritekst shouldBe "<p>Innledning fritekst</p>"
+        brevbestillingSlot.captured.begrunnelseFritekst shouldBe "Begrunnelse fritekst"
+    }
+
+    @Test
     fun `produserUtkast skal produsere pdf for bruker`() {
         val brevbestillingDto = lagBrevbestillingDto(
             Produserbaredokumenter.GENERELT_FRITEKSTBREV_BRUKER,
