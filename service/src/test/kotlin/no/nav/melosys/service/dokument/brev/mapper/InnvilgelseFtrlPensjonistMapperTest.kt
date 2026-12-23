@@ -5,7 +5,6 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldContainExactly
-import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldContainOnly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotBeEmpty
@@ -19,7 +18,6 @@ import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
 import no.nav.melosys.domain.*
 import no.nav.melosys.domain.avgift.Avgiftsberegningsregel
-import no.nav.melosys.domain.avgift.Avgiftsdel
 import no.nav.melosys.domain.avklartefakta.AvklartVirksomhet
 import no.nav.melosys.domain.brev.InnvilgelseFtrlYrkesaktivFrivilligBrevbestilling
 import no.nav.melosys.domain.kodeverk.*
@@ -538,21 +536,6 @@ internal class InnvilgelseFtrlPensjonistMapperTest {
             .beregningsregelForVisning shouldBe regel
     }
 
-    @Test
-    fun `mapPensjonistFrivillig sender avgiftsdel når 25 prosent-regelen splitter helse- og pensjonsdel`() {
-        val behandlingsresultat = lagPensjonistBehandlingsresultatMedBeregningsregel(
-            Medlemskapstyper.FRIVILLIG, Avgiftsberegningsregel.TJUEFEM_PROSENT_REGEL, listOf(Avgiftsdel.HELSE, Avgiftsdel.PENSJON)
-        )
-        mockHappyCase(behandlingsresultat)
-
-        innvilgelseFtrlMapper.mapPensjonistFrivillig(lagBrevbestilling()).trygdeavgiftFørsteÅr.shouldNotBeNull().apply {
-            avgiftsperioder.map { it.avgiftsdel }.shouldContainExactlyInAnyOrder(Avgiftsdel.HELSE, Avgiftsdel.PENSJON)
-            avgiftsperioder.map { it.trygdedekning }
-                .shouldContainOnly(Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_ANDRE_LEDD_HELSE_PENSJON_SYKE_FORELDREPENGER)
-            avgiftPerAvgiftsdel.map { it.avgiftsdel }.shouldContainExactly(Avgiftsdel.HELSE, Avgiftsdel.PENSJON)
-        }
-    }
-
     @ParameterizedTest
     @EnumSource(Avgiftsberegningsregel::class)
     fun `mapPensjonistPliktig sender beregningsregelen for visning av året`(regel: Avgiftsberegningsregel) {
@@ -683,7 +666,6 @@ internal class InnvilgelseFtrlPensjonistMapperTest {
     private fun lagPensjonistBehandlingsresultatMedBeregningsregel(
         medlemskapsType: Medlemskapstyper,
         regel: Avgiftsberegningsregel,
-        avgiftsdeler: List<Avgiftsdel?> = listOf(null)
     ): Behandlingsresultat = Behandlingsresultat.forTest {
         id = 1L
         behandling {
@@ -710,21 +692,18 @@ internal class InnvilgelseFtrlPensjonistMapperTest {
                 else Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_ANDRE_LEDD_HELSE_PENSJON_SYKE_FORELDREPENGER
             bestemmelse = if (medlemskapsType == Medlemskapstyper.PLIKTIG) Folketrygdloven_kap2_bestemmelser.FTRL_KAP2_2_1
                 else Folketrygdloven_kap2_bestemmelser.FTRL_KAP2_2_8_FØRSTE_LEDD_D
-            avgiftsdeler.forEach { del ->
-                trygdeavgiftsperiode {
-                    periodeFra = nå.minusYears(1).withMonth(1)
-                    periodeTil = nå.withMonth(4)
-                    trygdesats = BigDecimal(0.05)
-                    trygdeavgiftsbeløpMd = if (del == Avgiftsdel.PENSJON) BigDecimal(200.0) else BigDecimal(500.0)
-                    beregningsregel = regel
-                    avgiftsdel = del
-                    grunnlagInntekstperiode {
-                        fomDato = nå.minusYears(1).withMonth(1)
-                        tomDato = nå.withMonth(4)
-                    }
-                    grunnlagSkatteforholdTilNorge {
-                        skatteplikttype = Skatteplikttype.SKATTEPLIKTIG
-                    }
+            trygdeavgiftsperiode {
+                periodeFra = nå.minusYears(1).withMonth(1)
+                periodeTil = nå.withMonth(4)
+                trygdesats = BigDecimal(0.05)
+                trygdeavgiftsbeløpMd = BigDecimal(500.0)
+                beregningsregel = regel
+                grunnlagInntekstperiode {
+                    fomDato = nå.minusYears(1).withMonth(1)
+                    tomDato = nå.withMonth(4)
+                }
+                grunnlagSkatteforholdTilNorge {
+                    skatteplikttype = Skatteplikttype.SKATTEPLIKTIG
                 }
             }
         }
