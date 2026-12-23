@@ -345,7 +345,8 @@ public class DokgenService {
             case INNVILGELSE_EFTA_STORBRITANNIA -> new InnvilgelseEftaStorbritanniaBrevbestilling.Builder()
                 .medDistribusjonstype(Distribusjonstype.VEDTAK)
                 .medNyVurderingBakgrunn(brevbestillingDto.getNyVurderingBakgrunn())
-                .medBegrunnelseFritekst(brevbestillingDto.getBegrunnelseFritekst());
+                .medBegrunnelseFritekst(brevbestillingDto.getBegrunnelseFritekst())
+                .medTrygdeavgiftFritekst(brevbestillingDto.getTrygdeavgiftFritekst());
             case ORIENTERING_TIL_ARBEIDSGIVER_OM_VEDTAK -> new OrienteringTilArbeidsgiverOmVedtakBrevbestilling.Builder()
                 .medDistribusjonstype(Distribusjonstype.VIKTIG)
                 .medErInnvilgelse(brevbestillingDto.isErInnvilgelse());

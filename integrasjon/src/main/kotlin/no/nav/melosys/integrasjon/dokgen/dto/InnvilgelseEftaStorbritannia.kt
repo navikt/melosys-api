@@ -6,8 +6,11 @@ import tools.jackson.databind.ext.javatime.ser.LocalDateSerializer
 import no.nav.melosys.domain.brev.InnvilgelseEftaStorbritanniaBrevbestilling
 import no.nav.melosys.domain.dokument.felles.Periode
 import no.nav.melosys.domain.kodeverk.Mottakerroller
+import no.nav.melosys.domain.kodeverk.Trygdeavgiftmottaker
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingstema
 import no.nav.melosys.domain.kodeverk.behandlinger.Behandlingstyper
+import no.nav.melosys.integrasjon.dokgen.dto.innvilgelseftrl.TrygdeavgiftForÅrDto
+import java.math.BigDecimal
 import java.time.LocalDate
 
 class InnvilgelseEftaStorbritannia(
@@ -36,6 +39,17 @@ class InnvilgelseEftaStorbritannia(
     val anmodningsperiodeSvarType: String?,
     val begrunnelseFritekst: String?,
     val erArtikkel11_3_a_og_flereArbeidsland: Boolean?,
+    val trygdeavgiftMottaker: Trygdeavgiftmottaker?,
+    val fullmektigTrygdeavgift: String?,
+    val trygdeavgiftFritekst: String?,
+    val harLavSatsPgaAlder: Boolean,
+    val harMedlemskapsperioderIForegåendeÅr: Boolean,
+    val harKunMedlemskapsperioderIForegåendeÅr: Boolean,
+    val minstebelopVerdi: BigDecimal?,
+    val minstebelopAar: Int?,
+    val trygdeavgiftsgrunnlag: TrygdeavgiftsgrunnlagVedlegg?,
+    val trygdeavgiftFørsteÅr: TrygdeavgiftForÅrDto?,
+    val trygdeavgiftAndreÅr: TrygdeavgiftForÅrDto?,
 ) : DokgenDto(brevbestilling, Mottakerroller.BRUKER) {
     constructor(
         brevbestilling: InnvilgelseEftaStorbritanniaBrevbestilling,
@@ -60,6 +74,17 @@ class InnvilgelseEftaStorbritannia(
         anmodningsperiodeSvarType: String?,
         begrunnelseFritekst: String?,
         erArtikkel11_3_a_og_flereArbeidsland: Boolean?,
+        trygdeavgiftMottaker: Trygdeavgiftmottaker?,
+        fullmektigTrygdeavgift: String?,
+        trygdeavgiftFritekst: String?,
+        harLavSatsPgaAlder: Boolean,
+        harMedlemskapsperioderIForegåendeÅr: Boolean,
+        harKunMedlemskapsperioderIForegåendeÅr: Boolean,
+        minstebelopVerdi: BigDecimal?,
+        minstebelopAar: Int?,
+        trygdeavgiftsgrunnlag: TrygdeavgiftsgrunnlagVedlegg?,
+        trygdeavgiftFørsteÅr: TrygdeavgiftForÅrDto?,
+        trygdeavgiftAndreÅr: TrygdeavgiftForÅrDto?,
     ) : this(
         brevbestilling,
         datoMottatt = instantTilLocalDate(brevbestilling.forsendelseMottatt),
@@ -83,6 +108,17 @@ class InnvilgelseEftaStorbritannia(
         bosted,
         anmodningsperiodeSvarType,
         begrunnelseFritekst,
-        erArtikkel11_3_a_og_flereArbeidsland
+        erArtikkel11_3_a_og_flereArbeidsland,
+        trygdeavgiftMottaker,
+        fullmektigTrygdeavgift,
+        trygdeavgiftFritekst,
+        harLavSatsPgaAlder,
+        harMedlemskapsperioderIForegåendeÅr,
+        harKunMedlemskapsperioderIForegåendeÅr,
+        minstebelopVerdi,
+        minstebelopAar,
+        trygdeavgiftsgrunnlag,
+        trygdeavgiftFørsteÅr,
+        trygdeavgiftAndreÅr,
     )
 }

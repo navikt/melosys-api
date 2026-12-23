@@ -26,6 +26,7 @@ import no.nav.melosys.domain.kodeverk.Inntektskildetype.MISJONÆR
 import no.nav.melosys.domain.kodeverk.Medlemskapstyper
 import no.nav.melosys.domain.kodeverk.Skatteplikttype
 import no.nav.melosys.domain.kodeverk.Trygdedekninger
+import no.nav.melosys.domain.lovvalgsperiodeForTest
 import no.nav.melosys.domain.medlemskapsperiodeForTest
 import no.nav.melosys.integrasjon.dokgen.dto.innvilgelseftrl.AvgiftPerAvgiftsdelDto
 import no.nav.melosys.integrasjon.dokgen.dto.innvilgelseftrl.AvgiftssatsDto
@@ -278,6 +279,37 @@ class TrygdeavgiftPerÅrTest {
             periode(2027, TJUEFEM_PROSENT_REGEL, sats = null, beløp = 800, avgiftsdel = PENSJON),
         ).shouldBeNull()
         andreÅr(periode(2026, MINSTEBELØP, sats = null, beløp = 0), periode(2027, MINSTEBELØP, sats = null, beløp = 0)).shouldBeNull()
+    }
+
+    @Test
+    fun `fungerer når grunnlaget er en lovvalgsperiode i stedet for medlemskapsperiode`() {
+        val lovvalgsperiode = lovvalgsperiodeForTest {
+            fom = LocalDate.of(2026, 1, 1)
+            tom = LocalDate.of(2026, 12, 31)
+            dekning = Trygdedekninger.FULL_DEKNING_EOSFO
+        }
+        val avgiftsperiode = Trygdeavgiftsperiode.forTest {
+            periodeFra = LocalDate.of(2026, 1, 1)
+            periodeTil = LocalDate.of(2026, 12, 31)
+            trygdesats = BigDecimal("7.6")
+            trygdeavgiftsbeløpMd = BigDecimal(3800)
+            beregningsregel = ORDINÆR
+            grunnlagInntekstperiode {
+                type = Inntektskildetype.ARBEIDSINNTEKT
+                avgiftspliktigMndInntekt = Penger(50000.0)
+            }
+        }.apply {
+            grunnlagLovvalgsPeriode = lovvalgsperiode
+        }
+
+        val trygdeavgift = TrygdeavgiftPerÅr(listOf(avgiftsperiode))
+
+        trygdeavgift.førsteÅr.shouldNotBeNull().run {
+            år shouldBe 2026
+            beregningsregelForVisning shouldBe ORDINÆR
+            avgiftsperioder.single().trygdedekning shouldBe Trygdedekninger.FULL_DEKNING_EOSFO
+            avgiftssatser.single().trygdedekning shouldBe Trygdedekninger.FULL_DEKNING_EOSFO
+        }
     }
 
     @Test
