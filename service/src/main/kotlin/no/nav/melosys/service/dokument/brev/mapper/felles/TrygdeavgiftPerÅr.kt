@@ -16,8 +16,7 @@ import java.time.LocalDate
 
 /**
  * Trygdeavgiften i vedtaksbrev om medlemskap, delt i første år og eventuelt andre år. Andre år vises bare når det
- * har avgift eller minstebeløp, og beregnes etter en annen regel enn første år eller første år er uten avgift (for
- * eksempel fordi bruker er skattepliktig da).
+ * beregnes etter en annen regel enn første år.
  *
  * Hvert år beskrives etter én regel: 25 %-regelen hvis minst én avgiftsdel er beregnet etter den, ellers ordinær
  * sats hvis det er avgift, og ellers minstebeløpet. Avgiftsdel (helse og pensjon) er bare satt ved frivillig
@@ -31,11 +30,7 @@ internal class TrygdeavgiftPerÅr(trygdeavgiftsperioder: List<Trygdeavgiftsperio
         trygdeavgiftsperioder.groupBy { it.periodeFra.year }.toSortedMap()
 
     private val perioderIAndreÅr: List<Trygdeavgiftsperiode>? = perioderPerÅr.values.drop(1).firstOrNull()
-        ?.takeIf { andreÅr ->
-            val førsteÅr = perioderPerÅr.values.first()
-            !erUtenAvgift(andreÅr) &&
-                (beregningsregelForVisning(andreÅr) != beregningsregelForVisning(førsteÅr) || (!visAlleÅrSammen && erUtenAvgift(førsteÅr)))
-        }
+        ?.takeIf { !erUtenAvgift(it) && beregningsregelForVisning(it) != beregningsregelForVisning(perioderPerÅr.values.first()) }
 
     private val perioderIFørsteÅr: List<Trygdeavgiftsperiode> =
         if (visAlleÅrSammen && perioderIAndreÅr == null) trygdeavgiftsperioder else perioderPerÅr.values.firstOrNull().orEmpty()
@@ -132,10 +127,6 @@ internal class TrygdeavgiftPerÅr(trygdeavgiftsperioder: List<Trygdeavgiftsperio
         ).setScale(0, RoundingMode.DOWN)
     }
 
-    /** Under minstebeløpet er avgiften også 0, men det forklares med egen tekst i brevet. */
-    private fun erUtenAvgift(perioder: List<Trygdeavgiftsperiode>): Boolean =
-        perioder.all { it.beregningsregel == ORDINÆR && !it.harAvgift() }
-
     private fun beregningsregelForVisning(perioder: List<Trygdeavgiftsperiode>): Avgiftsberegningsregel = when {
         perioder.any { it.beregningsregel == TJUEFEM_PROSENT_REGEL } -> TJUEFEM_PROSENT_REGEL
         // Det er mulig å ha Ordinær + minstebeløp i samme perioder. Ønsker ordinærvisning i de tilfellene. AvgiftsperiodeDto har også beregningsregel.
@@ -147,7 +138,8 @@ internal class TrygdeavgiftPerÅr(trygdeavgiftsperioder: List<Trygdeavgiftsperio
     companion object {
         /**
          * Tar med inneværende år og året etter. Uten perioder i inneværende år brukes det siste året hvis alle er
-         * tidligere, ellers det første.
+         * tidligere, ellers det første. Er året uten avgift, for eksempel fordi bruker er skattepliktig, brukes det
+         * neste året med noe å vise.
          *
          * Trygdeavgiftsperioder uten inntektsgrunnlag kan oppstå fordi bruker er skattepliktig
          * (pliktig medlem, skattepliktig, ingen inntekt – se SkattepliktigTrygdeavgiftsperiodeSplitter.kt).
@@ -162,8 +154,14 @@ internal class TrygdeavgiftPerÅr(trygdeavgiftsperioder: List<Trygdeavgiftsperio
 
             val perioderPerÅr = perioderMedInntekt.groupBy { it.periodeFra.year }
             val relevantÅr = velgRelevantÅr(perioderPerÅr.keys, LocalDate.now().year)
-            return TrygdeavgiftPerÅr(perioderPerÅr[relevantÅr].orEmpty() + perioderPerÅr[relevantÅr + 1].orEmpty())
+            val førsteÅr = perioderPerÅr.keys.filter { it >= relevantÅr }.sorted()
+                .firstOrNull { !erUtenAvgift(perioderPerÅr.getValue(it)) } ?: relevantÅr
+            return TrygdeavgiftPerÅr(perioderPerÅr[førsteÅr].orEmpty() + perioderPerÅr[førsteÅr + 1].orEmpty())
         }
+
+        /** Under minstebeløpet er avgiften også 0, men det forklares med egen tekst i brevet. */
+        private fun erUtenAvgift(perioder: List<Trygdeavgiftsperiode>): Boolean =
+            perioder.all { it.beregningsregel == ORDINÆR && !it.harAvgift() }
 
         private fun velgRelevantÅr(tilgjengeligeÅr: Set<Int>, inneværendeÅr: Int): Int = when {
             inneværendeÅr in tilgjengeligeÅr -> inneværendeÅr

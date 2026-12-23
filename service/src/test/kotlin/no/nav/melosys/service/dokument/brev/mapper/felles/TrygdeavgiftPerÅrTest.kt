@@ -340,7 +340,7 @@ class TrygdeavgiftPerÅrTest {
     }
 
     @Test
-    fun `av viser begge årene når det er avgift neste år, men ikke i år fordi bruker er skattepliktig`() {
+    fun `av hopper over inneværende år når det er uten avgift, fordi bruker er skattepliktig`() {
         val iÅr = LocalDate.now().year
 
         TrygdeavgiftPerÅr.av(
@@ -351,14 +351,23 @@ class TrygdeavgiftPerÅrTest {
             ikkeTidligerePerioder = true,
         ).run {
             førsteÅr.shouldNotBeNull().run {
-                år shouldBe iÅr
-                avgiftsperioder.map { it.avgiftPerMd } shouldBe listOf(BigDecimal(0))
-            }
-            andreÅr.shouldNotBeNull().run {
                 år shouldBe iÅr + 1
                 avgiftsperioder.map { it.avgiftPerMd } shouldBe listOf(BigDecimal(4560))
             }
+            andreÅr.shouldBeNull()
         }
+    }
+
+    @Test
+    fun `av beholder inneværende år når det er under minstebeløpet, eller når ingen senere år har avgift`() {
+        val iÅr = LocalDate.now().year
+        val utenAvgiftIÅr = periode(iÅr, ORDINÆR, sats = "0", beløp = 0)
+        fun førsteÅr(vararg perioder: Trygdeavgiftsperiode) =
+            TrygdeavgiftPerÅr.av(perioder.toList(), ikkeTidligerePerioder = true).førsteÅr.shouldNotBeNull().år
+
+        førsteÅr(periode(iÅr, MINSTEBELØP, sats = null, beløp = 0), periode(iÅr + 1, ORDINÆR, sats = "7.6", beløp = 4560)) shouldBe iÅr
+        førsteÅr(utenAvgiftIÅr, periode(iÅr + 1, ORDINÆR, sats = "0", beløp = 0)) shouldBe iÅr
+        førsteÅr(periode(iÅr - 1, ORDINÆR, sats = "7.6", beløp = 4560), utenAvgiftIÅr) shouldBe iÅr
     }
 
     @Test
