@@ -98,6 +98,7 @@ internal class TrygdeavgiftPerÅr(trygdeavgiftsperioder: List<Trygdeavgiftsperio
             beregningsregel = beregningsregel,
             trygdedekning = hentGrunnlagMedlemskapsperiode().hentTrygdedekning(),
             avgiftsdel = avgiftsdel,
+            harSammenslåtteInntektskilder = harSammenslåtteInntektskilder,
         )
     }
 
@@ -132,5 +133,33 @@ internal class TrygdeavgiftPerÅr(trygdeavgiftsperioder: List<Trygdeavgiftsperio
         perioder.any { it.beregningsregel == ORDINÆR && it.harAvgift() } -> ORDINÆR
         perioder.any { it.beregningsregel == MINSTEBELØP } -> MINSTEBELØP
         else -> ORDINÆR
+    }
+
+    companion object {
+        /**
+         * Tar med inneværende år og året etter. Uten perioder i inneværende år brukes det siste året hvis alle er
+         * tidligere, ellers det første.
+         *
+         * Trygdeavgiftsperioder uten inntektsgrunnlag kan oppstå fordi bruker er skattepliktig
+         * (pliktig medlem, skattepliktig, ingen inntekt – se SkattepliktigTrygdeavgiftsperiodeSplitter.kt).
+         * De har ingen avgift og ingen inntektskilde å vise i beregningstabellen, og kan ikke mappes
+         * til avgiftsperiode-DTO-ene som krever inntektskildetype.
+         *
+         * @param ikkeTidligerePerioder togglen for tidligere perioder. Er den av, tas alle periodene med.
+         */
+        fun av(trygdeavgiftsperioder: Collection<Trygdeavgiftsperiode>, ikkeTidligerePerioder: Boolean): TrygdeavgiftPerÅr {
+            val perioderMedInntekt = trygdeavgiftsperioder.filter { it.grunnlagInntekstperiode != null }
+            if (!ikkeTidligerePerioder) return TrygdeavgiftPerÅr(perioderMedInntekt, visAlleÅrSammen = true)
+
+            val perioderPerÅr = perioderMedInntekt.groupBy { it.periodeFra.year }
+            val relevantÅr = velgRelevantÅr(perioderPerÅr.keys, LocalDate.now().year)
+            return TrygdeavgiftPerÅr(perioderPerÅr[relevantÅr].orEmpty() + perioderPerÅr[relevantÅr + 1].orEmpty())
+        }
+
+        fun velgRelevantÅr(tilgjengeligeÅr: Set<Int>, inneværendeÅr: Int): Int = when {
+            inneværendeÅr in tilgjengeligeÅr -> inneværendeÅr
+            tilgjengeligeÅr.all { it < inneværendeÅr } -> tilgjengeligeÅr.maxOrNull() ?: inneværendeÅr
+            else -> tilgjengeligeÅr.minOrNull() ?: inneværendeÅr
+        }
     }
 }

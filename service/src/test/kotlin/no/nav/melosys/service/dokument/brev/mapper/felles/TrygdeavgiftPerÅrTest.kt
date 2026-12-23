@@ -2,6 +2,7 @@ package no.nav.melosys.service.dokument.brev.mapper.felles
 
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -211,12 +212,15 @@ class TrygdeavgiftPerÅrTest {
             }
         }
 
-        TrygdeavgiftPerÅr(listOf(énInntektskilde, flereInntektskilder, toInntekterAvSammeType)).førsteÅr.shouldNotBeNull()
-            .avgiftssatser.shouldContainExactly(
-                sats(2026, null, TJUEFEM_PROSENT_REGEL, INNTEKT_FRA_UTLANDET, null, harSammenslåtteInntektskilder = true),
-                sats(2026, null, TJUEFEM_PROSENT_REGEL, ARBEIDSINNTEKT_FRA_NORGE, HELSE),
-                sats(2026, null, TJUEFEM_PROSENT_REGEL, null, PENSJON, harSammenslåtteInntektskilder = true),
-            )
+        val førsteÅr = TrygdeavgiftPerÅr(listOf(énInntektskilde, flereInntektskilder, toInntekterAvSammeType)).førsteÅr.shouldNotBeNull()
+
+        førsteÅr.avgiftssatser.shouldContainExactly(
+            sats(2026, null, TJUEFEM_PROSENT_REGEL, INNTEKT_FRA_UTLANDET, null, harSammenslåtteInntektskilder = true),
+            sats(2026, null, TJUEFEM_PROSENT_REGEL, ARBEIDSINNTEKT_FRA_NORGE, HELSE),
+            sats(2026, null, TJUEFEM_PROSENT_REGEL, null, PENSJON, harSammenslåtteInntektskilder = true),
+        )
+        førsteÅr.avgiftsperioder.map { it.avgiftsdel to it.harSammenslåtteInntektskilder } shouldContainExactlyInAnyOrder
+            listOf(null to true, HELSE to false, PENSJON to true)
     }
 
     @Test
@@ -274,6 +278,56 @@ class TrygdeavgiftPerÅrTest {
             periode(2027, TJUEFEM_PROSENT_REGEL, sats = null, beløp = 800, avgiftsdel = PENSJON),
         ).shouldBeNull()
         andreÅr(periode(2026, MINSTEBELØP, sats = null, beløp = 0), periode(2027, MINSTEBELØP, sats = null, beløp = 0)).shouldBeNull()
+    }
+
+    @Test
+    fun `av tar med inneværende år og året etter, og ikke tidligere år`() {
+        val iÅr = LocalDate.now().year
+
+        TrygdeavgiftPerÅr.av(
+            listOf(
+                periode(iÅr - 1, ORDINÆR, sats = "7.7", beløp = 1000),
+                periode(iÅr, TJUEFEM_PROSENT_REGEL, sats = null, beløp = 700),
+                periode(iÅr + 1, ORDINÆR, sats = "7.7", beløp = 1000),
+            ),
+            ikkeTidligerePerioder = true,
+        ).run {
+            førsteÅr.shouldNotBeNull().år shouldBe iÅr
+            andreÅr.shouldNotBeNull().år shouldBe iÅr + 1
+        }
+    }
+
+    @Test
+    fun `av bruker siste år når alle periodene er tidligere, og første år når alle er fremtidige`() {
+        val iÅr = LocalDate.now().year
+        fun førsteÅr(vararg år: Int) =
+            TrygdeavgiftPerÅr.av(år.map { periode(it, ORDINÆR, sats = "7.7", beløp = 1000) }, ikkeTidligerePerioder = true).førsteÅr?.år
+
+        førsteÅr(iÅr - 3, iÅr - 2) shouldBe iÅr - 2
+        førsteÅr(iÅr + 1, iÅr + 2) shouldBe iÅr + 1
+    }
+
+    @Test
+    fun `av tar med alle årene når togglen for tidligere perioder er av`() {
+        val iÅr = LocalDate.now().year
+
+        TrygdeavgiftPerÅr.av(
+            listOf(iÅr - 1, iÅr).map { periode(it, ORDINÆR, sats = "7.7", beløp = 1000) },
+            ikkeTidligerePerioder = false,
+        ).førsteÅr.shouldNotBeNull().avgiftsperioder.map { it.fom.year } shouldBe listOf(iÅr - 1, iÅr)
+    }
+
+    @Test
+    fun `av ser bort fra perioder uten inntekt`() {
+        val utenInntekt = Trygdeavgiftsperiode(
+            periodeFra = LocalDate.of(LocalDate.now().year, 1, 1),
+            periodeTil = LocalDate.of(LocalDate.now().year, 12, 31),
+            trygdeavgiftsbeløpMd = Penger(0.0),
+            trygdesats = BigDecimal.ZERO,
+            grunnlagInntekstperiode = null,
+        )
+
+        TrygdeavgiftPerÅr.av(listOf(utenInntekt), ikkeTidligerePerioder = true).førsteÅr.shouldBeNull()
     }
 
     private fun periode(
