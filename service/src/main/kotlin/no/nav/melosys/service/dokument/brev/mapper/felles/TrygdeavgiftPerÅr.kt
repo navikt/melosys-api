@@ -16,7 +16,8 @@ import java.time.LocalDate
 
 /**
  * Trygdeavgiften i vedtaksbrev om medlemskap, delt i første år og eventuelt andre år. Andre år vises bare når det
- * beregnes etter en annen regel enn første år.
+ * har avgift eller minstebeløp, og beregnes etter en annen regel enn første år eller første år er uten avgift (for
+ * eksempel fordi bruker er skattepliktig da).
  *
  * Hvert år beskrives etter én regel: 25 %-regelen hvis minst én avgiftsdel er beregnet etter den, ellers ordinær
  * sats hvis det er avgift, og ellers minstebeløpet. Avgiftsdel (helse og pensjon) er bare satt ved frivillig
@@ -30,7 +31,11 @@ internal class TrygdeavgiftPerÅr(trygdeavgiftsperioder: List<Trygdeavgiftsperio
         trygdeavgiftsperioder.groupBy { it.periodeFra.year }.toSortedMap()
 
     private val perioderIAndreÅr: List<Trygdeavgiftsperiode>? = perioderPerÅr.values.drop(1).firstOrNull()
-        ?.takeIf { beregningsregelForVisning(it) != beregningsregelForVisning(perioderPerÅr.values.first()) }
+        ?.takeIf { andreÅr ->
+            val førsteÅr = perioderPerÅr.values.first()
+            !erUtenAvgift(andreÅr) &&
+                (beregningsregelForVisning(andreÅr) != beregningsregelForVisning(førsteÅr) || (!visAlleÅrSammen && erUtenAvgift(førsteÅr)))
+        }
 
     private val perioderIFørsteÅr: List<Trygdeavgiftsperiode> =
         if (visAlleÅrSammen && perioderIAndreÅr == null) trygdeavgiftsperioder else perioderPerÅr.values.firstOrNull().orEmpty()
@@ -126,6 +131,10 @@ internal class TrygdeavgiftPerÅr(trygdeavgiftsperioder: List<Trygdeavgiftsperio
             totalavgift
         ).setScale(0, RoundingMode.DOWN)
     }
+
+    /** Under minstebeløpet er avgiften også 0, men det forklares med egen tekst i brevet. */
+    private fun erUtenAvgift(perioder: List<Trygdeavgiftsperiode>): Boolean =
+        perioder.all { it.beregningsregel == ORDINÆR && !it.harAvgift() }
 
     private fun beregningsregelForVisning(perioder: List<Trygdeavgiftsperiode>): Avgiftsberegningsregel = when {
         perioder.any { it.beregningsregel == TJUEFEM_PROSENT_REGEL } -> TJUEFEM_PROSENT_REGEL
