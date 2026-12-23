@@ -79,7 +79,10 @@ internal class InnvilgelseEftaStorbritanniaMapperTest {
     private val iÅr = LocalDate.now().year
 
     private val fakeUnleash = FakeUnleash().apply {
-        enable(ToggleName.MELOSYS_FAKTURERINGSKOMPONENTEN_IKKE_TIDLIGERE_PERIODER)
+        enable(
+            ToggleName.MELOSYS_FAKTURERINGSKOMPONENTEN_IKKE_TIDLIGERE_PERIODER,
+            ToggleName.MELOSYS_ARBEID_KUN_NORGE_FORSKUDDSFAKTURERING,
+        )
     }
 
     private val innvilgelseEftaStorbritanniaMapper by lazy {
@@ -495,6 +498,16 @@ internal class InnvilgelseEftaStorbritanniaMapperTest {
             harKunMedlemskapsperioderIForegåendeÅr.shouldBeTrue()
             trygdeavgiftFørsteÅr.shouldBeNull()
             trygdeavgiftsgrunnlag.shouldBeNull()
+        }
+    }
+
+    @Test
+    fun `ARBEID_KUN_NORGE med kun foregående år beholder den gamle teksten når togglen for trygdeavgift er av`() {
+        fakeUnleash.disable(ToggleName.MELOSYS_ARBEID_KUN_NORGE_FORSKUDDSFAKTURERING)
+
+        mapArbeidKunNorge(årFom = iÅr - 1, årTom = iÅr - 1, avgiftsperioder = emptyList()).run {
+            harKunMedlemskapsperioderIForegåendeÅr.shouldBeFalse()
+            trygdeavgiftMottaker.shouldBeNull()
         }
     }
 

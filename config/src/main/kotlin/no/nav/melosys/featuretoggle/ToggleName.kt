@@ -19,6 +19,7 @@ object ToggleName {
     const val MELOSYS_ADMINISTRASJON = "melosys.administrasjon"
     const val MELOSYS_TILDEL_OPPGAVE = "melosys.tildel_oppgave"
     const val MELOSYS_AVTALELAND_FORSKUDDSFAKTURERING = "melosys.avtaleland.forskuddsfakturering"
+    const val MELOSYS_ARBEID_KUN_NORGE_FORSKUDDSFAKTURERING = "melosys.arbeid-kun-norge.forskuddsfakturering"
     const val MELOSYS_ARTIKKEL_16_FORSKUDDSFAKTURERING = "melosys.artikkel_16.forskuddsfakturering"
     const val MELOSYS_VEDLEGG_TRYGDEAVGIFTSGRUNNLAG = "melosys.vedlegg.trygdeavgiftsgrunnlag"
 }

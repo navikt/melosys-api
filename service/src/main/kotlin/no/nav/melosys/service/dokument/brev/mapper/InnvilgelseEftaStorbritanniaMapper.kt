@@ -73,7 +73,10 @@ class InnvilgelseEftaStorbritanniaMapper(
 
         val erArbeidKunNorge = behandling.tema == Behandlingstema.ARBEID_KUN_NORGE
         val harMedlemskapsperioderIForegåendeÅr = erArbeidKunNorge && utledHarMedlemskapsperioderIForegåendeÅr(behandlingsresultat)
-        val harKunMedlemskapsperioderIForegåendeÅr = erArbeidKunNorge && utledHarKunMedlemskapsperioderIForegåendeÅr(behandlingsresultat)
+        // Uten beregnet avgift er det bare togglen som skiller saker med trygdeavgiftssteg fra dem som skal ha den gamle teksten.
+        val harKunMedlemskapsperioderIForegåendeÅr = erArbeidKunNorge &&
+            unleash.isEnabled(ToggleName.MELOSYS_ARBEID_KUN_NORGE_FORSKUDDSFAKTURERING) &&
+            utledHarKunMedlemskapsperioderIForegåendeÅr(behandlingsresultat)
         val trygdeavgiftsperioder = if (erArbeidKunNorge && !harKunMedlemskapsperioderIForegåendeÅr) {
             behandlingsresultat.trygdeavgiftsperioder
         } else {
