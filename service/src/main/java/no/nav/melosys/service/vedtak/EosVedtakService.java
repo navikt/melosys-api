@@ -118,7 +118,7 @@ public class EosVedtakService implements FattVedtakInterface {
         } else {
             var fritekst = request.getFritekst() == null ? request.getBegrunnelseFritekst() : request.getFritekst();
 
-            oppdaterBehandlingsresultat(behandlingsresultat, request.getVedtakstype(), fritekst, request.getNyVurderingBakgrunn());
+            oppdaterBehandlingsresultat(behandlingsresultat, request.getVedtakstype(), request.getInnledningFritekst(), fritekst, request.getNyVurderingBakgrunn());
             Collection<Land_iso2> alleLandkoder = landvelgerService.hentUtenlandskTrygdemyndighetsland(behandling.getId());
             log.debug("Behandling {}: alle arbeidsland={}", behandlingID, alleLandkoder.stream().map(Land_iso2::getKode).toList());
             Set<String> mottakerinstitusjoner = avklarMottakerInstitusjoner(behandling, request.getMottakerinstitusjoner(),
@@ -133,6 +133,7 @@ public class EosVedtakService implements FattVedtakInterface {
 
     private void oppdaterBehandlingsresultat(Behandlingsresultat behandlingsresultat,
                                              Vedtakstyper vedtakstype,
+                                             String innledningFritekst,
                                              String behandlingresultatBegrunnelseFritekst,
                                              String nyVurderingBakgrunn) {
         final Behandling behandling = behandlingsresultat.getBehandling();
@@ -142,6 +143,7 @@ public class EosVedtakService implements FattVedtakInterface {
 
         behandlingsresultat.setNyVurderingBakgrunn(nyVurderingBakgrunn);
         behandlingsresultat.settVedtakMetadata(vedtakstype, LocalDate.now().plusWeeks(FRIST_KLAGE_UKER));
+        behandlingsresultat.setInnledningFritekst(innledningFritekst);
         behandlingsresultat.setBegrunnelseFritekst(behandlingresultatBegrunnelseFritekst);
         behandlingsresultat.setFastsattAvLand(Land_iso2.NO);
         behandlingsresultatService.lagre(behandlingsresultat);
