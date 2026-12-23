@@ -20,6 +20,7 @@ class InformasjonTrygdeavgift(
     @JsonFormat(shape = JsonFormat.Shape.STRING)
     val tomDato: LocalDate,
     val bostedLand: String,
+    val innledningFritekst: String?,
     val begrunnelseFritekst: String?,
     val trygdeavgiftMottaker: Trygdeavgiftmottaker?,
     val erNordisk: Boolean,

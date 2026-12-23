@@ -65,7 +65,10 @@ class InformasjonTrygdeavgiftMapper(
             fomDato = fomDato,
             tomDato = tomDato,
             bostedLand = førstePeriode.bostedLandkode.beskrivelse,
-            begrunnelseFritekst = behandlingsresultat.begrunnelseFritekst,
+            innledningFritekst = behandlingsresultat.innledningFritekst?.ifBlank { null },
+            // Fritekst om trygdeavgift ble tidligere lagret som begrunnelse. Åpne behandlinger kan fortsatt ha den der.
+            begrunnelseFritekst = (behandlingsresultat.trygdeavgiftFritekst ?: behandlingsresultat.begrunnelseFritekst)
+                ?.ifBlank { null },
             trygdeavgiftMottaker = trygdeavgiftMottaker,
             erNordisk = NordiskeLand.erNordiskLand(førstePeriode.bostedLandkode),
             betalingsvalg = hentBetalingsvalg(behandlingsresultat.hentBehandling()),

@@ -25,6 +25,8 @@ import no.nav.melosys.service.helseutgiftdekkesperiode.HelseutgiftDekkesPeriodeS
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -70,6 +72,7 @@ internal class InformasjonTrygdeavgiftMapperTest {
         unleash.enableAll()
         val behandlingsresultat = Behandlingsresultat.forTest {
             id = 1L
+            innledningFritekst = "<p>Egen innledning</p>"
             behandling {
                 id = 1L
                 tema = Behandlingstema.PENSJONIST
@@ -124,6 +127,7 @@ internal class InformasjonTrygdeavgiftMapperTest {
             trygdeavgiftMottaker shouldBe Trygdeavgiftmottaker.TRYGDEAVGIFT_BETALES_TIL_NAV
             betalingsvalg shouldBe Betalingstype.TREKK
             bostedLand shouldBe "Danmark"
+            innledningFritekst shouldBe "<p>Egen innledning</p>"
             erNordisk shouldBe true
             avgiftsperioder shouldHaveSize 2
             erSkattemessigEmigrert shouldBe false
@@ -626,6 +630,39 @@ internal class InformasjonTrygdeavgiftMapperTest {
             avgiftsperioder.shouldNotBeEmpty()
             avgiftsperioder.all { it.beregningsregel == Avgiftsberegningsregel.ORDINÆR }.shouldBeTrue()
         }
+    }
+
+    @Test
+    fun `mapInformasjonTrygdeavgift sender null når innledningFritekst er tom, fordi dokgen avviser tom tekst`() {
+        val behandlingsresultat = lagBehandlingsresultatMedBeregningsregel(Avgiftsberegningsregel.ORDINÆR).apply {
+            innledningFritekst = ""
+        }
+        mockHappyCase(behandlingsresultat)
+
+        informasjonTrygdeavgiftMapper.mapInformasjonTrygdeavgift(lagBrevbestilling()).innledningFritekst shouldBe null
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        nullValues = ["null"],
+        value = [
+            "<p>Om trygdeavgift</p>, null, <p>Om trygdeavgift</p>",
+            "null, <p>Lagret som begrunnelse</p>, <p>Lagret som begrunnelse</p>",
+            "'', <p>Lagret som begrunnelse</p>, null",
+        ]
+    )
+    fun `mapInformasjonTrygdeavgift bruker fritekst om trygdeavgift, og begrunnelsen når den mangler`(
+        trygdeavgiftFritekst: String?,
+        begrunnelseFritekst: String?,
+        forventet: String?,
+    ) {
+        val behandlingsresultat = lagBehandlingsresultatMedBeregningsregel(Avgiftsberegningsregel.ORDINÆR).apply {
+            this.trygdeavgiftFritekst = trygdeavgiftFritekst
+            this.begrunnelseFritekst = begrunnelseFritekst
+        }
+        mockHappyCase(behandlingsresultat)
+
+        informasjonTrygdeavgiftMapper.mapInformasjonTrygdeavgift(lagBrevbestilling()).begrunnelseFritekst shouldBe forventet
     }
 
     private fun lagBehandlingsresultatMedBeregningsregel(regel: Avgiftsberegningsregel): Behandlingsresultat {
