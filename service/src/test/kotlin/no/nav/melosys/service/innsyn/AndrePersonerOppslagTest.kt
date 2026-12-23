@@ -102,14 +102,14 @@ class AndrePersonerOppslagTest {
         verify(exactly = 1) { persondataService.hentAdressebeskyttelser(any(), any()) }
     }
 
-    /** Som PDLClient: svarer etter [sekunder], eller gir opp ved tidsgrensen. */
+    /** Som PDLClient: svarer etter [sekunder], eller gir opp når hele tidsgrensen er brukt. */
     private fun pdlSomBrukerSekunder(sekunder: Long, tidsgrense: Duration): List<Adressebeskyttelse> {
         val svartid = Duration.ofSeconds(sekunder)
         if (tidsgrense < svartid) {
-            Thread.sleep(tidsgrense.toMillis())
+            Thread.sleep(tidsgrense)
             throw IllegalStateException("Timeout on blocking read")
         }
-        Thread.sleep(svartid.toMillis())
+        Thread.sleep(svartid)
         return emptyList()
     }
 
