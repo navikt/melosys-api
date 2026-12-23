@@ -281,6 +281,28 @@ class TrygdeavgiftPerÅrTest {
     }
 
     @Test
+    fun `dekningen er slått sammen når avgiften gjelder medlemskapsperioder med ulik dekning`() {
+        val trygdeavgiftsperiode = periode(2026, TJUEFEM_PROSENT_REGEL, sats = null, beløp = 700, inntektskildetype = MISJONÆR)
+        listOf(Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_B_PENSJON, Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_A_HELSE)
+            .forEachIndexed { indeks, dekning ->
+                trygdeavgiftsperiode.leggTilGrunnlag(
+                    grunnlag(trygdeavgiftsperiode, MISJONÆR).apply {
+                        id = indeks + 1L
+                        medlemskapsperiode = medlemskapsperiodeForTest { trygdedekning = dekning }
+                    }
+                )
+            }
+        trygdeavgiftsperiode.grunnlagMedlemskapsperiode = medlemskapsperiodeForTest {
+            trygdedekning = Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_A_HELSE
+        }
+
+        TrygdeavgiftPerÅr(listOf(trygdeavgiftsperiode)).førsteÅr.shouldNotBeNull().run {
+            avgiftsperioder.single().trygdedekning shouldBe Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_HELSE_PENSJON
+            avgiftssatser.single().trygdedekning shouldBe Trygdedekninger.FTRL_2_9_FØRSTE_LEDD_C_HELSE_PENSJON
+        }
+    }
+
+    @Test
     fun `av tar med inneværende år og året etter, og ikke tidligere år`() {
         val iÅr = LocalDate.now().year
 

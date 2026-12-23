@@ -6,6 +6,7 @@ import no.nav.melosys.domain.Lovvalgsperiode
 import no.nav.melosys.domain.Medlemskapsperiode
 import no.nav.melosys.domain.helseutgiftdekkesperiode.HelseutgiftDekkesPeriode
 import no.nav.melosys.domain.jpa.BeregningsdetaljerKonverter
+import no.nav.melosys.domain.kodeverk.Trygdedekninger
 import no.nav.melosys.exception.FunksjonellException
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -75,6 +76,25 @@ class Trygdeavgiftsperiode(
 
     fun hentGrunnlagAvgiftsperiode(): AvgiftspliktigPeriode =
         grunnlagMedlemskapsperiode ?: grunnlagHelseutgiftDekkesPeriode ?: grunnlagLovvalgsPeriode ?: error("grunnlagAvgiftsperiode er null")
+
+    /**
+     * Trygdedekningen avgiften gjelder for, slik den vises for saksbehandler og i brev.
+     *
+     * Misjonærinntekt vurderes samlet for hele året etter 25 %-regelen og minstebeløpet. Resultatet kan da gjelde flere
+     * medlemskapsperioder med ulik dekning, mens [grunnlagMedlemskapsperiode] bare peker på den siste. Dekningene slås
+     * derfor sammen, for eksempel pensjonsdel og helsedel til helse- og pensjonsdel.
+     *
+     * Pliktig medlemskap har ingen samlet dekning, så der vises dekningen til den siste perioden.
+     */
+    fun trygdedekningForVisning(): Trygdedekninger {
+        val dekningForSisteGrunnlag = hentGrunnlagAvgiftsperiode().hentTrygdedekning()
+        if (avgiftsdel != null || beregningsregel == Avgiftsberegningsregel.ORDINÆR) return dekningForSisteGrunnlag
+
+        val dekninger = grunnlagListe.map { it.hentAvgiftspliktigperiode().hentTrygdedekning() }.toSet()
+        if (dekninger.size <= 1) return dekningForSisteGrunnlag
+
+        return SamletTrygdedekning.slåSammen(dekninger) ?: dekningForSisteGrunnlag
+    }
 
     fun hentGrunnlagInntekstperiode(): Inntektsperiode =
         grunnlagInntekstperiode ?: error("grunnlagInntekstperiode er påkrevd for Trygdeavgiftsperiode")

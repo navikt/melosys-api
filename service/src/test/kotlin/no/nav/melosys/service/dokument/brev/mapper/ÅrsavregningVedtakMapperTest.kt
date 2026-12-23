@@ -821,6 +821,7 @@ class ÅrsavregningVedtakMapperTest {
     private fun lagGrunnlag(trygdeavgiftsperiode: Trygdeavgiftsperiode, inntektskildetype: Inntektskildetype) =
         TrygdeavgiftsperiodeGrunnlag(
             trygdeavgiftsperiode = trygdeavgiftsperiode,
+            medlemskapsperiode = trygdeavgiftsperiode.grunnlagMedlemskapsperiode,
             inntektsperiode = inntektForTest {
                 fomDato = LocalDate.of(2024, 1, 1)
                 tomDato = LocalDate.of(2024, 12, 31)
