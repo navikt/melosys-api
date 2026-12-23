@@ -25,6 +25,8 @@ import no.nav.melosys.service.helseutgiftdekkesperiode.HelseutgiftDekkesPeriodeS
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -638,6 +640,29 @@ internal class InformasjonTrygdeavgiftMapperTest {
         mockHappyCase(behandlingsresultat)
 
         informasjonTrygdeavgiftMapper.mapInformasjonTrygdeavgift(lagBrevbestilling()).innledningFritekst shouldBe null
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        nullValues = ["null"],
+        value = [
+            "<p>Om trygdeavgift</p>, null, <p>Om trygdeavgift</p>",
+            "null, <p>Lagret som begrunnelse</p>, <p>Lagret som begrunnelse</p>",
+            "'', <p>Lagret som begrunnelse</p>, null",
+        ]
+    )
+    fun `mapInformasjonTrygdeavgift bruker fritekst om trygdeavgift, og begrunnelsen når den mangler`(
+        trygdeavgiftFritekst: String?,
+        begrunnelseFritekst: String?,
+        forventet: String?,
+    ) {
+        val behandlingsresultat = lagBehandlingsresultatMedBeregningsregel(Avgiftsberegningsregel.ORDINÆR).apply {
+            this.trygdeavgiftFritekst = trygdeavgiftFritekst
+            this.begrunnelseFritekst = begrunnelseFritekst
+        }
+        mockHappyCase(behandlingsresultat)
+
+        informasjonTrygdeavgiftMapper.mapInformasjonTrygdeavgift(lagBrevbestilling()).begrunnelseFritekst shouldBe forventet
     }
 
     private fun lagBehandlingsresultatMedBeregningsregel(regel: Avgiftsberegningsregel): Behandlingsresultat {
