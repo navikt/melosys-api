@@ -3,6 +3,7 @@ package no.nav.melosys.domain.brev
 class InnvilgelseEftaStorbritanniaBrevbestilling : DokgenBrevbestilling {
     var innledningFritekst: String? = null
     var begrunnelseFritekst: String? = null
+    var trygdeavgiftFritekst: String? = null
     var innvilgelseFritekst: String? = null
     var nyVurderingBakgrunn: String? = null
 
@@ -11,6 +12,7 @@ class InnvilgelseEftaStorbritanniaBrevbestilling : DokgenBrevbestilling {
     private constructor(builder: Builder) : super(builder) {
         this.innledningFritekst = builder.innledningFritekst
         this.begrunnelseFritekst = builder.begrunnelseFritekst
+        this.trygdeavgiftFritekst = builder.trygdeavgiftFritekst
         this.innvilgelseFritekst = builder.innvilgelseFritekst
         this.nyVurderingBakgrunn = builder.nyVurderingBakgrunn
     }
@@ -22,6 +24,7 @@ class InnvilgelseEftaStorbritanniaBrevbestilling : DokgenBrevbestilling {
     class Builder : DokgenBrevbestilling.Builder<Builder> {
         internal var innledningFritekst: String? = null
         internal var begrunnelseFritekst: String? = null
+        internal var trygdeavgiftFritekst: String? = null
         internal var innvilgelseFritekst: String? = null
         internal var nyVurderingBakgrunn: String? = null
 
@@ -30,6 +33,7 @@ class InnvilgelseEftaStorbritanniaBrevbestilling : DokgenBrevbestilling {
         constructor(innvilgelseBrevbestilling: InnvilgelseEftaStorbritanniaBrevbestilling) : super(innvilgelseBrevbestilling) {
             this.innledningFritekst = innvilgelseBrevbestilling.innledningFritekst
             this.begrunnelseFritekst = innvilgelseBrevbestilling.begrunnelseFritekst
+            this.trygdeavgiftFritekst = innvilgelseBrevbestilling.trygdeavgiftFritekst
             this.innvilgelseFritekst = innvilgelseBrevbestilling.innvilgelseFritekst
             this.nyVurderingBakgrunn = innvilgelseBrevbestilling.nyVurderingBakgrunn
         }
@@ -41,6 +45,11 @@ class InnvilgelseEftaStorbritanniaBrevbestilling : DokgenBrevbestilling {
 
         fun medBegrunnelseFritekst(begrunnelseFritekst: String?): Builder {
             this.begrunnelseFritekst = begrunnelseFritekst
+            return this
+        }
+
+        fun medTrygdeavgiftFritekst(trygdeavgiftFritekst: String?): Builder {
+            this.trygdeavgiftFritekst = trygdeavgiftFritekst
             return this
         }
 

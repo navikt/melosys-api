@@ -129,6 +129,12 @@ class InnvilgelseEftaStorbritanniaMapper(
             erArtikkel11_3_a_og_flereArbeidsland = er11_3_a_og_flereArbeidsland,
             trygdeavgiftMottaker = trygdeavgiftMottaker,
             fullmektigTrygdeavgift = fullmektigTrygdeavgift,
+            // Tom tekst i bestillingen betyr at saksbehandler har tømt feltet. Dokgen avviser tom tekst.
+            trygdeavgiftFritekst = if (erArbeidKunNorge) {
+                (brevbestilling.trygdeavgiftFritekst ?: behandlingsresultat.trygdeavgiftFritekst)?.ifEmpty { null }
+            } else {
+                null
+            },
             harLavSatsPgaAlder = harLavSatsPgaAlder,
             harMedlemskapsperioderIForegåendeÅr = harMedlemskapsperioderIForegåendeÅr,
             harKunMedlemskapsperioderIForegåendeÅr = harKunMedlemskapsperioderIForegåendeÅr,

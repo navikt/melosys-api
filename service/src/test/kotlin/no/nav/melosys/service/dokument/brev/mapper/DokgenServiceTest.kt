@@ -83,6 +83,28 @@ class DokgenServiceTest {
     }
 
     @Test
+    fun `produserUtkast for INNVILGELSE_EFTA_STORBRITANNIA skal videreføre trygdeavgiftFritekst`() {
+        val brevbestillingDto = lagBrevbestillingDto(
+            Produserbaredokumenter.INNVILGELSE_EFTA_STORBRITANNIA,
+            Mottakerroller.BRUKER
+        ).apply { trygdeavgiftFritekst = "<p>Fritekst om trygdeavgift</p>" }
+        val brevbestillingSlot = slot<InnvilgelseEftaStorbritanniaBrevbestilling>()
+
+        every { behandlingService.hentBehandlingMedSaksopplysninger(behandlingId) } returns lagBehandling()
+        every { brevmottakerService.avklarMottakere(any(), any(), any(), any(), any()) } returns
+            listOf(Mottaker.medRolle(Mottakerroller.BRUKER))
+        every { saksbehandlerService.hentNavnForIdent(any()) } returns "Saksbehandler Navn"
+        every { dokumentproduksjonsInfoMapper.hentMalnavn(any()) } returns "innvilgelse_efta_storbritannia"
+        every { dokgenMalMapper.mapBehandling(capture(brevbestillingSlot), any()) } returns mockk()
+        every { dokgenClient.lagPdf(any(), any(), any(), any()) } returns "PDF".toByteArray()
+        every { utledMottaksdato.getMottaksdato(any(), any()) } returns LocalDate.now()
+
+        dokgenService.produserUtkast(behandlingId, brevbestillingDto)
+
+        brevbestillingSlot.captured.trygdeavgiftFritekst shouldBe "<p>Fritekst om trygdeavgift</p>"
+    }
+
+    @Test
     fun `produserUtkast skal produsere pdf for bruker`() {
         val brevbestillingDto = lagBrevbestillingDto(
             Produserbaredokumenter.GENERELT_FRITEKSTBREV_BRUKER,

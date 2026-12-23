@@ -116,6 +116,7 @@ public class EosVedtakService implements FattVedtakInterface {
             behandlingsresultatService.lagre(behandlingsresultat);
             prosessinstansService.opprettProsessinstansIverksettIkkeYrkesaktiv(behandling);
         } else {
+            behandlingsresultat.setTrygdeavgiftFritekst(request.getTrygdeavgiftFritekst());
             var fritekst = request.getFritekst() == null ? request.getBegrunnelseFritekst() : request.getFritekst();
 
             oppdaterBehandlingsresultat(behandlingsresultat, request.getVedtakstype(), fritekst, request.getNyVurderingBakgrunn());

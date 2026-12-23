@@ -43,6 +43,8 @@ import no.nav.melosys.service.behandling.VilkaarsresultatService
 import no.nav.melosys.service.dokument.brev.BrevDataTestUtils
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -510,12 +512,37 @@ internal class InnvilgelseEftaStorbritanniaMapperTest {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource(
+        nullValues = ["null"],
+        value = [
+            "<p>Fra bestillingen</p>, <p>Lagret</p>, <p>Fra bestillingen</p>",
+            "null, <p>Lagret</p>, <p>Lagret</p>",
+            "'', <p>Lagret</p>, null",
+        ]
+    )
+    fun `ARBEID_KUN_NORGE bruker fritekst om trygdeavgift fra bestillingen før den lagrede`(
+        iBestilling: String?,
+        lagret: String?,
+        forventet: String?,
+    ) {
+        mapArbeidKunNorge(
+            årFom = iÅr,
+            årTom = iÅr,
+            avgiftsperioder = listOf(avgiftsperiode(iÅr, beløp = 3800)),
+            trygdeavgiftFritekstIBestilling = iBestilling,
+            lagretTrygdeavgiftFritekst = lagret,
+        ).trygdeavgiftFritekst shouldBe forventet
+    }
+
     private fun mapArbeidKunNorge(
         årFom: Int,
         årTom: Int,
         avgiftsperioder: List<Trygdeavgiftsperiode>,
         alder: Int = 40,
         harFullmektigTrygdeavgift: Boolean = false,
+        trygdeavgiftFritekstIBestilling: String? = null,
+        lagretTrygdeavgiftFritekst: String? = null,
     ): InnvilgelseEftaStorbritannia {
         val behandling = lagBehandling {
             tema = Behandlingstema.ARBEID_KUN_NORGE
@@ -527,6 +554,7 @@ internal class InnvilgelseEftaStorbritanniaMapperTest {
         val behandlingsresultat = Behandlingsresultat.forTest {
             id = 1L
             this.behandling = behandling
+            trygdeavgiftFritekst = lagretTrygdeavgiftFritekst
             lovvalgsperiode {
                 fom = LocalDate.of(årFom, 1, 1)
                 tom = LocalDate.of(årTom, 12, 31)
@@ -558,6 +586,7 @@ internal class InnvilgelseEftaStorbritanniaMapperTest {
                     sammensattNavn = "Hei Test"
                     bostedsadresse = Bostedsadresse(land = Land.av("NOR"))
                 })
+                .medTrygdeavgiftFritekst(trygdeavgiftFritekstIBestilling)
                 .build()
         )
     }
