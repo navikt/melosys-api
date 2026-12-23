@@ -340,6 +340,57 @@ class TrygdeavgiftPerÅrTest {
     }
 
     @Test
+    fun `av hopper over inneværende år når det er uten avgift, fordi bruker er skattepliktig`() {
+        val iÅr = LocalDate.now().year
+
+        TrygdeavgiftPerÅr.av(
+            listOf(
+                periode(iÅr, ORDINÆR, sats = "0", beløp = 0),
+                periode(iÅr + 1, ORDINÆR, sats = "7.6", beløp = 4560),
+            ),
+            ikkeTidligerePerioder = true,
+        ).run {
+            førsteÅr.shouldNotBeNull().run {
+                år shouldBe iÅr + 1
+                avgiftsperioder.map { it.avgiftPerMd } shouldBe listOf(BigDecimal(4560))
+            }
+            andreÅr.shouldBeNull()
+        }
+    }
+
+    @Test
+    fun `av beholder inneværende år når det er under minstebeløpet, eller når ingen senere år har avgift`() {
+        val iÅr = LocalDate.now().year
+        val utenAvgiftIÅr = periode(iÅr, ORDINÆR, sats = "0", beløp = 0)
+        fun førsteÅr(vararg perioder: Trygdeavgiftsperiode) =
+            TrygdeavgiftPerÅr.av(perioder.toList(), ikkeTidligerePerioder = true).førsteÅr.shouldNotBeNull().år
+
+        førsteÅr(periode(iÅr, MINSTEBELØP, sats = null, beløp = 0), periode(iÅr + 1, ORDINÆR, sats = "7.6", beløp = 4560)) shouldBe iÅr
+        førsteÅr(utenAvgiftIÅr, periode(iÅr + 1, ORDINÆR, sats = "0", beløp = 0)) shouldBe iÅr
+        førsteÅr(periode(iÅr - 1, ORDINÆR, sats = "7.6", beløp = 4560), utenAvgiftIÅr) shouldBe iÅr
+    }
+
+    @Test
+    fun `andre år vises ikke når det er uten avgift`() {
+        val utenAvgift = periode(2027, ORDINÆR, sats = "0", beløp = 0)
+
+        TrygdeavgiftPerÅr(listOf(periode(2026, TJUEFEM_PROSENT_REGEL, sats = null, beløp = 700), utenAvgift)).andreÅr.shouldBeNull()
+        TrygdeavgiftPerÅr(listOf(periode(2026, ORDINÆR, sats = "7.6", beløp = 4560), utenAvgift)).andreÅr.shouldBeNull()
+        TrygdeavgiftPerÅr(listOf(periode(2026, ORDINÆR, sats = "0", beløp = 0), utenAvgift)).andreÅr.shouldBeNull()
+    }
+
+    @Test
+    fun `av viser alle årene i samme tabell når togglen for tidligere perioder er av, også når første år er uten avgift`() {
+        TrygdeavgiftPerÅr.av(
+            listOf(periode(2026, ORDINÆR, sats = "0", beløp = 0), periode(2027, ORDINÆR, sats = "7.6", beløp = 4560)),
+            ikkeTidligerePerioder = false,
+        ).run {
+            førsteÅr.shouldNotBeNull().avgiftsperioder.map { it.fom.year } shouldBe listOf(2026, 2027)
+            andreÅr.shouldBeNull()
+        }
+    }
+
+    @Test
     fun `av ser bort fra perioder uten inntekt`() {
         val utenInntekt = Trygdeavgiftsperiode(
             periodeFra = LocalDate.of(LocalDate.now().year, 1, 1),
