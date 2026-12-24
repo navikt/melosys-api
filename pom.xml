@@ -40,7 +40,7 @@
         <kotlin.compiler.jvmTarget>${java.version}</kotlin.compiler.jvmTarget>
 
         <!-- Melosys -->
-        <melosys.internt.kodeverk.version>5.15.373</melosys.internt.kodeverk.version>
+        <melosys.internt.kodeverk.version>5.15.375</melosys.internt.kodeverk.version>
         <melosys.brev.version>1.2.154-midlertidig</melosys.brev.version>
         <melosys-skjema-api-types.version>2026.10.23-8d0d600fb1f9</melosys-skjema-api-types.version>
 
@@ -88,12 +88,12 @@
         <unleash.version>12.3.3</unleash.version>
         <bcpkix-jdk15on.version>1.87</bcpkix-jdk15on.version>
         <bouncycastle-jdk18on.version>1.87</bouncycastle-jdk18on.version>
-        <nimbus-jose-jwt.version>10.11</nimbus-jose-jwt.version>
+        <nimbus-jose-jwt.version>10.11.1</nimbus-jose-jwt.version>
         <neethi.version>3.2.4</neethi.version>
         <jaxws-rt.version>4.0.5</jaxws-rt.version>
         <jakarta.jaxb.version>4.0.5</jakarta.jaxb.version>
         <javaparser.version>1.0.11</javaparser.version>
-        <google.errorprone.version>2.53.0</google.errorprone.version>
+        <google.errorprone.version>2.54.0</google.errorprone.version>
         <checkerframework.version>4.5.0</checkerframework.version>
         <threeten.version>1.11.0</threeten.version>
         <jetbrains.annotations.version>26.1.0</jetbrains.annotations.version>
@@ -114,15 +114,15 @@
 
         <hibernate.version>7.1.16.Final</hibernate.version>
         <antlr4.version>4.13.2</antlr4.version>
-        <springdoc-openapi.version>3.2.1</springdoc-openapi.version>
+        <springdoc-openapi.version>3.3.0</springdoc-openapi.version>
 
         <!-- Transitive avhengigheter -->
         <asm.version>9.11.1</asm.version>
-        <joda-time.version>2.15.1</joda-time.version>
+        <joda-time.version>2.15.2</joda-time.version>
         <woodstox.version>7.3.0</woodstox.version>
         <woodstox.stax2.version>4.3.2</woodstox.stax2.version>
         <xmlsec.version>4.0.4</xmlsec.version>
-        <wiremock-standalone.version>3.13.2</wiremock-standalone.version>
+        <wiremock-standalone.version>3.13.3</wiremock-standalone.version>
         <nav-foedselsnummer.core.version>1.0-SNAPSHOT.6</nav-foedselsnummer.core.version>
         <springboot.version>4.2.0</springboot.version>
         <it.failIfNoTests>true</it.failIfNoTests>
