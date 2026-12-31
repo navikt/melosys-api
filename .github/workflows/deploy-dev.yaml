@@ -135,7 +135,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: draft release
         if: steps.deployment-check.outcome == 'success'
-        uses: softprops/action-gh-release@v3.0.5
+        uses: softprops/action-gh-release@v3.1.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -195,7 +195,7 @@ jobs:
             run: echo "COMMIT_MSG=$(git log --format=%s -n 1)" >> $GITHUB_ENV
         -   name: Get Melosys CI token
             id: app-token
-            uses: actions/create-github-app-token@v3.4.0
+            uses: actions/create-github-app-token@v3.5.0
             with:
                 client-id: ${{ vars.MELOSYS_CI_CLIENT_ID }}
                 private-key: ${{ secrets.MELOSYS_CI_PRIVATE_KEY }}
